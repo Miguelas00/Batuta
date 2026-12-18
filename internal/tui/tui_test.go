@@ -10,8 +10,11 @@ import (
 
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/FusionIA/internal/orchestrator"
 	"github.com/Miguelas00/FusionIA/internal/router"
 	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
 func testApp(t *testing.T) *app.App {
@@ -304,5 +307,60 @@ func TestExpensiveClaudeTaskAsksFirst(t *testing.T) {
 	next, _ = m2.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m2 = next.(model); m2.confirm != nil || m2.busy {
 		t.Fatal("Esc debería cancelar sin gastar")
+	}
+}
+
+func TestVerifyCommandStoresAndClearsCancel(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	m.welcomed = true
+	m = press(m, "/verificar")
+	if !m.busy || m.cancel == nil {
+		t.Fatalf("/verificar debería marcar busy y guardar cancel: busy=%v cancel=%v", m.busy, m.cancel != nil)
+	}
+	next, _ := m.Update(verifyOnlyMsg{none: true})
+	m = next.(model)
+	if m.busy || m.cancel != nil {
+		t.Fatalf("handleVerifyOnly debería limpiar busy y cancel: busy=%v cancel=%v", m.busy, m.cancel != nil)
+	}
+}
+
+func TestCancelWhileBusyWithoutCancelFuncDoesNotPanic(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	m.welcomed = true
+	m = m.startBusy("deshaciendo")
+	for _, k := range []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyCtrlC}} {
+		next, _ := m.Update(k)
+		m = next.(model)
+		if !m.busy {
+			t.Fatalf("sin m.cancel no debería salir de busy con %v", k)
+		}
+	}
+}
+
+func TestFlowDoneTracksEditSnapshot(t *testing.T) {
+	a := testApp(t)
+	m := newModel(a, "dark", nil, nil)
+	m.welcomed = true
+	m.flow = &flowRun{plan: &orchestrator.Plan{Goal: "Arreglar bug", Source: "flujo programar"}}
+	snap := gitsafe.Snapshot{Root: a.WorkDir, Tree: "abc123"}
+	msg := flowDoneMsg{
+		edit: &editReportMsg{
+			snap:    snap,
+			changes: []gitsafe.Change{{Status: 'M', Path: "a.go", Added: 2, Deleted: 1}},
+			checked: true,
+			vres:    verify.Result{OK: true, Label: "go test ./..."},
+		},
+	}
+	next, _ := m.Update(msg)
+	m = next.(model)
+	if len(m.undo) != 1 || m.undo[0].snap.Tree != "abc123" || m.undo[0].label != "Arreglar bug" {
+		t.Fatalf("debería registrar la foto del flujo en undo: %+v", m.undo)
+	}
+	// Repetir el mismo árbol no duplica la entrada en undo.
+	m.flow = &flowRun{plan: &orchestrator.Plan{Goal: "Arreglar bug", Source: "flujo programar"}}
+	next, _ = m.Update(msg)
+	m = next.(model)
+	if len(m.undo) != 1 {
+		t.Fatalf("no debería duplicar el mismo snapshot en undo: %d", len(m.undo))
 	}
 }

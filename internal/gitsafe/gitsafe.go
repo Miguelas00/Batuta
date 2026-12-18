@@ -75,7 +75,7 @@ func Take(dir string) (Snapshot, error) {
 	defer os.RemoveAll(tmp)
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
 	_, _ = git(root, env, "read-tree", "HEAD") // sin commits todavía: se ignora el error
-	if _, err := git(root, env, "add", "-A"); err != nil {
+	if _, err := git(root, env, "add", "-A", "--", ".", ":(exclude).batuta/runs"); err != nil {
 		return Snapshot{}, err
 	}
 	tree, err := git(root, env, "write-tree")

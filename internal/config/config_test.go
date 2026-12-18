@@ -71,7 +71,7 @@ func TestLoadProject(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, ".batuta"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".batuta", "config.yaml"), []byte(`default: [agy]`), 0o644)
-	c, err := Load(dir)
+	c, err := LoadTrusted(dir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,5 +107,31 @@ func TestEditAndAutoFixDefaults(t *testing.T) {
 	}
 	if !m.IsDisabled(Target{Provider: "agy", Model: "claude-sonnet-4-6"}) {
 		t.Error("claude de agy debe seguir desactivado")
+	}
+}
+
+func TestLoadTrustedIgnoresUntrustedProjectConfig(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	proj := t.TempDir()
+	batutaDir := proj + "/.batuta"
+	if err := os.MkdirAll(batutaDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(batutaDir+"/config.yaml", []byte("verificar: [\"echo mal\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	untrusted, err := Load(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(untrusted.Verify) != 0 || len(untrusted.Untrusted) != 1 {
+		t.Fatalf("no debe cargar config de proyecto sin confiar: verify=%v untrusted=%v", untrusted.Verify, untrusted.Untrusted)
+	}
+	trusted, err := LoadTrusted(proj, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trusted.Verify) != 1 || trusted.Verify[0] != "echo mal" || len(trusted.Untrusted) != 0 {
+		t.Fatalf("debe cargar config de proyecto si es de confianza: verify=%v untrusted=%v", trusted.Verify, trusted.Untrusted)
 	}
 }

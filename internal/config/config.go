@@ -105,6 +105,9 @@ type Config struct {
 
 	// Sources son los archivos que se han cargado (para mostrarlos).
 	Sources []string `yaml:"-"`
+	// Untrusted son archivos de proyecto (.batuta/config.yaml) ignorados porque
+	// el usuario aún no ha confiado en este repositorio (`batuta confiar`).
+	Untrusted []string `yaml:"-"`
 }
 
 // Paths devuelve las rutas global y de proyecto que se buscan.
@@ -118,17 +121,35 @@ func Paths(projectDir string) (global, project string) {
 	return global, project
 }
 
-// Load carga defaults + global + proyecto.
+// Load carga defaults + config global. Por seguridad, NO carga
+// .batuta/config.yaml del proyecto (usa LoadTrusted si el usuario ya aprobó
+// el repositorio con `batuta confiar`).
 func Load(projectDir string) (*Config, error) {
+	return LoadTrusted(projectDir, false)
+}
+
+// LoadTrusted carga defaults + global y, solo si trusted==true, la config del proyecto.
+func LoadTrusted(projectDir string, trusted bool) (*Config, error) {
 	cfg, err := Parse(defaultsYAML)
 	if err != nil {
 		return nil, fmt.Errorf("defaults: %w", err)
 	}
 	cfg.Sources = []string{"(por defecto)"}
 	global, project := Paths(projectDir)
-	for _, p := range []string{global, project} {
+	for i, p := range []string{global, project} {
 		if p == "" {
 			continue
+		}
+		if i == 1 {
+			if !trusted {
+				if st, err := os.Lstat(p); err == nil && !st.IsDir() {
+					cfg.Untrusted = append(cfg.Untrusted, p)
+				}
+				continue
+			}
+			if st, err := os.Lstat(p); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+				return nil, fmt.Errorf("%s: enlace simbólico rechazado por seguridad", p)
+			}
 		}
 		data, err := os.ReadFile(p)
 		if errors.Is(err, fs.ErrNotExist) {

@@ -1,0 +1,223 @@
+// Package trust controla qué proyectos pueden cargar su propia configuración
+// (.batuta/config.yaml) y flujos (.batuta/flujos/*.yaml).
+//
+// Por seguridad, un repositorio clonado de terceros no puede ejecutar comandos
+// (`verificar:`) ni sustituir flujos incluidos hasta que el usuario lo revise
+// y lo apruebe con `batuta confiar`. Se guarda un hash SHA-256 de esos archivos:
+// si cambian (p.ej. tras un `git pull`), hay que volver a aprobarlos.
+package trust
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"unicode"
+)
+
+const storeFile = "trusted.json"
+
+// Inspect lista los archivos ejecutables o de configuración de proyecto en
+// .batuta/ (config.yaml y flujos/*.yaml|*.yml), ordenados y con rutas relativas.
+func Inspect(projectDir string) ([]string, error) {
+	if projectDir == "" {
+		return nil, nil
+	}
+	var rels []string
+	cfgPath := filepath.Join(projectDir, ".batuta", "config.yaml")
+	if st, err := os.Lstat(cfgPath); err == nil {
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf(".batuta/config.yaml es un enlace simbólico: rechazado por seguridad")
+		}
+		if !st.IsDir() {
+			rels = append(rels, filepath.Join(".batuta", "config.yaml"))
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	flowsDir := filepath.Join(projectDir, ".batuta", "flujos")
+	if st, err := os.Lstat(flowsDir); err == nil {
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf(".batuta/flujos es un enlace simbólico: rechazado por seguridad")
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	entries, err := os.ReadDir(flowsDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if !(strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".yml")) {
+			continue
+		}
+		if e.Type()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf(".batuta/flujos/%s es un enlace simbólico: rechazado por seguridad", name)
+		}
+		if e.IsDir() {
+			continue
+		}
+		rels = append(rels, filepath.Join(".batuta", "flujos", name))
+	}
+	sort.Strings(rels)
+	return rels, nil
+}
+
+// Hash calcula el SHA-256 de los archivos de proyecto (.batuta/config.yaml y
+// .batuta/flujos/*.yaml|*.yml). ok=false si no hay ninguno.
+func Hash(projectDir string) (hash string, files []string, err error) {
+	files, err = Inspect(projectDir)
+	if err != nil || len(files) == 0 {
+		return "", files, err
+	}
+	h := sha256.New()
+	for _, rel := range files {
+		h.Write([]byte(filepath.ToSlash(rel)))
+		h.Write([]byte{0})
+		f, err := os.Open(filepath.Join(projectDir, rel))
+		if err != nil {
+			return "", nil, err
+		}
+		_, err = io.Copy(h, f)
+		f.Close()
+		if err != nil {
+			return "", nil, err
+		}
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), files, nil
+}
+
+// IsTrusted indica si el estado actual de .batuta/ en projectDir coincide con
+// el hash aprobado por el usuario. Si no hay archivos de proyecto, devuelve false.
+func IsTrusted(stateDir, projectDir string) bool {
+	if stateDir == "" || projectDir == "" {
+		return false
+	}
+	key, err := canonicalDir(projectDir)
+	if err != nil {
+		return false
+	}
+	sum, files, err := Hash(key)
+	if err != nil || len(files) == 0 {
+		return false
+	}
+	m, err := load(stateDir)
+	if err != nil {
+		return false
+	}
+	return m[key] == sum
+}
+
+// Trust aprueba el contenido actual de .batuta/ en projectDir.
+func Trust(stateDir, projectDir string) (files []string, err error) {
+	key, err := canonicalDir(projectDir)
+	if err != nil {
+		return nil, err
+	}
+	sum, files, err := Hash(key)
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	m, _ := load(stateDir)
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[key] = sum
+	return files, save(stateDir, m)
+}
+
+// Untrust revoca la confianza para projectDir.
+func Untrust(stateDir, projectDir string) error {
+	key, err := canonicalDir(projectDir)
+	if err != nil {
+		return err
+	}
+	m, err := load(stateDir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if _, ok := m[key]; !ok {
+		return nil
+	}
+	delete(m, key)
+	return save(stateDir, m)
+}
+
+// SanitizeDisplay escapa caracteres de control (incluidos ESC/ANSI y \r) para
+// mostrar contenido no confiable en la terminal sin riesgo de spoofing visual.
+func SanitizeDisplay(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\t':
+			b.WriteRune(r)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r == 0x1b:
+			b.WriteString(`\x1b`)
+		case unicode.IsControl(r):
+			fmt.Fprintf(&b, `\x%02x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func canonicalDir(dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	return filepath.Clean(abs), nil
+}
+
+func load(stateDir string) (map[string]string, error) {
+	b, err := os.ReadFile(filepath.Join(stateDir, storeFile))
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]string
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = map[string]string{}
+	}
+	return m, nil
+}
+
+func save(stateDir string, m map[string]string) error {
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(stateDir, storeFile)
+	tmp := target + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, target)
+}

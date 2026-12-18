@@ -123,3 +123,27 @@ func TestRepoWithoutCommits(t *testing.T) {
 		t.Fatalf("cambios = %v", cs)
 	}
 }
+
+func TestIgnoresBatutaRuns(t *testing.T) {
+	dir := repo(t)
+	snap, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runFile := filepath.Join(dir, ".batuta", "runs", "20261218-demo", "plan.md")
+	write(t, runFile, "# Plan\n")
+	if cs, err := snap.Changes(); err != nil || len(cs) != 0 {
+		t.Fatalf(".batuta/runs no debe aparecer como cambio: %v %v", cs, err)
+	}
+	write(t, filepath.Join(dir, "code.go"), "package main\n")
+	cs, err := snap.Changes()
+	if err != nil || len(cs) != 1 || cs[0].Path != "code.go" {
+		t.Fatalf("solo debe aparecer code.go: %v %v", cs, err)
+	}
+	if _, err := snap.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(runFile); err != nil {
+		t.Fatal("/deshacer no debe borrar .batuta/runs")
+	}
+}

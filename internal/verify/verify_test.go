@@ -30,6 +30,20 @@ func TestDetect(t *testing.T) {
 	if Detect(m) != nil {
 		t.Fatal("el test por defecto de npm no cuenta")
 	}
+	py := t.TempDir()
+	os.WriteFile(filepath.Join(py, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
+	if cs := Detect(py); len(cs) != 1 || cs[0].Cmd[0] != "python" {
+		t.Fatalf("python sin venv: %+v", cs)
+	}
+	venvPy := filepath.Join(py, ".venv", "bin", "python")
+	os.MkdirAll(filepath.Dir(venvPy), 0o755)
+	os.WriteFile(venvPy, []byte(""), 0o755)
+	if cs := Detect(py); len(cs) != 1 || cs[0].Cmd[0] != "python" {
+		t.Fatalf("sin confiar no debe ejecutar .venv del repo: %+v", cs)
+	}
+	if cs := DetectTrusted(py, true); len(cs) != 1 || cs[0].Cmd[0] != filepath.Join(".venv", "bin", "python") {
+		t.Fatalf("confiando en el repo debe usar .venv: %+v", cs)
+	}
 }
 
 func TestRun(t *testing.T) {

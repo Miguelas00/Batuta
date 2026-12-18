@@ -10,6 +10,7 @@
 //	batuta providers                     CLIs instaladas y sus modelos
 //	batuta quota [mark|reset …]          ver / marcar / borrar destinos sin cuota
 //	batuta config [init]                 ver config efectiva / crear la global
+//	batuta confiar [quitar] [-y]         aprobar o revocar .batuta/ de este proyecto
 //	batuta flujos | flujo <n> "…" | plan "…"  trabajos de varios pasos (fase 3)
 package main
 
@@ -33,6 +34,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/orchestrator"
 	"github.com/Miguelas00/FusionIA/internal/router"
+	"github.com/Miguelas00/FusionIA/internal/trust"
 	"github.com/Miguelas00/FusionIA/internal/tui"
 	"github.com/Miguelas00/FusionIA/internal/usage"
 )
@@ -57,6 +59,8 @@ func main() {
 		code = cmdQuota(os.Args[2:])
 	case "config":
 		code = cmdConfig(os.Args[2:])
+	case "confiar", "trust":
+		code = cmdTrust(os.Args[2:])
 	case "route":
 		code = cmdRun(ctx, os.Args[2:], true)
 	case "uso", "usage":
@@ -102,6 +106,7 @@ Uso:
   batuta quota reset [clave]         borrar marca de cuota (todas o una)
   batuta config                      config efectiva y archivos cargados
   batuta config init                 crear ~/.config/batuta/config.yaml editable
+  batuta confiar [quitar] [-y]       aprobar o revocar .batuta/ de este proyecto
 
 Opciones:
   -f archivo      adjuntar archivo (repetible); la IA lo lee por su cuenta
@@ -399,7 +404,8 @@ func cmdConfig(args []string) int {
 		fmt.Println("Creado:", global, "— edítalo a tu gusto.")
 		return 0
 	}
-	cfg, err := config.Load(wd)
+	trusted := trust.IsTrusted(usage.DefaultDir(), wd)
+	cfg, err := config.LoadTrusted(wd, trusted)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
@@ -410,6 +416,12 @@ func cmdConfig(args []string) int {
 	fmt.Println("Archivos cargados (el último manda):")
 	for _, s := range cfg.Sources {
 		fmt.Println("  ", s)
+	}
+	if len(cfg.Untrusted) > 0 {
+		fmt.Println(yellow("\n⚠ Ignorados por seguridad (proyecto sin aprobar — ejecuta `batuta confiar`):"))
+		for _, s := range cfg.Untrusted {
+			fmt.Println("  ", s)
+		}
 	}
 	fmt.Println("\nReglas (en orden):")
 	for _, r := range cfg.Rules {
@@ -472,7 +484,8 @@ func yellow(s string) string {
 
 func cmdFlows() int {
 	wd, _ := os.Getwd()
-	flows, err := orchestrator.LoadFlows(wd)
+	trusted := trust.IsTrusted(usage.DefaultDir(), wd)
+	flows, err := orchestrator.LoadFlowsTrusted(wd, trusted)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
@@ -485,7 +498,74 @@ func cmdFlows() int {
 		}
 		fmt.Printf("%-12s %s\n", "", dim(strings.Join(steps, " → ")+"  ("+f.Source+")"))
 	}
+	if !trusted {
+		if files, _ := trust.Inspect(wd); hasProjectFlow(files) {
+			fmt.Fprintln(os.Stderr, yellow("\n⚠ Flujos locales en .batuta/flujos/ ignorados (proyecto sin aprobar — ejecuta `batuta confiar`)."))
+		}
+	}
 	fmt.Println(dim("\nTus flujos: " + strings.Join(orchestrator.FlowDirs(wd), " o ") + " (ver docs/flujos.md)"))
+	return 0
+}
+
+func hasProjectFlow(files []string) bool {
+	prefix := filepath.Join(".batuta", "flujos") + string(filepath.Separator)
+	for _, f := range files {
+		if strings.HasPrefix(f, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func cmdTrust(args []string) int {
+	wd, _ := os.Getwd()
+	stateDir := usage.DefaultDir()
+	if len(args) > 0 && (args[0] == "quitar" || args[0] == "rm" || args[0] == "revoke") {
+		if err := trust.Untrust(stateDir, wd); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		fmt.Println("Confianza revocada para:", wd)
+		return 0
+	}
+	yes := len(args) > 0 && (args[0] == "-y" || args[0] == "--yes")
+	files, err := trust.Inspect(wd)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	if len(files) == 0 {
+		fmt.Println("No hay archivos de proyecto en .batuta/ (config.yaml ni flujos/*.yaml).")
+		return 0
+	}
+	fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
+	for _, rel := range files {
+		fmt.Println("\n--- " + rel + " ---")
+		b, err := os.ReadFile(filepath.Join(wd, rel))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(b), "\n")))
+	}
+	if !yes {
+		st, _ := os.Stdin.Stat()
+		if st == nil || st.Mode()&os.ModeCharDevice == 0 {
+			fmt.Fprintln(os.Stderr, "\nPara aprobar sin preguntar usa: batuta confiar -y")
+			return 2
+		}
+		fmt.Print("\n¿Confiar en estos archivos de .batuta/? (pueden ejecutar comandos en `verificar:`) [s/N] ")
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		if l := strings.ToLower(strings.TrimSpace(line)); l != "s" && l != "si" && l != "sí" && l != "y" {
+			fmt.Println("Cancelado.")
+			return 0
+		}
+	}
+	if _, err := trust.Trust(stateDir, wd); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	fmt.Println("✓ Proyecto aprobado. Si .batuta/ cambia más adelante, tendrás que volver a aprobarlo.")
 	return 0
 }
 
@@ -530,7 +610,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 			fmt.Fprintln(os.Stderr, `uso: batuta flujo <nombre> [-f archivo] [-y] "petición"   (batuta flujos para verlos)`)
 			return 2
 		}
-		flows, lerr := orchestrator.LoadFlows(a.WorkDir)
+		flows, lerr := orchestrator.LoadFlowsTrusted(a.WorkDir, a.ProjectTrusted)
 		if lerr != nil {
 			fmt.Fprintln(os.Stderr, "error:", lerr)
 			return 1

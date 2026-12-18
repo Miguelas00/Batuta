@@ -19,6 +19,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/provider/claude"
 	"github.com/Miguelas00/FusionIA/internal/router"
 	"github.com/Miguelas00/FusionIA/internal/runner"
+	"github.com/Miguelas00/FusionIA/internal/trust"
 	"github.com/Miguelas00/FusionIA/internal/usage"
 )
 
@@ -31,12 +32,14 @@ var ProviderOrder = []string{"claude", "agy"}
 
 // App es Batuta listo para usar.
 type App struct {
-	Providers map[string]provider.Provider
-	Cfg       *config.Config
-	Store     *usage.Store
-	Router    *router.Router
-	WorkDir   string
-	Cache     *cache.Cache // nil = sin caché
+	Providers      map[string]provider.Provider
+	Cfg            *config.Config
+	Store          *usage.Store
+	Router         *router.Router
+	WorkDir        string
+	Cache          *cache.Cache // nil = sin caché
+	ProjectTrusted bool         // true si el usuario aprobó .batuta/ de este proyecto
+	UntrustedFiles []string     // archivos de .batuta/ ignorados por no ser de confianza
 }
 
 // Registry crea los adaptadores. Con BATUTA_SIMULATE_QUOTA="claude,agy:x"
@@ -55,21 +58,32 @@ func Registry() map[string]provider.Provider {
 // New carga config y estado y comprueba qué CLIs están disponibles.
 func New(ctx context.Context) (*App, error) {
 	wd, _ := os.Getwd()
-	cfg, err := config.Load(wd)
+	stateDir := usage.DefaultDir()
+	untrusted, inspectErr := trust.Inspect(wd)
+	trusted := false
+	if inspectErr != nil {
+		untrusted = []string{inspectErr.Error()}
+	} else if len(untrusted) > 0 {
+		trusted = trust.IsTrusted(stateDir, wd)
+		if trusted {
+			untrusted = nil
+		}
+	}
+	cfg, err := config.LoadTrusted(wd, trusted)
 	if err != nil {
 		return nil, err
 	}
 	if err := cfg.Validate(ProviderOrder); err != nil {
 		return nil, err
 	}
-	store, err := usage.Open(usage.DefaultDir())
+	store, err := usage.Open(stateDir)
 	if err != nil {
 		return nil, err
 	}
 	if cfg.StopAt > 0 {
 		store.StopAt = cfg.StopAt / 100
 	}
-	cc, err := cache.Open(usage.DefaultDir(), cfg.CacheTTL())
+	cc, err := cache.Open(stateDir, cfg.CacheTTL())
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +94,7 @@ func New(ctx context.Context) (*App, error) {
 	}
 	return &App{
 		Providers: ps, Cfg: cfg, Store: store, WorkDir: wd, Cache: cc,
+		ProjectTrusted: trusted, UntrustedFiles: untrusted,
 		Router: &router.Router{Cfg: cfg, Quota: store, Installed: installed},
 	}, nil
 }

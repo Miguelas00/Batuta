@@ -122,9 +122,16 @@ const editRules = "\n\n[Reglas de Batuta: edita los archivos directamente con tu
 	"si algo falla, te devolverá el error. Al acabar, resume en 1-2 frases qué cambiaste.]"
 
 // safeSettings (solo para esta ejecución, no se guarda): comandos de solo
-// lectura que agy puede lanzar sin preguntar. NO es --dangerously-skip-permissions.
-const safeSettings = `{"permissions":{"allow":["command(ls)","command(ls .*)","command(cat .*)","command(head .*)",` +
-	`"command(tail .*)","command(wc .*)","command(pwd)","command(grep .*)","command(git status.*)","command(git diff.*)","command(git log.*)"]}}`
+// lectura permitidos por prefijo y bloqueo explícito de metacaracteres de
+// shell (`;`, `&`, `|`, backticks, `$`, `<`, `>`, saltos de línea) y de
+// opciones de git con efectos laterales (`--output`, `--ext-diff`, `--textconv`)
+// mediante `deny` (que prevalece sobre `allow` en agy). NO es --dangerously-skip-permissions.
+const safeSettings = `{"permissions":{` +
+	`"allow":["command(ls)","command(cat)","command(head)","command(tail)","command(wc)","command(pwd)","command(grep)","command(git status)","command(git diff)","command(git log)"],` +
+	`"deny":["command(regex:(?s).*[;&|` + "`" + `$<>\\r\\n].*)","command(regex:(?s).*--(?:output|ext-diff|textconv)(?:[=\\s]|$).*)"]}}`
+
+// SafeSettingsForTest expone la política de permisos de agy para los tests.
+func SafeSettingsForTest() string { return safeSettings }
 
 func withTimeout(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
 	if d > 0 {
