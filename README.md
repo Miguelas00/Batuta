@@ -2,36 +2,45 @@
 
 **⛔ REGLA Nº 1: NUNCA usar APIs de pago.** Solo las suscripciones que tenemos, vía sus CLIs oficiales. Ver CONTEXT_IA.md.
 
-Orquestador de terminal que dirige varias IAs (Claude Code, Antigravity y más)
+Orquestador de terminal que dirige varias IAs (Claude Code y Antigravity)
 **usando tus suscripciones**, no APIs: cada tarea va a la IA que mejor y más
 barato la hace, de forma automática, y siempre puedes forzar la elección.
 
-> Estado: fase 5 (programar + distribución). **Roadmap: [ROADMAP.md](ROADMAP.md).** Fase 4 (ahorro: modo ligero, cuota real de Claude, caché, estadísticas y avisos de gasto). Ver [PLAN.md](PLAN.md) y [CONTEXT_IA.md](CONTEXT_IA.md).
+> Estado: fases 1-5 terminadas; pensado sobre todo para **programar**. Siguiente trabajo en [ROADMAP.md](ROADMAP.md).
+> Decisiones y datos verificados: [CONTEXT_IA.md](CONTEXT_IA.md) · historia de las fases: [PLAN.md](PLAN.md).
+
+**Quién hace qué (por defecto)**: el día a día (leer, resumir, programar cambios pequeños o normales) → Gemini Helium;
+revisar → Gemini Neon; programar difícil y redactar → Claude Sonnet; universidad, planificar y refactors enormes →
+Claude Opus. Si una IA se queda sin cuota, pasa a la siguiente. Cámbialo con `batuta config init`.
 
 ![Demo de Batuta](demos/fase-2.gif)
 
 ## Instalación
+Necesitas `claude` (Claude Code) y/o `agy` (Antigravity) instalados y con sesión iniciada.
+
+**Compilando** (de momento, la única forma: aún no hay ninguna release publicada):
+```bash
+mise install                                     # instala la versión de Go del proyecto (https://mise.jdx.dev)
+go build -o bin/batuta ./cmd/batuta
+ln -sfn "$PWD/bin/batuta" ~/.local/bin/batuta    # para escribir `batuta` en cualquier carpeta
+```
+
+**Con el instalador** (cuando haya una release): descarga el binario, verifica su suma SHA-256 y lo deja en `~/.local/bin`.
+Linux y macOS; en Windows, el `.zip` de la página de Releases.
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh
 ```
-Descarga el binario de la última release (verifica su suma SHA-256) en `~/.local/bin`. Linux y macOS; en Windows,
-descarga el `.zip` de la página de Releases. Las releases se crean con una etiqueta: `git tag v0.3.0 && git push --tags`.
-
-## Requisitos (si compilas tú)
-- [mise](https://mise.jdx.dev) (instala la versión de Go del proyecto)
-- `claude` (Claude Code) y/o `agy` (Antigravity) instalados y con sesión iniciada
 
 ## Uso
 ```bash
-mise install
-go build -o bin/batuta ./cmd/batuta
-
 ./bin/batuta                                         # interfaz interactiva (estilo Claude Code)
 ./bin/batuta "Planifica la migración a Postgres"     # el router elige (→ claude:opus)
 ./bin/batuta "Resume esto" -f informe.md             # (→ agy:gemini-helium-medium)
 ./bin/batuta "@claude:haiku traduce: hola"           # forzar IA y modelo
 ./bin/batuta route "Revisa este código"              # ver la decisión sin gastar cuota
-./bin/batuta providers | quota | config [init]
+./bin/batuta providers                               # CLIs y modelos; avisa si tu config usa modelos que ya no existen
+./bin/batuta quota | uso | config [init]
+./bin/batuta confiar                                 # aprobar este proyecto (ver «Seguridad»)
 ```
 
 ### Trabajos de varios pasos (fase 3)
@@ -52,11 +61,15 @@ Dentro de un repo git, Batuta edita tu código y te protege:
   ✏ Cambios: 1 archivo +1 −1
   ✓ Verificado (go test ./... · 200ms)
 ```
-`/editar` activa o desactiva las ediciones · `/diff` enseña el cambio · `/deshacer` vuelve atrás ·
-`/verificar` compila y prueba · `/revisar [en qué fijarse]` una IA barata (Gemini Neon) revisa la última edición
-o lo no commiteado (`revisar_tras_editar: true` lo hace solo tras cada edición verificada) · `/recompilar` recompila Batuta y se reinicia. Si la verificación falla, la IA recibe el
-error y lo arregla sola (hasta 2 veces). El router reparte por dificultad: pequeño/normal → Gemini, difícil → Sonnet,
-enorme → Opus. Configura `verificar:`, `autocorregir:` y `editar:` en `.batuta/config.yaml`. Ver [ROADMAP.md](ROADMAP.md).
+- Antes de cada edición se guarda una **foto** con git: `/diff` enseña el cambio y `/deshacer` vuelve atrás.
+- Después, Batuta **verifica**: `go build/vet/test`, `npm test`, `cargo test`, `pytest` o `unittest` (con `uv` si hay
+  `uv.lock`), `make`… En **monorepos** (p.ej. `backend/` en Python y `web/` en Node) verifica solo los subproyectos que
+  tocó la IA. Si falla, la IA recibe el error y lo arregla sola (hasta 2 veces).
+- `/revisar [en qué fijarse]`: Gemini Neon revisa la última edición (o lo no commiteado) sin poder editar.
+  Con `revisar_tras_editar: true` lo hace solo tras cada edición verificada.
+- Las IAs editan pero **no ejecutan comandos** (Claude va sin terminal): compila y prueba Batuta.
+- Otros comandos: `/editar on|off`, `/verificar`, `/recompilar` (recompila Batuta y se reinicia).
+- Se configura con `verificar:`, `autocorregir:`, `editar:` y `revisar_tras_editar:`.
 
 ### Ahorro (fase 4)
 ```bash
@@ -70,3 +83,10 @@ enorme → Opus. Configura `verificar:`, `autocorregir:` y `editar:` en `.batuta
 
 Las reglas se cambian con `batuta config init` (crea `~/.config/batuta/config.yaml`)
 o con `.batuta/config.yaml` dentro de un proyecto.
+
+## Seguridad
+- **Nunca APIs de pago**: a las CLIs no les llega ninguna clave de API y Claude solo se usa con la sesión de la suscripción.
+- **Proyectos de confianza**: un repositorio puede traer `.batuta/config.yaml` (con comandos en `verificar:`) o flujos
+  en `.batuta/flujos/`. Batuta **no los carga** hasta que los apruebas con `batuta confiar`, que te los enseña antes.
+  Lo mismo para usar el `.venv` del proyecto o `uv` al verificar. Si `.batuta/` cambia (p.ej. tras un `git pull`),
+  hay que volver a aprobarlo. `batuta confiar quitar` revoca la aprobación.
