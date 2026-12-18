@@ -305,8 +305,12 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 					checks = verify.DetectTrusted(a.WorkDir, trusted)
 				}
 				if len(checks) > 0 {
-					rep.checked = true
-					rep.vres = verify.Run(ctx, a.WorkDir, checks, verifyTimeout)
+					if own := checksForChanges(checks, snap.Root, a.WorkDir, cs); len(own) > 0 {
+						rep.checked = true
+						rep.vres = verify.Run(ctx, a.WorkDir, own, verifyTimeout)
+					} else {
+						rep.outside = true
+					}
 				}
 			}
 			editRep = &rep

@@ -44,8 +44,24 @@ type editReportMsg struct {
 	snap    gitsafe.Snapshot
 	changes []gitsafe.Change
 	checked bool
+	// outside: había comandos de verificación, pero ninguno afecta a lo cambiado
+	// (monorepo: p.ej. solo se tocó docs/).
+	outside bool
 	vres    verify.Result
 	err     error
+}
+
+// checksForChanges: de los comandos de verificación, los que afectan a lo que
+// cambió. Las rutas de gitsafe son relativas a la raíz del repo y las de los
+// comandos a la carpeta de trabajo.
+func checksForChanges(checks []verify.Check, root, workDir string, cs []gitsafe.Change) []verify.Check {
+	var paths []string
+	for _, c := range cs {
+		if rel, err := filepath.Rel(workDir, filepath.Join(root, c.Path)); err == nil {
+			paths = append(paths, rel)
+		}
+	}
+	return verify.ForChanges(checks, paths)
 }
 
 type verifyOnlyMsg struct {
@@ -95,8 +111,12 @@ func (m model) checkEdits(snap *gitsafe.Snapshot, printed tea.Cmd) (tea.Model, t
 		cs, err := s.Changes()
 		rep := editReportMsg{snap: s, changes: cs, err: err}
 		if err == nil && len(cs) > 0 && len(checks) > 0 {
-			rep.checked = true
-			rep.vres = verify.Run(ctx, dir, checks, verifyTimeout)
+			if own := checksForChanges(checks, s.Root, dir, cs); len(own) > 0 {
+				rep.checked = true
+				rep.vres = verify.Run(ctx, dir, own, verifyTimeout)
+			} else {
+				rep.outside = true
+			}
 		}
 		return rep
 	}
@@ -125,6 +145,9 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 
 	next := tea.Cmd(nil)
 	switch {
+	case r.outside:
+		b.WriteString("  " + stDim.Render("(sin verificar: los cambios no tocan ningún subproyecto con tests)") + "\n")
+		m.fix = nil
 	case !r.checked:
 		b.WriteString("  " + stDim.Render("(sin verificar: no sé cómo compilar/probar este proyecto; define `verificar:` en .batuta/config.yaml)") + "\n")
 		m.fix = nil

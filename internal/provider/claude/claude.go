@@ -95,7 +95,11 @@ func (c *Claude) RunStream(ctx context.Context, req provider.Request, onEvent fu
 	var final *provider.Response
 	var limits *provider.Limits
 	var parseErr error
-	err := provider.ExecLines(ctx, req.WorkDir, req.Prompt, func(line []byte) {
+	prompt := req.Prompt
+	if req.AllowEdits && !req.ReadOnly {
+		prompt += provider.EditRules
+	}
+	err := provider.ExecLines(ctx, req.WorkDir, prompt, func(line []byte) {
 		if l := ParseLimits(line); l != nil {
 			limits = l
 			return
@@ -161,7 +165,11 @@ func args(req provider.Request, format string) []string {
 		a = append(a, "--permission-mode", "plan")
 	}
 	if req.AllowEdits && !req.ReadOnly {
-		a = append(a, "--permission-mode", "acceptEdits")
+		// Edita sin preguntar, pero sin terminal: en -p no puede pedir permiso para
+		// comandos y perdería turnos. Batuta verifica después (ver provider.EditRules).
+		// No se usa --allowedTools "Bash(go test:*)": el prefijo admite cualquier opción
+		// (p.ej. `go test -exec <programa>`), y eso ejecutaría lo que la IA quisiera.
+		a = append(a, "--permission-mode", "acceptEdits", "--disallowedTools", "Bash")
 	}
 	if req.JSONSchema != "" {
 		a = append(a, "--json-schema", req.JSONSchema)

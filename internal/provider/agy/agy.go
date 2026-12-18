@@ -88,7 +88,7 @@ func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(
 func args(req provider.Request, format string) []string {
 	prompt := req.Prompt
 	if req.AllowEdits && !req.ReadOnly {
-		prompt += editRules
+		prompt += provider.EditRules
 	}
 	a := []string{"--print=" + prompt, "--output-format", format}
 	if req.Model != "" {
@@ -111,15 +111,6 @@ func args(req provider.Request, format string) []string {
 	}
 	return a
 }
-
-// editRules se añade al prompt cuando agy puede editar. En modo no interactivo
-// agy NO puede pedir permiso para ejecutar comandos y, si lo intenta, se
-// detiene sin respuesta (verificado: "ls -la && go test" → abortado). Así que se
-// le dice que solo lea y edite archivos: Batuta compila y prueba después y le
-// devuelve el error si algo falla.
-const editRules = "\n\n[Reglas de Batuta: edita los archivos directamente con tus herramientas de leer y editar archivos. " +
-	"NO ejecutes comandos de terminal (no tienes permiso): Batuta compilará y ejecutará los tests por ti al terminar y, " +
-	"si algo falla, te devolverá el error. Al acabar, resume en 1-2 frases qué cambiaste.]"
 
 // safeSettings (solo para esta ejecución, no se guarda): comandos de solo
 // lectura permitidos por prefijo y bloqueo explícito de metacaracteres de
@@ -224,7 +215,7 @@ func Parse(out []byte) (*provider.Response, error) {
 		}
 		low := strings.ToLower(msg + " " + r.Status)
 		if strings.Contains(low, "quota") || strings.Contains(low, "limit") {
-			return nil, fmt.Errorf("agy: %w: %s", provider.ErrQuota, r.Response)
+			return nil, fmt.Errorf("agy: %w: %s", provider.ErrQuota, msg)
 		}
 		return nil, fmt.Errorf("agy: estado %q: %s", r.Status, msg)
 	}

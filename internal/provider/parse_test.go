@@ -244,3 +244,25 @@ func TestAgyUnknownModel(t *testing.T) {
 		t.Error("IsModelMessage detecta mal")
 	}
 }
+
+func TestAgyQuotaInErrorField(t *testing.T) {
+	out := []byte(`{"conversation_id":"","status":"ERROR","response":"","error":"quota exceeded for model gemini-4-neon-high"}`)
+	_, err := agy.Parse(out)
+	if !errors.Is(err, provider.ErrQuota) || !strings.Contains(err.Error(), "quota exceeded") {
+		t.Fatalf("esperaba ErrQuota con el texto del error, obtuve %v", err)
+	}
+}
+
+// Modo editar de Claude: edita sin preguntar, pero sin terminal (Batuta verifica después).
+func TestClaudeEditArgs(t *testing.T) {
+	joined := strings.Join(claude.ArgsForTest(provider.Request{AllowEdits: true}, "stream-json"), " ")
+	if !strings.Contains(joined, "--permission-mode acceptEdits") || !strings.Contains(joined, "--disallowedTools Bash") {
+		t.Fatalf("modo editar: %s", joined)
+	}
+	if strings.Contains(joined, "--allowedTools") || strings.Contains(joined, "dangerously") {
+		t.Fatalf("no se deben abrir permisos de comandos: %s", joined)
+	}
+	if ro := strings.Join(claude.ArgsForTest(provider.Request{AllowEdits: true, ReadOnly: true}, "json"), " "); strings.Contains(ro, "acceptEdits") {
+		t.Fatalf("solo lectura gana a editar: %s", ro)
+	}
+}

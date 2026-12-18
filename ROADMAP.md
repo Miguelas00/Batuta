@@ -33,8 +33,10 @@
 ## Próximos pasos (por prioridad)
 
 ### A. Programar «increíble» (lo más importante)
-- [ ] **Pruebas reales con Claude** del modo editar (`acceptEdits`): comprobar que edita bien en `-p` y qué pasa con sus comandos de Bash (probablemente denegados → mismo truco que agy o `--allowedTools` acotado). Solo se probó con Gemini.
-- [ ] **Permitir comandos seguros a Claude** con `--allowedTools "Bash(go test:*) Bash(git diff:*)…"` para que pruebe él mismo.
+- [x] **Pruebas reales con Claude** del modo editar (2026-12-18): edita bien con `acceptEdits`, pero sus comandos se deniegan y pierde turnos.
+      Ahora va con `--disallowedTools Bash` + `provider.EditRules` (como agy): ~24 % menos tokens, sin denegaciones.
+- [x] ~~Permitir comandos seguros a Claude con `--allowedTools`~~ **Descartado**: el prefijo `Bash(go test:*)` admite cualquier
+      opción (`go test -exec <programa>`), y Batuta ya verifica después de editar.
 - [ ] **Bucle plan → implementar → verificar → revisar** como flujo `programar` mejorado (Gemini revisa el diff para gastar menos Claude). Hoy `programar` es el flujo antiguo.
 - [ ] **Revisión automática del diff** opcional (`/revisar`): una IA barata lee el diff y señala problemas antes de dar por bueno el cambio.
 - [ ] **Contexto de proyecto automático**: mapa del repo (árbol + archivos clave) para que Gemini no explore a ciegas (ahorra tokens). Hoy se apoya en `CLAUDE.md`/`AGENTS.md`.
@@ -43,7 +45,9 @@
 - [ ] **Autocommit opcional** tras verificar con éxito (`autocommit: true`), mensaje generado por la IA.
 - [ ] **Escalado inteligente**: si Gemini falla verificaciones repetidas en la misma sesión, subir la dificultad de las siguientes tareas.
 - [ ] Estimador de gasto también para el bucle de autocorrección (ahora solo se limita por intentos).
-- [ ] Verificación para proyectos C++/Qt (LunaWindow): `CMakeLists.txt` no se autodetecta; definir `verificar:` o añadir detección de `*.pro`/qmake/cmake.
+- [x] Verificación de **monorepos** (2026-12-18): LunaWindow **no es C++/Qt** sino Python (`uv`) + Node en subcarpetas. Batuta
+      detecta los subproyectos de primer nivel y verifica **solo los que tocó la IA**; con `uv.lock` usa `uv run --frozen pytest`.
+- [ ] C++/Qt (CMake, qmake): sigue sin autodetectarse; definir `verificar:` si algún proyecto lo necesita.
 
 ### B. Calidad y robustez
 - [ ] Tests de la TUI para el flujo editar → informe → autocorrección (hoy cubiertos gitsafe/verify/router/config; la parte de TUI se probó a mano con tmux).
