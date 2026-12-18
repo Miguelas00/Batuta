@@ -258,9 +258,11 @@ Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funci
 
 **`batuta confiar` sin `.batuta/` (`feat/confiar-sin-batuta`, PR #10) mergeado en `main` (`13564cc`).**
 
-**Rama actual (`feat/revisar`)**: `/revisar [foco]` y `revisar_tras_editar`; Python elige pytest o unittest según el proyecto.
+**`/revisar` (`feat/revisar`, PR #11) mergeado en `main` (`d204fd2`).** Ramas ya mergeadas borradas (GitHub y local).
 
-**Siguiente paso**: revisar y mergear `feat/revisar`; usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez); vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
+**Rama actual (`docs/readme`)**: README al día (instalación sin release todavía, `batuta confiar`, monorepos, `/revisar`).
+
+**Siguiente paso**: mergear `docs/readme`; usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez); vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
