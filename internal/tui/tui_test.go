@@ -364,3 +364,18 @@ func TestFlowDoneTracksEditSnapshot(t *testing.T) {
 		t.Fatalf("no debería duplicar el mismo snapshot en undo: %d", len(m.undo))
 	}
 }
+
+// La carpeta de trabajo llega por un enlace simbólico y git da la ruta real.
+func TestChecksForChangesSymlink(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "enlace")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("sin enlaces simbólicos:", err)
+	}
+	realRoot, _ := filepath.EvalSymlinks(real)
+	checks := []verify.Check{{Label: "web: npm test", Cmd: []string{"npm", "test"}, Dir: "web"}}
+	got := checksForChanges(checks, realRoot, link, []gitsafe.Change{{Status: 'M', Path: "web/src/a.js"}})
+	if len(got) != 1 {
+		t.Fatalf("debería verificar web: %+v", got)
+	}
+}

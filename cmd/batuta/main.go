@@ -579,24 +579,20 @@ func cmdTrust(args []string) int {
 		return 0
 	}
 	yes := len(args) > 0 && (args[0] == "-y" || args[0] == "--yes")
-	files, err := trust.Inspect(wd)
+	contents, err := trust.Read(wd)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}
+	files := contents.Files
 	if len(files) == 0 {
 		fmt.Println("No hay archivos de proyecto en .batuta/ (config.yaml ni flujos/*.yaml).")
 		return 0
 	}
 	fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
-	for _, rel := range files {
+	for i, rel := range files {
 		fmt.Println("\n--- " + rel + " ---")
-		b, err := os.ReadFile(filepath.Join(wd, rel))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
-			return 1
-		}
-		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(b), "\n")))
+		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(contents.Data[i]), "\n")))
 	}
 	if !yes {
 		st, _ := os.Stdin.Stat()
@@ -611,7 +607,7 @@ func cmdTrust(args []string) int {
 			return 0
 		}
 	}
-	if _, err := trust.Trust(stateDir, wd); err != nil {
+	if _, err := trust.TrustExact(stateDir, wd, contents.Hash); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}

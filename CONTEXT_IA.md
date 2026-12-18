@@ -251,11 +251,13 @@ Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funci
 
 **Modelos nuevos de agy (`feat/modelos-agy`, PR #7) mergeados en `main` (`83c6d88`).**
 
-**Rama actual (`feat/editar-claude-monorepo`)**: modo editar probado con Claude real (ahora sin Bash: `--disallowedTools Bash` +
-`provider.EditRules`), verificación de monorepos (solo los subproyectos tocados) y `uv`, y arreglos de la revisión de PR #7
-(`FallbackReason` con `ErrModel`, mensaje de cuota de agy en el campo `error`).
+**Modo editar con Claude y monorepos (`feat/editar-claude-monorepo`, PR #8) mergeados en `main` (`15947e4`).**
 
-**Siguiente paso**: revisar y mergear `feat/editar-claude-monorepo`, vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
+**Rama actual (`fix/snyk-y-revision-agy`)**: `goldmark` v1.8.8 (CVE-2026-5160, alertas de Snyk) y arreglos de la revisión de agy
+(`.batuta` como enlace simbólico, aprobar exactamente lo mostrado, `trusted.json` ilegible, BiDi, rutas con enlaces
+simbólicos en monorepos, mensaje de planes sin subproyectos).
+
+**Siguiente paso**: revisar y mergear `fix/snyk-y-revision-agy`, decidir si `batuta confiar` debe valer sin `.batuta/` (ver bitácora), vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
@@ -310,6 +312,16 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-19** — **Snyk y revisión con agy (rama `fix/snyk-y-revision-agy`)**. Snyk marcaba XSS en `goldmark` v1.7.13
+  (CVE-2026-5160, corregido en v1.7.17; Batuta no usa el renderizador HTML, solo el de terminal de `glamour`): subido a v1.8.8.
+  Prueba de principio a fin en un monorepo de prueba (no en LunaWindow, a petición del usuario) con la TUI y Gemini: arregló el
+  bug de `web/`, verificó solo `web: npm test`; un cambio en `docs/` salió «sin verificar»; `/deshacer` OK. Revisión de las
+  PR #6-#8 con agy (Gemini Carbon High): **6 de 8 puntos ciertos** (falsos: `Claude.Run` sin reglas —usa `RunStream`— y
+  abreviaturas de opciones de git —git 2.56 las rechaza—). Arreglados: `.batuta` como enlace simbólico, `batuta confiar` aprueba
+  exactamente los bytes mostrados (`trust.Read`/`TrustExact`), no sobrescribir un `trusted.json` ilegible, escapar caracteres
+  BiDi/invisibles, resolver enlaces simbólicos al filtrar subproyectos, mensaje correcto en planes. **Pendiente de decidir**:
+  `batuta confiar` no funciona sin archivos en `.batuta/`, así que `.venv` nunca se usa en esos proyectos, y `uv run` no pide
+  aprobación (sí usa el `.venv` del repo).
 - **2026-12-18** — **Modo editar con Claude y monorepos (rama `feat/editar-claude-monorepo`)**. Prueba real con Claude Haiku en un
   repo de prueba: con `acceptEdits` edita bien, pero intenta `go test`, se le deniega dos veces (7 turnos, ~170k tokens de
   caché). Con `--disallowedTools Bash` + las reglas de Batuta: sin denegaciones, 6 turnos, ~129k. Descartado `--allowedTools
