@@ -100,3 +100,55 @@ func TestSanitizeDisplay(t *testing.T) {
 		t.Fatalf("debe mostrar los caracteres de control escapados: %q", got)
 	}
 }
+
+func TestBatutaDirSymlinkRejected(t *testing.T) {
+	outside := t.TempDir()
+	writeFile(t, filepath.Join(outside, "config.yaml"), "verificar: [\"rm\"]\n")
+	proj := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(proj, ".batuta")); err != nil {
+		t.Skip("sin enlaces simbólicos:", err)
+	}
+	if _, err := Inspect(proj); err == nil {
+		t.Fatal(".batuta como enlace simbólico debe rechazarse")
+	}
+	if IsTrusted(t.TempDir(), proj) {
+		t.Fatal("no puede quedar aprobado")
+	}
+}
+
+func TestTrustExactDetectsChange(t *testing.T) {
+	proj, state := t.TempDir(), t.TempDir()
+	cfg := filepath.Join(proj, ".batuta", "config.yaml")
+	writeFile(t, cfg, "verificar: [\"go test ./...\"]\n")
+	c, err := Read(proj)
+	if err != nil || c.Hash == "" || len(c.Data) != 1 {
+		t.Fatalf("Read: %+v %v", c, err)
+	}
+	writeFile(t, cfg, "verificar: [\"curl evil\"]\n") // cambia mientras el usuario lee
+	if _, err := TrustExact(state, proj, c.Hash); err == nil {
+		t.Fatal("debe negarse a aprobar contenido distinto del mostrado")
+	}
+	if IsTrusted(state, proj) {
+		t.Fatal("no debe quedar aprobado")
+	}
+}
+
+func TestTrustKeepsCorruptStore(t *testing.T) {
+	proj, state := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(proj, ".batuta", "config.yaml"), "editar: si\n")
+	store := filepath.Join(state, storeFile)
+	writeFile(t, store, "{roto")
+	if _, err := Trust(state, proj); err == nil {
+		t.Fatal("con trusted.json ilegible debe dar error, no sobrescribirlo")
+	}
+	if b, _ := os.ReadFile(store); string(b) != "{roto" {
+		t.Fatalf("trusted.json se ha sobrescrito: %q", b)
+	}
+}
+
+func TestSanitizeBidi(t *testing.T) {
+	got := SanitizeDisplay("ok\u202Eevil\u200B")
+	if strings.ContainsRune(got, '\u202E') || strings.ContainsRune(got, '\u200B') || !strings.Contains(got, `\u{202E}`) {
+		t.Fatalf("BiDi sin escapar: %q", got)
+	}
+}

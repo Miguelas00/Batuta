@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,6 +30,17 @@ func Inspect(projectDir string) ([]string, error) {
 		return nil, nil
 	}
 	var rels []string
+	// La propia carpeta .batuta no puede ser un enlace simbólico: os.Lstat sigue
+	// los enlaces de las carpetas intermedias, así que hay que mirarla aparte.
+	if st, err := os.Lstat(filepath.Join(projectDir, ".batuta")); err == nil {
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf(".batuta es un enlace simbólico: rechazado por seguridad")
+		}
+	} else if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else {
+		return nil, err
+	}
 	cfgPath := filepath.Join(projectDir, ".batuta", "config.yaml")
 	if st, err := os.Lstat(cfgPath); err == nil {
 		if st.Mode()&fs.ModeSymlink != 0 {
@@ -71,29 +81,42 @@ func Inspect(projectDir string) ([]string, error) {
 	return rels, nil
 }
 
-// Hash calcula el SHA-256 de los archivos de proyecto (.batuta/config.yaml y
-// .batuta/flujos/*.yaml|*.yml). ok=false si no hay ninguno.
-func Hash(projectDir string) (hash string, files []string, err error) {
-	files, err = Inspect(projectDir)
+// Contents son los archivos de proyecto leídos una sola vez, con su hash.
+// `batuta confiar` enseña estos mismos bytes y aprueba este mismo hash, para
+// que no se pueda colar un cambio mientras el usuario lee (TOCTOU).
+type Contents struct {
+	Files []string // rutas relativas
+	Data  [][]byte // contenido de cada archivo
+	Hash  string   // SHA-256 de rutas + contenidos; vacío si no hay archivos
+}
+
+// Read lee los archivos de proyecto (.batuta/config.yaml y .batuta/flujos/*.yaml|*.yml).
+func Read(projectDir string) (Contents, error) {
+	files, err := Inspect(projectDir)
 	if err != nil || len(files) == 0 {
-		return "", files, err
+		return Contents{Files: files}, err
 	}
+	c := Contents{Files: files}
 	h := sha256.New()
 	for _, rel := range files {
+		b, err := os.ReadFile(filepath.Join(projectDir, rel))
+		if err != nil {
+			return Contents{}, err
+		}
+		c.Data = append(c.Data, b)
 		h.Write([]byte(filepath.ToSlash(rel)))
 		h.Write([]byte{0})
-		f, err := os.Open(filepath.Join(projectDir, rel))
-		if err != nil {
-			return "", nil, err
-		}
-		_, err = io.Copy(h, f)
-		f.Close()
-		if err != nil {
-			return "", nil, err
-		}
+		h.Write(b)
 		h.Write([]byte{0})
 	}
-	return hex.EncodeToString(h.Sum(nil)), files, nil
+	c.Hash = hex.EncodeToString(h.Sum(nil))
+	return c, nil
+}
+
+// Hash calcula el SHA-256 de los archivos de proyecto. Vacío si no hay ninguno.
+func Hash(projectDir string) (hash string, files []string, err error) {
+	c, err := Read(projectDir)
+	return c.Hash, c.Files, err
 }
 
 // IsTrusted indica si el estado actual de .batuta/ en projectDir coincide con
@@ -119,6 +142,12 @@ func IsTrusted(stateDir, projectDir string) bool {
 
 // Trust aprueba el contenido actual de .batuta/ en projectDir.
 func Trust(stateDir, projectDir string) (files []string, err error) {
+	return TrustExact(stateDir, projectDir, "")
+}
+
+// TrustExact aprueba .batuta/ solo si su hash sigue siendo want (el de lo que
+// se enseñó al usuario). want vacío = aprobar lo que haya ahora.
+func TrustExact(stateDir, projectDir, want string) (files []string, err error) {
 	key, err := canonicalDir(projectDir)
 	if err != nil {
 		return nil, err
@@ -130,7 +159,14 @@ func Trust(stateDir, projectDir string) (files []string, err error) {
 	if len(files) == 0 {
 		return nil, nil
 	}
-	m, _ := load(stateDir)
+	if want != "" && sum != want {
+		return nil, fmt.Errorf(".batuta/ ha cambiado mientras lo revisabas: vuelve a ejecutar `batuta confiar`")
+	}
+	m, err := load(stateDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// No sobrescribir un trusted.json ilegible: se perdería la confianza de otros proyectos.
+		return nil, fmt.Errorf("no puedo leer %s: %w", storeFile, err)
+	}
 	if m == nil {
 		m = map[string]string{}
 	}
@@ -173,6 +209,10 @@ func SanitizeDisplay(s string) string {
 			b.WriteString(`\x1b`)
 		case unicode.IsControl(r):
 			fmt.Fprintf(&b, `\x%02x`, r)
+		case unicode.Is(unicode.Cf, r):
+			// Caracteres de formato invisibles (BiDi como U+202E, de ancho cero…):
+			// permiten camuflar texto ("Trojan Source").
+			fmt.Fprintf(&b, `\u{%04X}`, r)
 		default:
 			b.WriteRune(r)
 		}

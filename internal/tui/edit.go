@@ -55,6 +55,14 @@ type editReportMsg struct {
 // cambió. Las rutas de gitsafe son relativas a la raíz del repo y las de los
 // comandos a la carpeta de trabajo.
 func checksForChanges(checks []verify.Check, root, workDir string, cs []gitsafe.Change) []verify.Check {
+	// git da la raíz con los enlaces simbólicos resueltos y os.Getwd puede no
+	// hacerlo (p.ej. ~/proyectos → /mnt/datos/proyectos): resolver los dos.
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	if w, err := filepath.EvalSymlinks(workDir); err == nil {
+		workDir = w
+	}
 	var paths []string
 	for _, c := range cs {
 		if rel, err := filepath.Rel(workDir, filepath.Join(root, c.Path)); err == nil {

@@ -412,7 +412,10 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 			if n := len(m.undo); n == 0 || m.undo[n-1].snap.Tree != r.snap.Tree {
 				m.undo = append(m.undo, undoEntry{snap: r.snap, files: len(r.changes), label: fr.plan.Goal})
 			}
+			m.fix = nil // un fallo anterior del chat ya no corresponde a este estado
 			switch {
+			case r.outside:
+				out.WriteString("  " + stDim.Render("(sin verificar: los cambios no tocan ningún subproyecto con tests)") + "\n")
 			case !r.checked:
 				if msg.err == nil {
 					out.WriteString("  " + stDim.Render("(sin verificar: define `verificar:` en .batuta/config.yaml)") + "\n")
