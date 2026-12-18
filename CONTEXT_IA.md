@@ -232,38 +232,29 @@ Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/c
 
 ## 7. Estado actual y siguiente paso
 
-**Estado**: Fases 0-4 mergeadas (PR #4 mergeado el 2026-11-19). Rama `fase-5-mas-ias` creada desde `main`.
-**Decisión del usuario**: solo tiene suscripciones de **Claude Pro y Google/Gemini (vía agy)**. **No hay ChatGPT → Codex
-descartado** (sería API de pago). **Su PC no soporta modelos locales → Ollama descartado.** Gemini CLI no está instalado
-(hay `~/.gemini/oauth_creds.json` de un uso anterior, pero el shim de mise no tiene versión): opcional, solo si aporta
-Gemini Pro. Fase 5 reducida a: distribución (GoReleaser + instalador), explorar `agy acp` y, opcional, Gemini CLI.
+**Estado (2026-12-19)**: todo está mergeado en `main` hasta la PR #12 (`81077b3`). No hay ramas abiertas.
+> Para que esto no quede desfasado, aquí no se escribe «rama actual» ni «pendiente de mergear»: el estado de cada PR
+> se ve en GitHub. La historia detallada está en la bitácora (§9).
 
-**Fase 5 (rama `fase-5-mas-ias`, PR #5) — mergeada en `main` (`0cd1661`).** El usuario quiere usar Batuta **sobre todo para
-programar** (LunaWindow, trabajos de programación). Hecho: modo editar (`/editar`), foto de seguridad con git
-(`internal/gitsafe`: `/diff`, `/deshacer`), verificación + autocorrección (`internal/verify`, config `verificar`/`autocorregir`),
-router de código por dificultad (`router/level.go`, reglas `programar-*`: pequeño/normal → Gemini, difícil → Sonnet,
-enorme → Opus), `/verificar`, `/recompilar` (reinicia con `-c`), distribución (GoReleaser, `release.yml` solo con etiqueta,
-`install.sh`), exploración `agy acp` (`docs/acp.md`). Hallazgo clave: **agy en `--print` no puede pedir permiso para
-ejecutar comandos y se detiene sin respuesta** → en modo editar se le pide que solo edite archivos (Batuta verifica).
-Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funciona). **No crear etiquetas `v*` sin que lo pida.**
-**Roadmap completo y siguiente trabajo: [ROADMAP.md](ROADMAP.md).** Modo editar probado con Gemini y con Claude (2026-12-18).
+**Suscripciones**: solo **Claude Pro y Google/Gemini (vía agy)**. Descartados: Codex (no hay ChatGPT: sería API de pago),
+Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
 
-**Auditoría (`fix/auditoria-fase5`, PR #6) mergeada en `main` (`16b49ce`).**
+**Qué hay en `main`** (fases 1-5 y mejoras posteriores, PR #1-#12):
+- Router por reglas con fallback por cuota y por modelo inexistente (`ErrModel`); modelos de agy: Helium (día a día),
+  Neon (revisar, plan B de Sonnet), Carbon (plan B de Opus), Hydrogen (plan B de Helium); Claude 5.5 de agy desactivado.
+- TUI, memoria de conversación, flujos y `/plan`, modo ligero, cuota real de Claude, caché y estadísticas.
+- **Programar** (el uso principal; p.ej. LunaWindow): modo editar con foto git (`/diff`, `/deshacer`), verificación y
+  autocorrección, monorepos (solo los subproyectos tocados), `uv`/pytest/unittest, Claude sin terminal
+  (`--disallowedTools Bash`), `/revisar` y `revisar_tras_editar`.
+- **Seguridad**: nunca APIs de pago; `batuta confiar` (también sin `.batuta/`) para cargar config/flujos del proyecto y usar
+  su `.venv`/`uv`; dependencias al día (Snyk limpio).
+- Distribución preparada (GoReleaser, `release.yml`, `install.sh`), pero **sin ninguna release**. **No crear etiquetas `v*`
+  sin que el usuario lo pida.**
 
-**Modelos nuevos de agy (`feat/modelos-agy`, PR #7) mergeados en `main` (`83c6d88`).**
-
-**Modo editar con Claude y monorepos (`feat/editar-claude-monorepo`, PR #8) mergeados en `main` (`15947e4`).**
-
-**Snyk y revisión con agy (`fix/snyk-y-revision-agy`, PR #9) mergeados en `main` (`03e9f6f`).**
-
-**`batuta confiar` sin `.batuta/` (`feat/confiar-sin-batuta`, PR #10) mergeado en `main` (`13564cc`).**
-
-**`/revisar` (`feat/revisar`, PR #11) mergeado en `main` (`d204fd2`).** Ramas ya mergeadas borradas (GitHub y local).
-
-**Rama actual (`docs/readme`)**: README al día (instalación sin release todavía, `batuta confiar`, monorepos, `/revisar`).
-
-**Siguiente paso**: mergear `docs/readme`; usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez); vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
-con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
+**Siguiente paso**: el usuario va a usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez; Claude no
+toca LunaWindow para pruebas: usar repos de prueba en el scratchpad). Después, según lo que vea: `agy acp` (Gemini ~10×
+más rápido), primera release v0.3.0, o arreglar lo que haya apuntado. Vigilar la cuota de Neon/Carbon en la app de
+Antigravity. Más ideas en [ROADMAP.md](ROADMAP.md).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
 - Responder siempre en **español**.
@@ -317,6 +308,8 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-19** — README al día (PR #12). Ramas ya mergeadas borradas en GitHub y en local. §7 reescrita para que no
+  quede desfasada tras cada merge (sin «rama actual»).
 - **2026-12-19** — **`/revisar` (rama `feat/revisar`)**: comando `/revisar [en qué fijarse]` que manda el diff de la última
   edición (o lo no commiteado, con `gitsafe.HeadSnapshot`, incluidos archivos nuevos) a la regla `revisar` (Gemini Neon Medium),
   en solo lectura, con un tope de 60k caracteres. `revisar_tras_editar: true` (por defecto no) lo lanza solo tras cada
