@@ -101,7 +101,7 @@ Usuario (TUI / CLI)
 - **Pocas llamadas**: cada llamada tiene un coste fijo alto (ver §5).
 
 **Control del usuario**
-- `@claude …`, `@agy:gemini-3.8-flash-low …` para forzar.
+- `@claude …`, `@agy:gemini-helium-low …` para forzar.
 - Preferencias en config (`siempre claude para código`).
 - Modo "aprobar plan" antes de ejecutar.
 - El router siempre explica su elección.
@@ -245,21 +245,24 @@ enorme → Opus), `/verificar`, `/recompilar` (reinicia con `-c`), distribución
 `install.sh`), exploración `agy acp` (`docs/acp.md`). Hallazgo clave: **agy en `--print` no puede pedir permiso para
 ejecutar comandos y se detiene sin respuesta** → en modo editar se le pide que solo edite archivos (Batuta verifica).
 Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funciona). **No crear etiquetas `v*` sin que lo pida.**
-**Roadmap completo y siguiente trabajo: [ROADMAP.md](ROADMAP.md).** Falta probar el modo editar con Claude (solo se probó con Gemini).
+**Roadmap completo y siguiente trabajo: [ROADMAP.md](ROADMAP.md).** Modo editar probado con Gemini y con Claude (2026-12-18).
 
 **Auditoría (`fix/auditoria-fase5`, PR #6) mergeada en `main` (`16b49ce`).**
 
-**Rama actual (`feat/modelos-agy`)**: Gemini Flash ha desaparecido de agy → nuevos modelos (Helium/Neon/Carbon/Hydrogen) en
-`defaults.yaml`, flujos, planificador, menús y tests; `ErrModel` (modelo inexistente → siguiente IA); aviso en `batuta providers`.
+**Modelos nuevos de agy (`feat/modelos-agy`, PR #7) mergeados en `main` (`83c6d88`).**
 
-**Siguiente paso**: revisar y mergear `feat/modelos-agy`, vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar con Claude real (`acceptEdits`) y seguir
+**Rama actual (`feat/editar-claude-monorepo`)**: modo editar probado con Claude real (ahora sin Bash: `--disallowedTools Bash` +
+`provider.EditRules`), verificación de monorepos (solo los subproyectos tocados) y `uv`, y arreglos de la revisión de PR #7
+(`FallbackReason` con `ErrModel`, mensaje de cuota de agy en el campo `error`).
+
+**Siguiente paso**: revisar y mergear `feat/editar-claude-monorepo`, vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
 - Responder siempre en **español**.
 - Por fases: rama + PR por fase, checkpoint visual a mitad de las fases grandes, **visto bueno antes de seguir**.
 - Subir cada avance a GitHub (commits pequeños) y actualizar este archivo al acabar.
-- Probar con Gemini (`@agy:gemini-3.8-flash-low`) o `batuta route`; gastar Claude lo mínimo.
+- Probar con Gemini (`@agy:gemini-helium-low`) o `batuta route`; gastar Claude lo mínimo.
 - Los GIFs son opcionales: no perder tiempo con ellos.
 
 **Pendientes conocidos**
@@ -286,14 +289,14 @@ go build -o bin/batuta ./cmd/batuta
 ./bin/batuta providers          # comprueba CLIs y modelos
 ./bin/batuta route "Planifica X" # qué IA elegiría (no gasta cuota)
 ./bin/batuta "Resume esto" -f doc.md
-./bin/batuta "@agy:gemini-3.8-flash-low hola"
+./bin/batuta "@agy:gemini-helium-low hola"
 ./demos/fase-1.sh               # demo completa de la fase 1
 ```
 
 Requisitos: tener `claude` y/o `agy` instalados **y con sesión iniciada**.
 
 **Probar sin gastar Claude** (su cuota es la más justa): usa `batuta route` (no gasta nada) o fuerza Gemini
-con `@agy:gemini-3.8-flash-low` en las pruebas reales. Ojo con las frases de prueba: palabras como
+con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba: palabras como
 "práctica" o "memoria" mandan la tarea a Opus.
 
 **Convenciones**
@@ -307,6 +310,12 @@ con `@agy:gemini-3.8-flash-low` en las pruebas reales. Ojo con las frases de pru
 
 ## 9. Bitácora
 
+- **2026-12-18** — **Modo editar con Claude y monorepos (rama `feat/editar-claude-monorepo`)**. Prueba real con Claude Haiku en un
+  repo de prueba: con `acceptEdits` edita bien, pero intenta `go test`, se le deniega dos veces (7 turnos, ~170k tokens de
+  caché). Con `--disallowedTools Bash` + las reglas de Batuta: sin denegaciones, 6 turnos, ~129k. Descartado `--allowedTools
+  "Bash(go test:*)"` (admite `go test -exec <programa>`). **LunaWindow no es C++/Qt**: es Python (`uv`) en `backend/` y
+  `terrain/` + Node en `engine/` y `web/`; Batuta no verificaba nada allí. Ahora detecta subproyectos de primer nivel, verifica
+  solo los tocados y usa `uv run --frozen pytest`. Arreglados dos fallos de PR #7 señalados en una revisión externa.
 - **2026-12-18** — **Modelos nuevos de agy (rama `feat/modelos-agy`)**: Gemini Flash ya no existe y Batuta fallaba en todo lo
   que iba a Gemini (un modelo inexistente era un error "normal" y paraba la tarea). Probados con una llamada corta Helium,
   Hydrogen, Neon, Carbon y Claude Sonnet 5.5 de agy (todos OK, 2–4 s). Nuevo reparto: Helium para el día a día, Neon para

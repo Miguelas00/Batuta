@@ -112,3 +112,13 @@ var (
 	// Se pasa a la siguiente IA de la cadena, como con la cuota.
 	ErrModel = errors.New("modelo no disponible en esta CLI")
 )
+
+// EditRules se añade al prompt cuando la IA puede editar archivos. En modo no
+// interactivo ni agy ni Claude pueden pedir permiso para ejecutar comandos: agy
+// se detiene sin respuesta y Claude gasta turnos en intentos denegados
+// (verificado el 2026-12-18: 7 turnos y ~170k tokens de caché frente a 6 y ~129k).
+// Así que se le dice que solo lea y edite: Batuta compila y ejecuta los tests al
+// terminar y, si algo falla, le devuelve el error.
+const EditRules = "\n\n[Reglas de Batuta: edita los archivos directamente con tus herramientas de leer y editar archivos. " +
+	"NO ejecutes comandos de terminal (no tienes permiso): Batuta compilará y ejecutará los tests por ti al terminar y, " +
+	"si algo falla, te devolverá el error. Al acabar, resume en 1-2 frases qué cambiaste.]"

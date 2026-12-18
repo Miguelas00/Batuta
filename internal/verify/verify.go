@@ -22,6 +22,9 @@ import (
 type Check struct {
 	Label string
 	Cmd   []string
+	// Dir: subcarpeta (relativa al proyecto) donde se ejecuta; vacía = la raíz.
+	// Se usa en monorepos (p.ej. backend/ en Python y web/ en Node).
+	Dir string
 }
 
 // Parse convierte los comandos de la config ("go test ./...") en Checks.
@@ -44,7 +47,58 @@ func Detect(dir string) []Check {
 
 // DetectTrusted adivina cómo verificar un proyecto. Solo si trusted==true usa
 // un entorno virtual local (.venv/ o venv/) del propio repositorio.
+//
+// Si la raíz no dice nada (monorepo), mira las subcarpetas de primer nivel y
+// devuelve los comandos de cada una con su Dir (ver ForChanges).
 func DetectTrusted(dir string, trusted bool) []Check {
+	if cs := detectOne(dir, trusted); len(cs) > 0 {
+		return cs
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []Check
+	for _, e := range entries { // ReadDir ya viene ordenado por nombre
+		name := e.Name()
+		if !e.IsDir() || strings.HasPrefix(name, ".") || skipDirs[name] {
+			continue
+		}
+		for _, c := range detectOne(filepath.Join(dir, name), trusted) {
+			c.Dir = name
+			c.Label = name + ": " + c.Label
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// skipDirs: carpetas que nunca son un subproyecto propio.
+var skipDirs = map[string]bool{"node_modules": true, "vendor": true, "build": true, "dist": true, "target": true, "venv": true}
+
+// ForChanges se queda con los comandos que afectan a los archivos cambiados
+// (rutas relativas al proyecto): los de la raíz siempre, y los de un
+// subproyecto solo si se tocó algo dentro de él.
+func ForChanges(checks []Check, changed []string) []Check {
+	var out []Check
+	for _, c := range checks {
+		if c.Dir == "" {
+			out = append(out, c)
+			continue
+		}
+		prefix := filepath.ToSlash(c.Dir) + "/"
+		for _, p := range changed {
+			if strings.HasPrefix(filepath.ToSlash(p), prefix) {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// detectOne mira solo los archivos de una carpeta.
+func detectOne(dir string, trusted bool) []Check {
 	has := func(names ...string) bool {
 		for _, n := range names {
 			if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
@@ -71,6 +125,13 @@ func DetectTrusted(dir string, trusted bool) []Check {
 }
 
 func pythonChecks(dir string, trusted bool) []Check {
+	// Proyecto gestionado con uv: él prepara el entorno desde uv.lock.
+	// --frozen: no toca uv.lock. Sin uv instalado se sigue con python normal.
+	if _, err := os.Stat(filepath.Join(dir, "uv.lock")); err == nil {
+		if _, err := exec.LookPath("uv"); err == nil {
+			return []Check{{Label: "uv run --frozen pytest -q -x", Cmd: []string{"uv", "run", "--frozen", "pytest", "-q", "-x"}}}
+		}
+	}
 	py := "python"
 	if trusted {
 		cands := []string{filepath.Join(".venv", "bin", "python"), filepath.Join("venv", "bin", "python")}
@@ -135,7 +196,7 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 	for _, c := range checks {
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		cmd := exec.CommandContext(cctx, c.Cmd[0], c.Cmd[1:]...)
-		cmd.Dir = dir
+		cmd.Dir = filepath.Join(dir, c.Dir)
 		var buf bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &buf, &buf
 		err := cmd.Run()

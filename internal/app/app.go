@@ -190,6 +190,8 @@ func FallbackReason(from config.Target, err error) string {
 		return "sin sesión iniciada (abre `" + from.Provider + "` e inicia sesión)"
 	case errors.Is(err, provider.ErrNotInstalled):
 		return "no instalado"
+	case errors.Is(err, provider.ErrModel):
+		return "modelo que ya no existe (revisa `batuta providers`)"
 	case errors.Is(err, provider.ErrPaidAPI):
 		return "BLOQUEADO: no está usando tu suscripción (nunca se usan APIs de pago)"
 	default:

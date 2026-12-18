@@ -3,6 +3,7 @@ package verify
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,5 +74,53 @@ func TestTail(t *testing.T) {
 	}
 	if Tail("corto", 100) != "corto" {
 		t.Fatal()
+	}
+}
+
+// Monorepo al estilo de LunaWindow: nada en la raíz, subproyectos en Python y Node.
+func TestDetectMonorepo(t *testing.T) {
+	d := t.TempDir()
+	write := func(rel, body string) {
+		p := filepath.Join(d, rel)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(body), 0o644)
+	}
+	write("backend/pyproject.toml", "[project]\nname = \"b\"\n")
+	write("web/package.json", `{"scripts":{"test":"node --test src/"}}`)
+	write("docs/README.md", "hola")
+	write("node_modules/x/package.json", `{"scripts":{"test":"x"}}`)
+	write(".oculta/go.mod", "module x\n")
+	cs := Detect(d)
+	if len(cs) != 2 || cs[0].Dir != "backend" || cs[1].Dir != "web" || cs[1].Label != "web: npm test" {
+		t.Fatalf("monorepo: %+v", cs)
+	}
+	// Solo se verifica lo que se tocó.
+	if got := ForChanges(cs, []string{"web/src/a.js"}); len(got) != 1 || got[0].Dir != "web" {
+		t.Fatalf("solo web: %+v", got)
+	}
+	if got := ForChanges(cs, []string{"docs/README.md", "webextra/x"}); len(got) != 0 {
+		t.Fatalf("docs no tiene tests: %+v", got)
+	}
+	// Los comandos de la raíz se ejecutan siempre.
+	root := []Check{{Label: "make", Cmd: []string{"make"}}}
+	if got := ForChanges(root, []string{"docs/README.md"}); len(got) != 1 {
+		t.Fatalf("raíz: %+v", got)
+	}
+	// Run ejecuta en la subcarpeta.
+	res := Run(context.Background(), d, []Check{{Label: "pwd", Cmd: []string{"pwd"}, Dir: "web"}}, 5*time.Second)
+	if !res.OK {
+		t.Fatalf("pwd en web: %+v", res)
+	}
+}
+
+func TestDetectUv(t *testing.T) {
+	if _, err := exec.LookPath("uv"); err != nil {
+		t.Skip("uv no instalado")
+	}
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
+	os.WriteFile(filepath.Join(d, "uv.lock"), []byte(""), 0o644)
+	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd, " ") != "uv run --frozen pytest -q -x" {
+		t.Fatalf("uv: %+v", cs)
 	}
 }
