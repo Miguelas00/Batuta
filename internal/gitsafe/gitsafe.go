@@ -85,6 +85,23 @@ func Take(dir string) (Snapshot, error) {
 	return Snapshot{Root: root, Tree: strings.TrimSpace(tree)}, nil
 }
 
+// emptyTree es el árbol vacío de git (para repos sin commits).
+const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+// HeadSnapshot es una "foto" del último commit: con Diff() da todo lo que no
+// está commiteado (incluidos archivos nuevos), p.ej. para revisar cambios propios.
+func HeadSnapshot(dir string) (Snapshot, error) {
+	root, err := Root(dir)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	tree, err := git(root, nil, "rev-parse", "--verify", "-q", "HEAD^{tree}")
+	if err != nil || strings.TrimSpace(tree) == "" {
+		return Snapshot{Root: root, Tree: emptyTree}, nil
+	}
+	return Snapshot{Root: root, Tree: strings.TrimSpace(tree)}, nil
+}
+
 // Changes lista lo que cambió desde la foto.
 func (s Snapshot) Changes() ([]Change, error) {
 	now, err := Take(s.Root)

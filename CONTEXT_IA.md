@@ -256,10 +256,11 @@ Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funci
 
 **Snyk y revisión con agy (`fix/snyk-y-revision-agy`, PR #9) mergeados en `main` (`03e9f6f`).**
 
-**Rama actual (`feat/confiar-sin-batuta`)**: `batuta confiar` también aprueba proyectos sin `.batuta/` (para usar su `.venv`
-o `uv` al verificar); sin aprobar, `uv` y `.venv` no se ejecutan y Batuta lo explica en vez de usar `python` global.
+**`batuta confiar` sin `.batuta/` (`feat/confiar-sin-batuta`, PR #10) mergeado en `main` (`13564cc`).**
 
-**Siguiente paso**: revisar y mergear `feat/confiar-sin-batuta`; en LunaWindow, ejecutar `batuta confiar` una vez; vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
+**Rama actual (`feat/revisar`)**: `/revisar [foco]` y `revisar_tras_editar`; Python elige pytest o unittest según el proyecto.
+
+**Siguiente paso**: revisar y mergear `feat/revisar`; usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez); vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
@@ -314,6 +315,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-19** — **`/revisar` (rama `feat/revisar`)**: comando `/revisar [en qué fijarse]` que manda el diff de la última
+  edición (o lo no commiteado, con `gitsafe.HeadSnapshot`, incluidos archivos nuevos) a la regla `revisar` (Gemini Neon Medium),
+  en solo lectura, con un tope de 60k caracteres. `revisar_tras_editar: true` (por defecto no) lo lanza solo tras cada
+  edición verificada. Probado en real en un monorepo de prueba: Helium editó, se verificó y Neon encontró 3 problemas ciertos
+  (falta test, redondeo `30.000000000000004`, rango del porcentaje). De una revisión externa: Python ya no supone pytest
+  (usa `unittest` si el proyecto no declara pytest). Descartado: invalidar la confianza si cambia `.venv`/`uv.lock` (se
+  aprueba el proyecto, no su entorno).
 - **2026-12-19** — **`batuta confiar` sin `.batuta/` (rama `feat/confiar-sin-batuta`)**: decisión del usuario (opción A).
   Un proyecto sin `.batuta/` se aprueba con el hash especial `sin-archivos`; si luego aparece `.batuta/`, hay que volver a
   aprobar. Sin aprobar, `uv run` y los `.venv` se marcan como bloqueados (`Check.Blocked`): no se ejecutan y la TUI dice

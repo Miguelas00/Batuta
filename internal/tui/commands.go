@@ -30,6 +30,7 @@ var commands = []command{
 	{[]string{"diff"}, "", "muestra lo que cambió la última edición"},
 	{[]string{"deshacer", "undo"}, "", "deshace la última edición de la IA (vuelve a la foto de antes)"},
 	{[]string{"verificar", "verify", "test"}, "", "compila y pasa los tests del proyecto"},
+	{[]string{"revisar", "review"}, "[en qué fijarse]", "una IA barata revisa la última edición (o lo no commiteado) y señala problemas"},
 	{[]string{"recompilar", "rebuild"}, "", "recompila Batuta y se reinicia con la versión nueva"},
 	{[]string{"adjuntar", "attach", "add"}, "<archivo>", "adjunta un archivo a tu próximo mensaje (la IA lo lee del disco)"},
 	{[]string{"quitar", "detach"}, "", "quita los archivos adjuntos pendientes"},

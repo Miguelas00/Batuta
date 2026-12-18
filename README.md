@@ -53,7 +53,8 @@ Dentro de un repo git, Batuta edita tu código y te protege:
   ✓ Verificado (go test ./... · 200ms)
 ```
 `/editar` activa o desactiva las ediciones · `/diff` enseña el cambio · `/deshacer` vuelve atrás ·
-`/verificar` compila y prueba · `/recompilar` recompila Batuta y se reinicia. Si la verificación falla, la IA recibe el
+`/verificar` compila y prueba · `/revisar [en qué fijarse]` una IA barata (Gemini Neon) revisa la última edición
+o lo no commiteado (`revisar_tras_editar: true` lo hace solo tras cada edición verificada) · `/recompilar` recompila Batuta y se reinicia. Si la verificación falla, la IA recibe el
 error y lo arregla sola (hasta 2 veces). El router reparte por dificultad: pequeño/normal → Gemini, difícil → Sonnet,
 enorme → Opus. Configura `verificar:`, `autocorregir:` y `editar:` en `.batuta/config.yaml`. Ver [ROADMAP.md](ROADMAP.md).
 

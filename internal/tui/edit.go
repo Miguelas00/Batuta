@@ -166,6 +166,10 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		fmt.Fprintf(&b, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
+		if m.app.Cfg.ReviewAfterEditOn() {
+			mm, cmd := m.startReview("", "", true)
+			m, next = mm.(model), cmd
+		}
 	default:
 		fmt.Fprintf(&b, "  %s %s\n", stErr.Render("✗ Falla"), stDim.Render("`"+r.vres.Label+"`"))
 		b.WriteString(indent(truncate(lastLines(r.vres.Output, 12), 1500), "    ") + "\n")

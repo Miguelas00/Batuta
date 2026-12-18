@@ -131,12 +131,19 @@ func detectOne(dir string, trusted bool) []Check {
 }
 
 func pythonChecks(dir string, trusted bool) []Check {
+	// pytest si el proyecto lo usa; si no, unittest (viene con Python). Así no
+	// falla un proyecto sin pytest y la IA no gasta intentos en "arreglarlo".
+	tests := []string{"-m", "unittest", "-q"}
+	if usesPytest(dir) {
+		tests = []string{"-m", "pytest", "-q", "-x"}
+	}
 	// Proyecto gestionado con uv: él prepara el entorno desde uv.lock.
 	// --frozen: no toca uv.lock. Sin uv instalado se sigue con python normal.
 	// uv usa el .venv del repo, así que, como con .venv, hace falta aprobarlo.
 	if _, err := os.Stat(filepath.Join(dir, "uv.lock")); err == nil {
 		if _, err := exec.LookPath("uv"); err == nil {
-			c := Check{Label: "uv run --frozen pytest -q -x", Cmd: []string{"uv", "run", "--frozen", "pytest", "-q", "-x"}}
+			cmd := append([]string{"uv", "run", "--frozen", "python"}, tests...)
+			c := Check{Label: strings.Join(cmd, " "), Cmd: cmd}
 			if !trusted {
 				c.Blocked = "usa uv y su .venv; apruébalo con `batuta confiar`"
 			}
@@ -147,7 +154,8 @@ func pythonChecks(dir string, trusted bool) []Check {
 	if !trusted && hasVenv(dir) {
 		// Con python global faltarían las dependencias del .venv: daría un fallo
 		// falso que la IA intentaría "arreglar". Mejor no verificar y decirlo.
-		return []Check{{Label: "python -m pytest -q -x", Cmd: []string{"python", "-m", "pytest", "-q", "-x"},
+		cmd := append([]string{"python"}, tests...)
+		return []Check{{Label: strings.Join(cmd, " "), Cmd: cmd,
 			Blocked: "usa un .venv propio; apruébalo con `batuta confiar`"}}
 	}
 	if trusted {
@@ -167,7 +175,23 @@ func pythonChecks(dir string, trusted bool) []Check {
 			break
 		}
 	}
-	return []Check{{Label: py + " -m pytest -q -x", Cmd: []string{py, "-m", "pytest", "-q", "-x"}}}
+	cmd := append([]string{py}, tests...)
+	return []Check{{Label: strings.Join(cmd, " "), Cmd: cmd}}
+}
+
+// usesPytest: el proyecto usa pytest (configuración propia o lo declara como dependencia).
+func usesPytest(dir string) bool {
+	for _, f := range []string{"pytest.ini", "conftest.py", filepath.Join("tests", "conftest.py")} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			return true
+		}
+	}
+	for _, f := range []string{"pyproject.toml", "setup.cfg", "tox.ini", "requirements.txt", "requirements-dev.txt", "uv.lock"} {
+		if b, err := os.ReadFile(filepath.Join(dir, f)); err == nil && strings.Contains(strings.ToLower(string(b)), "pytest") {
+			return true
+		}
+	}
+	return false
 }
 
 // hasVenv: el proyecto tiene un entorno virtual propio (.venv/ o venv/).
