@@ -159,8 +159,12 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 	case !r.checked:
 		b.WriteString("  " + stDim.Render("(sin verificar: no sé cómo compilar/probar este proyecto; define `verificar:` en .batuta/config.yaml)") + "\n")
 		m.fix = nil
+	case r.vres.Ran == 0:
+		b.WriteString(skippedNote(r.vres))
+		m.fix = nil
 	case r.vres.OK:
 		fmt.Fprintf(&b, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
+		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
 	default:
 		fmt.Fprintf(&b, "  %s %s\n", stErr.Render("✗ Falla"), stDim.Render("`"+r.vres.Label+"`"))
@@ -356,8 +360,14 @@ func (m model) handleVerifyOnly(r verifyOnlyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case r.none:
 		return m, tea.Println(m.wrap(stWarn.Render("  No sé cómo verificar este proyecto.") + stDim.Render(" Pon en .batuta/config.yaml:  verificar: [\"make\", \"make test\"]")))
+	case r.res.Ran == 0:
+		return m, tea.Println(m.wrap(strings.TrimRight(skippedNote(r.res), "\n")))
 	case r.res.OK:
-		return m, tea.Println(m.wrap(fmt.Sprintf("  %s %s", stOK.Render("✓ Todo bien"), stDim.Render(fmt.Sprintf("(%d comando%s · %s)", r.res.Ran, plural(r.res.Ran), r.res.Duration.Round(100*time.Millisecond))))))
+		line := fmt.Sprintf("  %s %s", stOK.Render("✓ Todo bien"), stDim.Render(fmt.Sprintf("(%d comando%s · %s)", r.res.Ran, plural(r.res.Ran), r.res.Duration.Round(100*time.Millisecond))))
+		if note := skippedNote(r.res); note != "" {
+			line += "\n" + strings.TrimRight(note, "\n")
+		}
+		return m, tea.Println(m.wrap(line))
 	}
 	return m, tea.Println(m.wrap(fmt.Sprintf("  %s %s\n%s", stErr.Render("✗ Falla"), stDim.Render("`"+r.res.Label+"`"), indent(lastLines(r.res.Output, 25), "    "))))
 }
@@ -369,6 +379,15 @@ func (m model) handleRebuild(r rebuildMsg) (tea.Model, tea.Cmd) {
 	}
 	m.restart = true
 	return m, tea.Sequence(tea.Println(m.wrap(stOK.Render("  ✓ Compilado. Reiniciando Batuta con la versión nueva…"))), tea.Quit)
+}
+
+// skippedNote explica qué comandos de verificación no se ejecutaron (o "").
+func skippedNote(r verify.Result) string {
+	var b strings.Builder
+	for _, s := range r.Skipped {
+		b.WriteString("  " + stDim.Render("(sin verificar: "+s+")") + "\n")
+	}
+	return b.String()
 }
 
 // --- utilidades de texto ---

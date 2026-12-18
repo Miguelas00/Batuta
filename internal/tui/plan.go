@@ -420,8 +420,11 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 				if msg.err == nil {
 					out.WriteString("  " + stDim.Render("(sin verificar: define `verificar:` en .batuta/config.yaml)") + "\n")
 				}
+			case r.vres.Ran == 0:
+				out.WriteString(skippedNote(r.vres))
 			case r.vres.OK:
 				fmt.Fprintf(&out, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
+				out.WriteString(skippedNote(r.vres))
 			default:
 				fmt.Fprintf(&out, "  %s %s\n", stErr.Render("✗ Falla"), stDim.Render("`"+r.vres.Label+"`"))
 				out.WriteString(indent(truncate(lastLines(r.vres.Output, 12), 1500), "    ") + "\n")

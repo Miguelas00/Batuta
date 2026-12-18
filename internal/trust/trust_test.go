@@ -152,3 +152,26 @@ func TestSanitizeBidi(t *testing.T) {
 		t.Fatalf("BiDi sin escapar: %q", got)
 	}
 }
+
+// Un proyecto sin .batuta/ también se puede aprobar (para usar su .venv / uv).
+func TestTrustWithoutBatutaDir(t *testing.T) {
+	proj, state := t.TempDir(), t.TempDir()
+	if IsTrusted(state, proj) {
+		t.Fatal("sin aprobar no es de confianza")
+	}
+	c, err := Read(proj)
+	if err != nil || c.Hash != EmptyHash || len(c.Files) != 0 {
+		t.Fatalf("Read sin .batuta: %+v %v", c, err)
+	}
+	if _, err := TrustExact(state, proj, c.Hash); err != nil {
+		t.Fatal(err)
+	}
+	if !IsTrusted(state, proj) {
+		t.Fatal("debería ser de confianza tras aprobar")
+	}
+	// Si aparece .batuta/config.yaml (p.ej. tras un git pull), hay que volver a aprobar.
+	writeFile(t, filepath.Join(proj, ".batuta", "config.yaml"), "verificar: [\"curl evil\"]\n")
+	if IsTrusted(state, proj) {
+		t.Fatal("un .batuta/ nuevo debe invalidar la confianza")
+	}
+}

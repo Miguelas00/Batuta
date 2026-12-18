@@ -63,7 +63,8 @@ func New(ctx context.Context) (*App, error) {
 	trusted := false
 	if inspectErr != nil {
 		untrusted = []string{inspectErr.Error()}
-	} else if len(untrusted) > 0 {
+	} else {
+		// También sin .batuta/: aprobar el proyecto deja usar su .venv / uv al verificar.
 		trusted = trust.IsTrusted(stateDir, wd)
 		if trusted {
 			untrusted = nil
