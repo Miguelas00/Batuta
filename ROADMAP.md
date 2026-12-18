@@ -24,7 +24,7 @@
    `cargo test`, `pytest`, `make`… autodetectado o `verificar:` en la config).
 4. Si falla, la IA recibe el error y lo **arregla sola** hasta `autocorregir` veces (2); el último intento sube a Sonnet si venía de Gemini.
 5. `/diff` enseña el cambio, `/deshacer` vuelve a la foto (también deshace los arreglos automáticos).
-6. **Reparto por dificultad** (`internal/router/level.go`): pequeño → Gemini Flash medium; normal → Flash high;
+6. **Reparto por dificultad** (`internal/router/level.go`): pequeño → Gemini Helium medium; normal → Helium high;
    difícil → Sonnet; enorme (refactor, migrar, arquitectura) → Opus. Todo ajustable en `rules:`.
 7. `agy` en modo no interactivo **no puede pedir permiso para ejecutar comandos** (se detiene sin respuesta): por eso a
    Gemini se le dice que solo edite archivos y Batuta compila/prueba por él (`internal/provider/agy/agy.go`, `editRules`).
@@ -72,6 +72,6 @@ mise install && go build -o bin/batuta ./cmd/batuta && go test ./...
 ln -sfn "$PWD/bin/batuta" ~/.local/bin/batuta     # para escribir `batuta` en cualquier sitio
 batuta   # dentro de la TUI: /recompilar tras tocar el código (reinicia con la versión nueva)
 ```
-- Probar sin gastar Claude: `@agy:gemini-3.8-flash-low …` y `batuta route "…"`.
+- Probar sin gastar Claude: `@agy:gemini-helium-low …` y `batuta route "…"`.
 - Para probar el modo editar sin riesgo, usa una carpeta de prueba con `git init` (ver tests de `internal/gitsafe`).
 - Trabajo por fases: rama + PR por fase, visto bueno antes de seguir; al acabar, actualiza `CONTEXT_IA.md` (estado + bitácora) y este archivo.

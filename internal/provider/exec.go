@@ -82,6 +82,9 @@ func runError(ctx context.Context, name string, runErr error, stderr, stdout str
 	if msg == "" {
 		msg = strings.TrimSpace(stdout)
 	}
+	if IsModelMessage(msg) {
+		return fmt.Errorf("%s: %w: %s", name, ErrModel, truncate(firstLine(msg), 300))
+	}
 	if IsAuthMessage(msg) {
 		return fmt.Errorf("%s: %w (abre `%s` en una terminal e inicia sesión)", name, ErrAuth, name)
 	}
@@ -113,6 +116,23 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
+}
+
+// IsModelMessage detecta errores de "ese modelo no existe" de las CLIs
+// (verificado con agy: "invalid model selection … is not recognized as a known model").
+func IsModelMessage(s string) bool {
+	s = strings.ToLower(s)
+	for _, k := range []string{"invalid model selection", "not recognized as a known model"} {
+		if strings.Contains(s, k) {
+			return true
+		}
+	}
+	return false
+}
+
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(s, "\n")
+	return s
 }
 
 // IsAuthMessage detecta mensajes de "inicia sesión" de las CLIs.

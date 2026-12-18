@@ -73,7 +73,7 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 	}
 	planners := a.Cfg.Planner
 	if len(planners) == 0 {
-		planners = []config.Target{{Provider: "agy", Model: "gemini-3.8-flash-high"}}
+		planners = []config.Target{{Provider: "agy", Model: "gemini-helium-low"}}
 	}
 	d, err := a.Router.ForTargets(router.KindPlan, "planificador", planners)
 	if err != nil {
@@ -96,7 +96,7 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 		task.WorkDir = empty
 	}
 	// Hasta 2 intentos: si la respuesta no se puede leer, se pide otra vez
-	// (con Flash Low cuesta ~11k tokens y unos segundos).
+	// (con un modelo rápido y poco esfuerzo cuesta ~11-16k tokens y unos segundos).
 	var res *runner.Result
 	var steps []plannedStep
 	for attempt := 1; attempt <= 2; attempt++ {

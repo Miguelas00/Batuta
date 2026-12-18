@@ -74,15 +74,15 @@ func press(m model, text string) model {
 func TestManualAndAutoMode(t *testing.T) {
 	m := newModel(testApp(t), "dark", nil, nil)
 	m.welcomed = true
-	m = press(m, "/usar agy:gemini-3.8-flash-low")
-	if m.forced == nil || m.forced.String() != "agy:gemini-3.8-flash-low" {
+	m = press(m, "/usar agy:gemini-helium-low")
+	if m.forced == nil || m.forced.String() != "agy:gemini-helium-low" {
 		t.Fatalf("/usar no fijó el destino: %v", m.forced)
 	}
 	if !strings.Contains(m.View(), "MANUAL") {
 		t.Error("la barra inferior debería mostrar el modo manual")
 	}
-	m = press(m, "/usar agy:claude-opus-4-6-thinking") // desactivado por defecto
-	if m.forced.String() != "agy:gemini-3.8-flash-low" {
+	m = press(m, "/usar agy:claude-opus-5-5-high") // desactivado por defecto
+	if m.forced.String() != "agy:gemini-helium-low" {
 		t.Error("un destino desactivado no debe sustituir al actual")
 	}
 	m = press(m, "/auto")
@@ -140,7 +140,7 @@ func TestSlashMenu(t *testing.T) {
 		t.Fatalf("debería completar '/usar ' y listar IAs: %q %+v", m.input.Value(), m.sugs)
 	}
 	for _, s := range m.sugs {
-		if strings.Contains(s.label, "claude-opus-4-6") {
+		if strings.Contains(s.label, "claude-opus-5-5") {
 			t.Error("no debe ofrecer modelos desactivados")
 		}
 	}
@@ -157,22 +157,22 @@ func TestSlashMenu(t *testing.T) {
 
 func TestAtMenuCompletes(t *testing.T) {
 	m := newModel(testApp(t), "dark", nil, nil)
-	m = typeText(m, "@flash-l")
-	if len(m.sugs) != 1 || m.sugs[0].label != "agy:gemini-3.8-flash-low" {
-		t.Fatalf("'@flash-l' debería sugerir flash-low: %+v", m.sugs)
+	m = typeText(m, "@helium-l")
+	if len(m.sugs) != 1 || m.sugs[0].label != "agy:gemini-helium-low" {
+		t.Fatalf("'@helium-l' debería sugerir helium-low: %+v", m.sugs)
 	}
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = next.(model)
-	if m.input.Value() != "@agy:gemini-3.8-flash-low " || len(m.sugs) != 0 {
+	if m.input.Value() != "@agy:gemini-helium-low " || len(m.sugs) != 0 {
 		t.Fatalf("Tab debería completar y cerrar el menú: %q", m.input.Value())
 	}
 }
 
 func TestLivePreview(t *testing.T) {
 	m := newModel(testApp(t), "dark", nil, nil)
-	m.welcomed, m.busy, m.busyTarget = true, true, "agy:gemini-3.8-flash-low"
-	next, _ := m.Update(streamMsg{target: "agy:gemini-3.8-flash-low", text: "Hola, "})
-	next, _ = next.(model).Update(streamMsg{target: "agy:gemini-3.8-flash-low", text: "esto llega en vivo"})
+	m.welcomed, m.busy, m.busyTarget = true, true, "agy:gemini-helium-low"
+	next, _ := m.Update(streamMsg{target: "agy:gemini-helium-low", text: "Hola, "})
+	next, _ = next.(model).Update(streamMsg{target: "agy:gemini-helium-low", text: "esto llega en vivo"})
 	m = next.(model)
 	if v := m.View(); !strings.Contains(v, "esto llega en vivo") || !strings.Contains(v, "escribiendo") {
 		t.Fatalf("la respuesta en vivo debería verse:\n%s", v)

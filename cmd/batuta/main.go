@@ -4,7 +4,7 @@
 //	batuta                               interfaz interactiva (TUI)
 //	batuta -c                            TUI continuando la última conversación
 //	batuta "prompt"                      el router elige la IA y lo ejecuta
-//	batuta "@agy:gemini-3.8-flash-low …" forzar proveedor[:modelo]
+//	batuta "@agy:gemini-helium-low …"     forzar proveedor[:modelo]
 //	batuta -f informe.pdf "resume esto"  adjuntar archivos (la IA los lee)
 //	batuta route "prompt"                ver qué IA elegiría, sin gastar cuota
 //	batuta providers                     CLIs instaladas y sus modelos
@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -33,6 +34,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/orchestrator"
+	"github.com/Miguelas00/FusionIA/internal/provider"
 	"github.com/Miguelas00/FusionIA/internal/router"
 	"github.com/Miguelas00/FusionIA/internal/trust"
 	"github.com/Miguelas00/FusionIA/internal/tui"
@@ -240,7 +242,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 				fmt.Fprint(os.Stderr, "¿Seguir? [s/N] ")
 				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 				if l := strings.ToLower(strings.TrimSpace(line)); l != "s" && l != "si" && l != "sí" && l != "y" {
-					fmt.Fprintln(os.Stderr, "Cancelado: no se ha gastado nada. (Prueba con @agy:gemini-3.8-flash-high …)")
+					fmt.Fprintln(os.Stderr, "Cancelado: no se ha gastado nada. (Prueba con @agy:gemini-helium-high …)")
 					return 0
 				}
 			}
@@ -294,6 +296,7 @@ func decisionJSON(d router.Decision) map[string]any {
 
 func cmdProviders(ctx context.Context) int {
 	ps := app.Registry()
+	used := configuredTargets()
 	for _, name := range app.ProviderOrder {
 		p := ps[name]
 		if err := p.Available(ctx); err != nil {
@@ -309,8 +312,55 @@ func cmdProviders(ctx context.Context) int {
 		for _, m := range models {
 			fmt.Printf("    %-28s %s\n", m.ID, m.Name)
 		}
+		if missing := missingModels(name, models, used); len(missing) > 0 {
+			fmt.Println(yellow(fmt.Sprintf("    ⚠ Tu configuración usa modelos que %s ya no ofrece (se saltarán):", name)))
+			for _, t := range missing {
+				fmt.Println(yellow("      " + t))
+			}
+		}
 	}
 	return 0
+}
+
+// configuredTargets: destinos que usan la configuración y los flujos (sin los desactivados).
+func configuredTargets() []config.Target {
+	wd, _ := os.Getwd()
+	trusted := trust.IsTrusted(usage.DefaultDir(), wd)
+	cfg, err := config.LoadTrusted(wd, trusted)
+	if err != nil {
+		return nil
+	}
+	ts := cfg.Targets()
+	if flows, err := orchestrator.LoadFlowsTrusted(wd, trusted); err == nil {
+		for _, f := range flows {
+			for _, s := range f.Steps {
+				for _, t := range s.Use {
+					if !slices.Contains(ts, t) {
+						ts = append(ts, t)
+					}
+				}
+			}
+		}
+	}
+	return slices.DeleteFunc(ts, cfg.IsDisabled)
+}
+
+// missingModels: modelos configurados para un proveedor que este ya no lista.
+// Claude no lista modelos (usa alias), así que con lista vacía no se avisa.
+func missingModels(name string, models []provider.Model, used []config.Target) []string {
+	if len(models) == 0 {
+		return nil
+	}
+	var out []string
+	for _, t := range used {
+		if t.Provider != name || t.Model == "" {
+			continue
+		}
+		if !slices.ContainsFunc(models, func(m provider.Model) bool { return m.ID == t.Model }) {
+			out = append(out, t.String())
+		}
+	}
+	return out
 }
 
 func cmdQuota(args []string) int {
@@ -320,7 +370,7 @@ func cmdQuota(args []string) int {
 		return 1
 	}
 	if len(args) > 0 && args[0] == "mark" {
-		// batuta quota mark agy:gemini-3.8-flash-high [5h] → avisar a mano de que no hay cuota
+		// batuta quota mark agy:gemini-helium-high [5h] → avisar a mano de que no hay cuota
 		if len(args) < 2 {
 			fmt.Fprintln(os.Stderr, "uso: batuta quota mark <proveedor[:modelo]> [duración, p.ej. 5h]")
 			return 2

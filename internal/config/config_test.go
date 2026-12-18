@@ -22,9 +22,9 @@ func TestDefaultsValid(t *testing.T) {
 
 func TestParseTarget(t *testing.T) {
 	for in, want := range map[string]Target{
-		"claude":                   {"claude", ""},
-		"agy:gemini-3.8-flash-low": {"agy", "gemini-3.8-flash-low"},
-		" claude:opus ":            {"claude", "opus"},
+		"claude":                {"claude", ""},
+		"agy:gemini-helium-low": {"agy", "gemini-helium-low"},
+		" claude:opus ":         {"claude", "opus"},
 	} {
 		got, err := ParseTarget(in)
 		if err != nil || got != want {
@@ -105,7 +105,7 @@ func TestEditAndAutoFixDefaults(t *testing.T) {
 	if m.AutoFixTries() != 0 || !m.EditDefault(false) || len(m.Verify) != 1 {
 		t.Errorf("merge: %+v", m)
 	}
-	if !m.IsDisabled(Target{Provider: "agy", Model: "claude-sonnet-4-6"}) {
+	if !m.IsDisabled(Target{Provider: "agy", Model: "claude-sonnet-5-5-medium"}) {
 		t.Error("claude de agy debe seguir desactivado")
 	}
 }

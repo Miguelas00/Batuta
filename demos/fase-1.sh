@@ -15,7 +15,7 @@ for p in "Resume este documento en 5 puntos" \
          "Implementa la función parseConfig y añade tests" \
          "Revisa este código y dime qué mejorarías" \
          "¿Capital de Francia?" \
-         "@agy:gemini-3.8-flash-low resume esto"; do
+         "@agy:gemini-helium-low resume esto"; do
   echo "· $p"; ./bin/batuta route "$p" | sed 's/^/    /'
 done
 

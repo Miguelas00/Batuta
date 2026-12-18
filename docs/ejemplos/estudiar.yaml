@@ -6,7 +6,7 @@ steps:
   - id: resumen
     title: Resumen del tema
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     show: true
     prompt: |
@@ -17,7 +17,7 @@ steps:
   - id: preguntas
     title: Preguntas tipo test
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     show: true
     prompt: |

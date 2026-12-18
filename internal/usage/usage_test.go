@@ -13,9 +13,9 @@ import (
 
 func TestQuotaKey(t *testing.T) {
 	cases := map[config.Target]string{
-		{Provider: "claude", Model: "opus"}:              "claude", // cuota de cuenta
-		{Provider: "agy", Model: "gemini-3.8-flash-low"}: "agy:gemini-3.8-flash-low",
-		{Provider: "agy"}:                                "agy",
+		{Provider: "claude", Model: "opus"}:           "claude", // cuota de cuenta
+		{Provider: "agy", Model: "gemini-helium-low"}: "agy:gemini-helium-low",
+		{Provider: "agy"}:                             "agy",
 	}
 	for in, want := range cases {
 		if got := QuotaKey(in); got != want {
@@ -97,10 +97,10 @@ func TestSummarizeAndReport(t *testing.T) {
 		{Time: now, Target: "claude:sonnet", Kind: "write", OK: true, Tokens: 30000},
 		{Time: now, Target: "claude:haiku", Kind: "simple", OK: true, Tokens: 30000},
 		{Time: now, Target: "claude:haiku", Kind: "simple", OK: true, Tokens: 4000, Light: true},
-		{Time: now, Target: "agy:gemini-3.8-flash-low", Kind: "read", OK: true, Tokens: 10000},
-		{Time: now, Target: "agy:gemini-3.8-flash-low", Kind: "read", OK: true, Tokens: 10000},
-		{Time: now, Target: "agy:gemini-3.8-flash-high", Kind: "review", OK: true, Tokens: 12000},
-		{Time: now, Target: "agy:gemini-3.8-flash-high", OK: false},
+		{Time: now, Target: "agy:gemini-helium-low", Kind: "read", OK: true, Tokens: 10000},
+		{Time: now, Target: "agy:gemini-helium-low", Kind: "read", OK: true, Tokens: 10000},
+		{Time: now, Target: "agy:gemini-helium-high", Kind: "review", OK: true, Tokens: 12000},
+		{Time: now, Target: "agy:gemini-helium-high", OK: false},
 	}
 	st := Summarize(es, now.Add(-time.Hour))
 	if st.Total.Calls != 7 || st.ByProvider["claude"].Calls != 4 || st.ByProvider["agy"].Failed != 1 {

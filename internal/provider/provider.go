@@ -108,4 +108,7 @@ var (
 	ErrNotInstalled = errors.New("CLI no instalada o no encontrada en PATH")
 	ErrQuota        = errors.New("cuota o límite de uso alcanzado")
 	ErrAuth         = errors.New("sesión no iniciada o caducada")
+	// ErrModel: la CLI no reconoce el modelo pedido (p.ej. lo han renombrado).
+	// Se pasa a la siguiente IA de la cadena, como con la cuota.
+	ErrModel = errors.New("modelo no disponible en esta CLI")
 )

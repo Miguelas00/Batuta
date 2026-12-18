@@ -80,7 +80,7 @@ func TestMemoriaAssignment(t *testing.T) {
 	for _, s := range p.Steps {
 		got = append(got, s.Target().String())
 	}
-	want := "agy:gemini-3.8-flash-high claude:opus agy:gemini-3.8-flash-high"
+	want := "agy:gemini-helium-high claude:opus agy:gemini-4-neon-medium"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("asignación = %v; quiero %s", got, want)
 	}
@@ -148,7 +148,7 @@ func TestExecutePassesResultsAndSaves(t *testing.T) {
 		t.Fatalf("deberían ejecutarse los 3 pasos: %d", len(run.Results))
 	}
 	// Opus (redactar) recibe el resultado de leer, NO los adjuntos.
-	if len(cl.prompts) != 1 || !strings.Contains(cl.prompts[0], "RESULTADO de agy:gemini-3.8-flash-high") ||
+	if len(cl.prompts) != 1 || !strings.Contains(cl.prompts[0], "RESULTADO de agy:gemini-helium-high") ||
 		strings.Contains(cl.prompts[0], doc) || !strings.Contains(cl.prompts[0], "Haz la memoria de la práctica 3") {
 		t.Fatalf("prompt de redactar inesperado:\n%s", cl.prompts)
 	}
@@ -221,7 +221,7 @@ func (b *barrierAI) Run(ctx context.Context, req provider.Request) (*provider.Re
 }
 
 func parallelPlan(a *app.App) *Plan {
-	g := []config.Target{{Provider: "agy", Model: "gemini-3.8-flash-low"}}
+	g := []config.Target{{Provider: "agy", Model: "gemini-helium-low"}}
 	p := &Plan{Goal: "x", Steps: []*Step{
 		{ID: "a", Title: "A", Kind: router.KindRead, Prompt: "tarea A", Use: g},
 		{ID: "b", Title: "B", Kind: router.KindRead, Prompt: "tarea B", Use: g},

@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/Miguelas00/FusionIA/internal/app"
+	"github.com/Miguelas00/FusionIA/internal/config"
 )
 
 // logo: una batuta dirigiendo dos notas (naranja = Claude, azul = Gemini).
@@ -84,25 +85,10 @@ func (m model) welcome() string {
 }
 
 // modelRank ordena de más a menos potente.
-func modelRank(m string) int {
-	for i, k := range []string{"opus", "sonnet", "haiku", "flash-high", "flash-medium", "flash-low"} {
-		if m == k {
-			return i
-		}
-	}
-	return 99
-}
+func modelRank(m string) int { return config.ModelRank(m) }
 
-// shortModel: "gemini-3.8-flash-medium" → "flash-medium".
-func shortModel(m string) string {
-	if i := strings.Index(m, "flash-"); i >= 0 {
-		return m[i:]
-	}
-	if m == "" {
-		return "por defecto"
-	}
-	return m
-}
+// shortModel: "gemini-helium-medium" → "helium-medium".
+func shortModel(m string) string { return config.ShortModel(m) }
 
 // prettyDir: /home/x/Projects/A → ~/Projects/A.
 func prettyDir(dir string) string {

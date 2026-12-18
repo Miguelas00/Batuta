@@ -100,8 +100,9 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 			if r.Store != nil {
 				_ = r.Store.MarkExhausted(t, r.Cooldown)
 			}
-		case errors.Is(err, provider.ErrNotInstalled), errors.Is(err, provider.ErrAuth), errors.Is(err, provider.ErrPaidAPI):
-			// Esta IA no se puede usar ahora mismo: pasar a la siguiente.
+		case errors.Is(err, provider.ErrNotInstalled), errors.Is(err, provider.ErrAuth), errors.Is(err, provider.ErrPaidAPI),
+			errors.Is(err, provider.ErrModel):
+			// Esta IA (o este modelo) no se puede usar ahora mismo: pasar a la siguiente.
 		default:
 			// Error "normal" (prompt inválido, fallo de la CLI...): no tiene
 			// sentido gastar cuota de otra IA repitiendo lo mismo.

@@ -1,6 +1,6 @@
 // Package agy es el adaptador para la CLI de Google Antigravity (`agy`).
-// Con la suscripción de Google da acceso a Gemini Flash y también a
-// modelos de Claude y GPT-OSS (con la cuota de Google).
+// Con la suscripción de Google da acceso a Gemini (Helium, Neon, Carbon,
+// Hydrogen) y también a modelos de Claude (con la cuota de Google).
 package agy
 
 import (
@@ -196,6 +196,7 @@ type result struct {
 	ConversationID string `json:"conversation_id"`
 	Status         string `json:"status"`
 	Response       string `json:"response"`
+	Error          string `json:"error"`
 	// DeniedActions: herramientas que agy quiso usar y no pudo (no puede pedir permiso en modo --print).
 	DeniedActions []struct {
 		Action      string `json:"action"`
@@ -216,11 +217,16 @@ func Parse(out []byte) (*provider.Response, error) {
 		return nil, fmt.Errorf("agy: JSON inesperado: %w", err)
 	}
 	if r.Status != "SUCCESS" {
-		low := strings.ToLower(r.Response + " " + r.Status)
+		msg := strings.TrimSpace(r.Response + " " + r.Error)
+		if provider.IsModelMessage(msg) {
+			first, _, _ := strings.Cut(msg, "\n")
+			return nil, fmt.Errorf("agy: %w: %s", provider.ErrModel, first)
+		}
+		low := strings.ToLower(msg + " " + r.Status)
 		if strings.Contains(low, "quota") || strings.Contains(low, "limit") {
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrQuota, r.Response)
 		}
-		return nil, fmt.Errorf("agy: estado %q: %s", r.Status, r.Response)
+		return nil, fmt.Errorf("agy: estado %q: %s", r.Status, msg)
 	}
 	text := strings.TrimRight(r.Response, "\n")
 	if text == "" && len(r.DeniedActions) > 0 {

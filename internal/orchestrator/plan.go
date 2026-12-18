@@ -193,15 +193,7 @@ func (p *Plan) Index(id string) int {
 	return slices.IndexFunc(p.Steps, func(s *Step) bool { return s.ID == id })
 }
 
-func shortModel(m string) string {
-	if i := strings.Index(m, "flash-"); i >= 0 {
-		return m[i:]
-	}
-	if m == "" {
-		return "por defecto"
-	}
-	return m
-}
+func shortModel(m string) string { return config.ShortModel(m) }
 
 func dedupe(xs []string) []string {
 	var out []string

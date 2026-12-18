@@ -53,9 +53,9 @@ func TestAgyParse(t *testing.T) {
 }
 
 func TestAgyParseModels(t *testing.T) {
-	out := []byte("Fetching available models...\ngemini-3.8-flash-low\tGemini 3.8 Flash (Low)\nclaude-sonnet-4-6\tClaude Sonnet 4.6 (Thinking)\n")
+	out := []byte("Fetching available models...\ngemini-helium-low\tGemini Helium (Low)\nclaude-sonnet-5-5-low\tClaude Sonnet 5.5 (Low)\n")
 	m := agy.ParseModels(out)
-	if len(m) != 2 || m[0].ID != "gemini-3.8-flash-low" || m[1].Name != "Claude Sonnet 4.6 (Thinking)" {
+	if len(m) != 2 || m[0].ID != "gemini-helium-low" || m[1].Name != "Claude Sonnet 5.5 (Low)" {
 		t.Fatalf("modelos inesperados: %+v", m)
 	}
 }
@@ -227,5 +227,20 @@ func TestAgySafeSettings(t *testing.T) {
 		if denied(good) {
 			t.Errorf("deny no debería bloquear %q", good)
 		}
+	}
+}
+
+// Salida real de agy (2026-12-18) con un modelo que ya no existe, recortada.
+func TestAgyUnknownModel(t *testing.T) {
+	out := []byte(`{"conversation_id":"","status":"ERROR","response":"","error":"invalid model selection (--model \"gemini-3.8-flash-low\" --effort \"\"): model gemini-3.8-flash-low is not recognized as a known model or custom model in settings\nAvailable models:\n  Gemini Neon (High)","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0},"finished_reason":"error"}`)
+	_, err := agy.Parse(out)
+	if !errors.Is(err, provider.ErrModel) {
+		t.Fatalf("esperaba ErrModel, obtuve %v", err)
+	}
+	if strings.Contains(err.Error(), "Available models") {
+		t.Errorf("el error debería quedarse en la primera línea: %v", err)
+	}
+	if !provider.IsModelMessage("Error: invalid model selection (--model \"x\")") || provider.IsModelMessage("usage limit reached") {
+		t.Error("IsModelMessage detecta mal")
 	}
 }

@@ -31,7 +31,7 @@ steps:
   - id: resumen                    # identificador corto, único
     title: Resumen del tema        # lo que verás en pantalla
     kind: read                     # tipo de tarea (ver tabla): decide qué IA lo hace
-    use: [agy:gemini-3.8-flash-high]   # opcional: fuerza IA(s) concretas para este paso
+    use: [agy:gemini-helium-high]   # opcional: fuerza IA(s) concretas para este paso
     files: true                    # recibe los archivos adjuntos (/adjuntar o -f)
     show: true                     # su resultado se enseña completo al terminar
     prompt: |
@@ -41,7 +41,7 @@ steps:
   - id: preguntas
     title: Preguntas tipo test
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     show: true
     prompt: |
@@ -69,9 +69,9 @@ steps:
 
 | `kind` | Para qué | IA por defecto |
 |---|---|---|
-| `read` | leer, resumir, analizar, investigar | Gemini Flash (cuota de sobra) |
-| `simple` | tareas cortas | Gemini Flash Low |
-| `review` | revisar un resultado | Gemini Flash High |
+| `read` | leer, resumir, analizar, investigar | Gemini Helium (cuota de sobra) |
+| `simple` | tareas cortas | Gemini Helium Low |
+| `review` | revisar un resultado | Gemini Neon Medium |
 | `write` | redactar textos, emails, informes | Claude Sonnet |
 | `code` | programar | Claude Sonnet |
 | `plan` | diseñar una solución | Claude Opus (caro) |
