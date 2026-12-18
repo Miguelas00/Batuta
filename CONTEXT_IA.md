@@ -75,6 +75,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **modelo** | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
+| Confianza en proyectos | `batuta confiar` aprueba un proyecto (con o sin `.batuta/`); se guarda el hash de `.batuta/` (o `sin-archivos`) | Un repo ajeno no ejecuta su `.venv`, `uv` ni `verificar:` sin permiso. Si `.batuta/` cambia o aparece, hay que volver a aprobar. Sin aprobar no se usa `python` global si hay `.venv`: daría fallos falsos que la IA intentaría «arreglar». |
 | Seguridad de ejecución | Nunca `sh -c`; argumentos directos; límite de salida; timeouts; sin `--dangerously-skip-permissions` por defecto | Evitar inyección de comandos y procesos descontrolados. |
 
 ---
@@ -253,11 +254,12 @@ Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funci
 
 **Modo editar con Claude y monorepos (`feat/editar-claude-monorepo`, PR #8) mergeados en `main` (`15947e4`).**
 
-**Rama actual (`fix/snyk-y-revision-agy`)**: `goldmark` v1.8.8 (CVE-2026-5160, alertas de Snyk) y arreglos de la revisión de agy
-(`.batuta` como enlace simbólico, aprobar exactamente lo mostrado, `trusted.json` ilegible, BiDi, rutas con enlaces
-simbólicos en monorepos, mensaje de planes sin subproyectos).
+**Snyk y revisión con agy (`fix/snyk-y-revision-agy`, PR #9) mergeados en `main` (`03e9f6f`).**
 
-**Siguiente paso**: revisar y mergear `fix/snyk-y-revision-agy`, decidir si `batuta confiar` debe valer sin `.batuta/` (ver bitácora), vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
+**Rama actual (`feat/confiar-sin-batuta`)**: `batuta confiar` también aprueba proyectos sin `.batuta/` (para usar su `.venv`
+o `uv` al verificar); sin aprobar, `uv` y `.venv` no se ejecutan y Batuta lo explica en vez de usar `python` global.
+
+**Siguiente paso**: revisar y mergear `feat/confiar-sin-batuta`; en LunaWindow, ejecutar `batuta confiar` una vez; vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar de principio a fin en LunaWindow y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
@@ -312,6 +314,11 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-19** — **`batuta confiar` sin `.batuta/` (rama `feat/confiar-sin-batuta`)**: decisión del usuario (opción A).
+  Un proyecto sin `.batuta/` se aprueba con el hash especial `sin-archivos`; si luego aparece `.batuta/`, hay que volver a
+  aprobar. Sin aprobar, `uv run` y los `.venv` se marcan como bloqueados (`Check.Blocked`): no se ejecutan y la TUI dice
+  «sin verificar: usa uv y su .venv; apruébalo con `batuta confiar`». Probado en real en un proyecto con `uv`: bloqueado
+  antes de aprobar y `✓ Todo bien (0,7 s)` después.
 - **2026-12-19** — **Snyk y revisión con agy (rama `fix/snyk-y-revision-agy`)**. Snyk marcaba XSS en `goldmark` v1.7.13
   (CVE-2026-5160, corregido en v1.7.17; Batuta no usa el renderizador HTML, solo el de terminal de `glamour`): subido a v1.8.8.
   Prueba de principio a fin en un monorepo de prueba (no en LunaWindow, a petición del usuario) con la TUI y Gemini: arregló el

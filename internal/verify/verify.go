@@ -25,6 +25,9 @@ type Check struct {
 	// Dir: subcarpeta (relativa al proyecto) donde se ejecuta; vacía = la raíz.
 	// Se usa en monorepos (p.ej. backend/ en Python y web/ en Node).
 	Dir string
+	// Blocked: si no está vacío, este comando NO se ejecuta y se explica por qué
+	// (p.ej. usaría el .venv del repo y el proyecto no está aprobado).
+	Blocked string
 }
 
 // Parse convierte los comandos de la config ("go test ./...") en Checks.
@@ -67,6 +70,9 @@ func DetectTrusted(dir string, trusted bool) []Check {
 		for _, c := range detectOne(filepath.Join(dir, name), trusted) {
 			c.Dir = name
 			c.Label = name + ": " + c.Label
+			if c.Blocked != "" {
+				c.Blocked = name + ": " + c.Blocked
+			}
 			out = append(out, c)
 		}
 	}
@@ -127,12 +133,23 @@ func detectOne(dir string, trusted bool) []Check {
 func pythonChecks(dir string, trusted bool) []Check {
 	// Proyecto gestionado con uv: él prepara el entorno desde uv.lock.
 	// --frozen: no toca uv.lock. Sin uv instalado se sigue con python normal.
+	// uv usa el .venv del repo, así que, como con .venv, hace falta aprobarlo.
 	if _, err := os.Stat(filepath.Join(dir, "uv.lock")); err == nil {
 		if _, err := exec.LookPath("uv"); err == nil {
-			return []Check{{Label: "uv run --frozen pytest -q -x", Cmd: []string{"uv", "run", "--frozen", "pytest", "-q", "-x"}}}
+			c := Check{Label: "uv run --frozen pytest -q -x", Cmd: []string{"uv", "run", "--frozen", "pytest", "-q", "-x"}}
+			if !trusted {
+				c.Blocked = "usa uv y su .venv; apruébalo con `batuta confiar`"
+			}
+			return []Check{c}
 		}
 	}
 	py := "python"
+	if !trusted && hasVenv(dir) {
+		// Con python global faltarían las dependencias del .venv: daría un fallo
+		// falso que la IA intentaría "arreglar". Mejor no verificar y decirlo.
+		return []Check{{Label: "python -m pytest -q -x", Cmd: []string{"python", "-m", "pytest", "-q", "-x"},
+			Blocked: "usa un .venv propio; apruébalo con `batuta confiar`"}}
+	}
 	if trusted {
 		cands := []string{filepath.Join(".venv", "bin", "python"), filepath.Join("venv", "bin", "python")}
 		if runtime.GOOS == "windows" {
@@ -151,6 +168,16 @@ func pythonChecks(dir string, trusted bool) []Check {
 		}
 	}
 	return []Check{{Label: py + " -m pytest -q -x", Cmd: []string{py, "-m", "pytest", "-q", "-x"}}}
+}
+
+// hasVenv: el proyecto tiene un entorno virtual propio (.venv/ o venv/).
+func hasVenv(dir string) bool {
+	for _, d := range []string{".venv", "venv"} {
+		if st, err := os.Stat(filepath.Join(dir, d)); err == nil && st.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 func nodeChecks(dir string) []Check {
@@ -186,7 +213,8 @@ type Result struct {
 	Label    string // el comando que falló (o el último que pasó)
 	Output   string // salida (recortada) del que falló
 	Duration time.Duration
-	Ran      int // comandos ejecutados
+	Ran      int      // comandos ejecutados
+	Skipped  []string // comandos no ejecutados y por qué (Check.Blocked)
 }
 
 // Run ejecuta los checks en orden y se detiene en el primer fallo.
@@ -194,6 +222,10 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 	start := time.Now()
 	res := Result{OK: true}
 	for _, c := range checks {
+		if c.Blocked != "" {
+			res.Skipped = append(res.Skipped, c.Blocked)
+			continue
+		}
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		cmd := exec.CommandContext(cctx, c.Cmd[0], c.Cmd[1:]...)
 		cmd.Dir = filepath.Join(dir, c.Dir)

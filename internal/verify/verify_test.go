@@ -120,7 +120,38 @@ func TestDetectUv(t *testing.T) {
 	d := t.TempDir()
 	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
 	os.WriteFile(filepath.Join(d, "uv.lock"), []byte(""), 0o644)
-	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd, " ") != "uv run --frozen pytest -q -x" {
-		t.Fatalf("uv: %+v", cs)
+	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd, " ") != "uv run --frozen pytest -q -x" || cs[0].Blocked == "" {
+		t.Fatalf("uv sin aprobar debe quedar bloqueado: %+v", cs)
+	}
+	if cs := DetectTrusted(d, true); len(cs) != 1 || cs[0].Blocked != "" {
+		t.Fatalf("uv aprobado: %+v", cs)
+	}
+}
+
+func TestVenvNeedsTrust(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
+	os.MkdirAll(filepath.Join(d, ".venv"), 0o755)
+	cs := Detect(d)
+	if len(cs) != 1 || !strings.Contains(cs[0].Blocked, "batuta confiar") {
+		t.Fatalf("con .venv y sin aprobar no debe usar python global: %+v", cs)
+	}
+	// En un monorepo, la explicación lleva el nombre del subproyecto.
+	m := t.TempDir()
+	os.MkdirAll(filepath.Join(m, "api", ".venv"), 0o755)
+	os.WriteFile(filepath.Join(m, "api", "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
+	if cs := Detect(m); len(cs) != 1 || !strings.HasPrefix(cs[0].Blocked, "api: ") {
+		t.Fatalf("monorepo: %+v", cs)
+	}
+}
+
+func TestRunSkipsBlocked(t *testing.T) {
+	checks := []Check{
+		{Label: "no", Cmd: []string{"false"}, Blocked: "motivo"},
+		{Label: "sí", Cmd: []string{"true"}},
+	}
+	res := Run(context.Background(), t.TempDir(), checks, 5*time.Second)
+	if !res.OK || res.Ran != 1 || len(res.Skipped) != 1 || res.Skipped[0] != "motivo" {
+		t.Fatalf("bloqueados no se ejecutan: %+v", res)
 	}
 }

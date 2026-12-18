@@ -10,7 +10,7 @@
 //	batuta providers                     CLIs instaladas y sus modelos
 //	batuta quota [mark|reset …]          ver / marcar / borrar destinos sin cuota
 //	batuta config [init]                 ver config efectiva / crear la global
-//	batuta confiar [quitar] [-y]         aprobar o revocar .batuta/ de este proyecto
+//	batuta confiar [quitar] [-y]         aprobar este proyecto (su .batuta/, .venv y uv)
 //	batuta flujos | flujo <n> "…" | plan "…"  trabajos de varios pasos (fase 3)
 package main
 
@@ -108,7 +108,7 @@ Uso:
   batuta quota reset [clave]         borrar marca de cuota (todas o una)
   batuta config                      config efectiva y archivos cargados
   batuta config init                 crear ~/.config/batuta/config.yaml editable
-  batuta confiar [quitar] [-y]       aprobar o revocar .batuta/ de este proyecto
+  batuta confiar [quitar] [-y]       aprobar este proyecto (su .batuta/, .venv y uv)
 
 Opciones:
   -f archivo      adjuntar archivo (repetible); la IA lo lee por su cuenta
@@ -586,10 +586,12 @@ func cmdTrust(args []string) int {
 	}
 	files := contents.Files
 	if len(files) == 0 {
-		fmt.Println("No hay archivos de proyecto en .batuta/ (config.yaml ni flujos/*.yaml).")
-		return 0
+		fmt.Println("Este proyecto no tiene .batuta/ (ni config.yaml ni flujos).")
+		fmt.Println("Si confías en él, Batuta podrá usar su entorno de Python (.venv/, venv/ o uv) para verificar")
+		fmt.Println("los cambios. Si más adelante aparece .batuta/, tendrás que volver a aprobarlo.")
+	} else {
+		fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
 	}
-	fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
 	for i, rel := range files {
 		fmt.Println("\n--- " + rel + " ---")
 		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(contents.Data[i]), "\n")))
@@ -600,7 +602,11 @@ func cmdTrust(args []string) int {
 			fmt.Fprintln(os.Stderr, "\nPara aprobar sin preguntar usa: batuta confiar -y")
 			return 2
 		}
-		fmt.Print("\n¿Confiar en estos archivos de .batuta/? (pueden ejecutar comandos en `verificar:`) [s/N] ")
+		q := "\n¿Confiar en estos archivos de .batuta/? (pueden ejecutar comandos en `verificar:`) [s/N] "
+		if len(files) == 0 {
+			q = "\n¿Confiar en este proyecto? [s/N] "
+		}
+		fmt.Print(q)
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		if l := strings.ToLower(strings.TrimSpace(line)); l != "s" && l != "si" && l != "sí" && l != "y" {
 			fmt.Println("Cancelado.")

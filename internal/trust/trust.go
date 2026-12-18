@@ -87,14 +87,22 @@ func Inspect(projectDir string) ([]string, error) {
 type Contents struct {
 	Files []string // rutas relativas
 	Data  [][]byte // contenido de cada archivo
-	Hash  string   // SHA-256 de rutas + contenidos; vacío si no hay archivos
+	Hash  string   // SHA-256 de rutas + contenidos; EmptyHash si no hay archivos
 }
+
+// EmptyHash es lo que se guarda al aprobar un proyecto sin archivos en .batuta/
+// (para que pueda usar su .venv o uv al verificar). Si más adelante aparece
+// .batuta/config.yaml o algún flujo, el hash cambia y hay que volver a aprobarlo.
+const EmptyHash = "sin-archivos"
 
 // Read lee los archivos de proyecto (.batuta/config.yaml y .batuta/flujos/*.yaml|*.yml).
 func Read(projectDir string) (Contents, error) {
 	files, err := Inspect(projectDir)
-	if err != nil || len(files) == 0 {
-		return Contents{Files: files}, err
+	if err != nil {
+		return Contents{}, err
+	}
+	if len(files) == 0 {
+		return Contents{Hash: EmptyHash}, nil
 	}
 	c := Contents{Files: files}
 	h := sha256.New()
@@ -113,14 +121,14 @@ func Read(projectDir string) (Contents, error) {
 	return c, nil
 }
 
-// Hash calcula el SHA-256 de los archivos de proyecto. Vacío si no hay ninguno.
+// Hash calcula el SHA-256 de los archivos de proyecto (EmptyHash si no hay ninguno).
 func Hash(projectDir string) (hash string, files []string, err error) {
 	c, err := Read(projectDir)
 	return c.Hash, c.Files, err
 }
 
-// IsTrusted indica si el estado actual de .batuta/ en projectDir coincide con
-// el hash aprobado por el usuario. Si no hay archivos de proyecto, devuelve false.
+// IsTrusted indica si el usuario aprobó projectDir y .batuta/ sigue igual que
+// cuando lo aprobó (también vale para proyectos sin .batuta/).
 func IsTrusted(stateDir, projectDir string) bool {
 	if stateDir == "" || projectDir == "" {
 		return false
@@ -129,8 +137,8 @@ func IsTrusted(stateDir, projectDir string) bool {
 	if err != nil {
 		return false
 	}
-	sum, files, err := Hash(key)
-	if err != nil || len(files) == 0 {
+	sum, _, err := Hash(key)
+	if err != nil {
 		return false
 	}
 	m, err := load(stateDir)
@@ -155,9 +163,6 @@ func TrustExact(stateDir, projectDir, want string) (files []string, err error) {
 	sum, files, err := Hash(key)
 	if err != nil {
 		return nil, err
-	}
-	if len(files) == 0 {
-		return nil, nil
 	}
 	if want != "" && sum != want {
 		return nil, fmt.Errorf(".batuta/ ha cambiado mientras lo revisabas: vuelve a ejecutar `batuta confiar`")
