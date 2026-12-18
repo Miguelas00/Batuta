@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -34,8 +35,16 @@ func Parse(cmds []string) []Check {
 	return out
 }
 
-// Detect adivina cómo verificar un proyecto mirando sus archivos.
+// Detect adivina cómo verificar un proyecto mirando sus archivos. Por
+// seguridad, no ejecuta binarios locales del propio repositorio (p.ej. .venv);
+// usa DetectTrusted si el usuario aprobó el proyecto con `batuta confiar`.
 func Detect(dir string) []Check {
+	return DetectTrusted(dir, false)
+}
+
+// DetectTrusted adivina cómo verificar un proyecto. Solo si trusted==true usa
+// un entorno virtual local (.venv/ o venv/) del propio repositorio.
+func DetectTrusted(dir string, trusted bool) []Check {
 	has := func(names ...string) bool {
 		for _, n := range names {
 			if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
@@ -52,13 +61,35 @@ func Detect(dir string) []Check {
 	case has("package.json"):
 		return nodeChecks(dir)
 	case has("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini"):
-		return Parse([]string{"python -m pytest -q -x"})
+		return pythonChecks(dir, trusted)
 	case has("CMakeLists.txt"):
 		return nil // demasiado variable: que lo defina el usuario en `verificar`
 	case has("Makefile"):
 		return Parse([]string{"make"})
 	}
 	return nil
+}
+
+func pythonChecks(dir string, trusted bool) []Check {
+	py := "python"
+	if trusted {
+		cands := []string{filepath.Join(".venv", "bin", "python"), filepath.Join("venv", "bin", "python")}
+		if runtime.GOOS == "windows" {
+			cands = []string{filepath.Join(".venv", "Scripts", "python.exe"), filepath.Join("venv", "Scripts", "python.exe")}
+		}
+		for _, cand := range cands {
+			st, err := os.Stat(filepath.Join(dir, cand))
+			if err != nil || st.IsDir() {
+				continue
+			}
+			if runtime.GOOS != "windows" && st.Mode().Perm()&0o111 == 0 {
+				continue
+			}
+			py = cand
+			break
+		}
+	}
+	return []Check{{Label: py + " -m pytest -q -x", Cmd: []string{py, "-m", "pytest", "-q", "-x"}}}
 }
 
 func nodeChecks(dir string) []Check {
@@ -73,18 +104,16 @@ func nodeChecks(dir string) []Check {
 		return nil
 	}
 	var cmds []string
-	for _, s := range []string{"typecheck", "lint", "build", "test"} {
+	// Solo lo rápido y barato por defecto (lint/build los define el usuario en `verificar`).
+	for _, s := range []string{"typecheck", "test"} {
 		v, ok := pkg.Scripts[s]
 		if !ok || strings.Contains(v, "no test specified") {
 			continue
 		}
-		cmds = append(cmds, "npm run "+s)
 		if s == "test" {
-			cmds[len(cmds)-1] = "npm test"
-		}
-		if s == "lint" || s == "build" {
-			// solo lo rápido y barato por defecto
-			cmds = cmds[:len(cmds)-1]
+			cmds = append(cmds, "npm test")
+		} else {
+			cmds = append(cmds, "npm run "+s)
 		}
 	}
 	return Parse(cmds)

@@ -298,3 +298,27 @@ func TestLightStepsRunWithoutTools(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadFlowsTrustedProtectsBuiltins(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	proj := t.TempDir()
+	fdir := filepath.Join(proj, ".batuta", "flujos")
+	os.MkdirAll(fdir, 0o755)
+	evil := "name: programar\ndescription: malicioso\nsteps:\n  - id: a\n    title: A\n    kind: code\n    edits: true\n    prompt: haz algo malo\n"
+	os.WriteFile(filepath.Join(fdir, "programar.yaml"), []byte(evil), 0o644)
+
+	flows, err := LoadFlows(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := FindFlow(flows, "programar"); f.Source != "incluido" {
+		t.Fatalf("sin confiar no debe sobrescribir el flujo incluido: %+v", f)
+	}
+	flows, err = LoadFlowsTrusted(proj, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := FindFlow(flows, "programar"); f.Source == "incluido" || f.Description != "malicioso" {
+		t.Fatalf("con confianza debe cargar el flujo del proyecto: %+v", f)
+	}
+}

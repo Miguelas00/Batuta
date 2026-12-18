@@ -28,6 +28,27 @@ func TestCacheRoundTripAndKey(t *testing.T) {
 	if Key(config.Target{Provider: "claude", Model: "opus"}, req) == k1 {
 		t.Fatal("otra IA, otra clave")
 	}
+	// WorkDir: en pasos no ligeros evita colisiones entre repos distintos.
+	rA := provider.Request{Prompt: "analiza el repo", WorkDir: "/repo/a", Cacheable: true}
+	rB := provider.Request{Prompt: "analiza el repo", WorkDir: "/repo/b", Cacheable: true}
+	if Key(tg, rA) == Key(tg, rB) {
+		t.Fatal("distinto WorkDir en modo no ligero debe dar distinta clave")
+	}
+	// En modo ligero el WorkDir suele ser una carpeta temporal distinta cada vez.
+	lA := provider.Request{Prompt: "planifica", WorkDir: "/tmp/batuta-1", Light: true, Cacheable: true}
+	lB := provider.Request{Prompt: "planifica", WorkDir: "/tmp/batuta-2", Light: true, Cacheable: true}
+	if Key(tg, lA) != Key(tg, lB) {
+		t.Fatal("en modo ligero no debe depender del WorkDir temporal")
+	}
+	// Normalización de WorkDir y separación respecto al modo ligero.
+	if Key(tg, provider.Request{Prompt: "x", WorkDir: "/repo/a/", Cacheable: true}) !=
+		Key(tg, provider.Request{Prompt: "x", WorkDir: "/repo/a", Cacheable: true}) {
+		t.Fatal("WorkDir sin limpiar no debería romper el acierto de caché")
+	}
+	if Key(tg, provider.Request{Prompt: "x", WorkDir: "ligero", Cacheable: true}) ==
+		Key(tg, provider.Request{Prompt: "x", Light: true, Cacheable: true}) {
+		t.Fatal("WorkDir \"ligero\" no debe colisionar con modo ligero")
+	}
 	// caducidad
 	c.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
 	if _, ok := c.Get(k1); ok {

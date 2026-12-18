@@ -13,9 +13,11 @@ import (
 
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/FusionIA/internal/gitsafe"
 	"github.com/Miguelas00/FusionIA/internal/orchestrator"
 	"github.com/Miguelas00/FusionIA/internal/provider"
 	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
 // --- mensajes del orquestador ---
@@ -34,8 +36,9 @@ type stepDoneMsg struct {
 }
 
 type flowDoneMsg struct {
-	run *orchestrator.Run
-	err error
+	run  *orchestrator.Run
+	err  error
+	edit *editReportMsg // si algún paso podía editar en un repo git
 }
 
 // stepState es el estado de un paso durante la ejecución.
@@ -269,7 +272,17 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 	m.live, m.activity, m.busyTarget = "", "", ""
 
 	a, b := m.app, m.bridge
+	wantSnap := m.inRepo && slices.ContainsFunc(p.Steps, func(s *orchestrator.Step) bool { return s.Edits })
+	verifyCfg, trusted := m.app.Cfg.Verify, m.app.ProjectTrusted
 	run := func() tea.Msg {
+		var snap *gitsafe.Snapshot
+		if wantSnap {
+			s, err := gitsafe.Take(a.WorkDir)
+			if err != nil {
+				return flowDoneMsg{err: fmt.Errorf("no pude guardar la foto de seguridad (git) antes de editar: %w", err)}
+			}
+			snap = &s
+		}
 		r, err := orchestrator.Execute(ctx, a, p, orchestrator.Hooks{
 			OnStepStart: func(i int, _ *orchestrator.Step) { b.send(stepStartMsg{i: i}) },
 			OnEvent: func(i int, t config.Target, e provider.Event) {
@@ -280,7 +293,25 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 			},
 			OnStepDone: func(i int, r orchestrator.StepResult) { b.send(stepDoneMsg{i: i, r: r}) },
 		})
-		return flowDoneMsg{run: r, err: err}
+		var editRep *editReportMsg
+		if snap != nil {
+			cs, chErr := snap.Changes()
+			rep := editReportMsg{snap: *snap, changes: cs, err: chErr}
+			if err == nil && chErr == nil && ctx.Err() == nil && len(cs) > 0 {
+				var checks []verify.Check
+				if len(verifyCfg) > 0 {
+					checks = verify.Parse(verifyCfg)
+				} else {
+					checks = verify.DetectTrusted(a.WorkDir, trusted)
+				}
+				if len(checks) > 0 {
+					rep.checked = true
+					rep.vres = verify.Run(ctx, a.WorkDir, checks, verifyTimeout)
+				}
+			}
+			editRep = &rep
+		}
+		return flowDoneMsg{run: r, err: err, edit: editRep}
 	}
 	header := "\n" + stBold.Render("▶ Ejecutando: ") + p.Goal + stDim.Render("  · "+p.CostSummary())
 	return m, tea.Sequence(tea.Println(m.wrap(header)), tea.Batch(run, m.spin.Tick))
@@ -366,6 +397,30 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 	}
 	if msg.run != nil {
 		out.WriteString(stDim.Render(" · resultados en " + relPath(m.app.WorkDir, msg.run.Dir)))
+	}
+	if r := msg.edit; r != nil {
+		switch {
+		case r.err != nil:
+			out.WriteString("\n" + stWarn.Render("  ⚠ no pude comprobar los cambios: "+r.err.Error()))
+		case len(r.changes) > 0:
+			out.WriteString("\n")
+			formatChanges(&out, r.changes)
+			if n := len(m.undo); n == 0 || m.undo[n-1].snap.Tree != r.snap.Tree {
+				m.undo = append(m.undo, undoEntry{snap: r.snap, files: len(r.changes), label: fr.plan.Goal})
+			}
+			switch {
+			case !r.checked:
+				if msg.err == nil {
+					out.WriteString("  " + stDim.Render("(sin verificar: define `verificar:` en .batuta/config.yaml)") + "\n")
+				}
+			case r.vres.OK:
+				fmt.Fprintf(&out, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
+			default:
+				fmt.Fprintf(&out, "  %s %s\n", stErr.Render("✗ Falla"), stDim.Render("`"+r.vres.Label+"`"))
+				out.WriteString(indent(truncate(lastLines(r.vres.Output, 12), 1500), "    ") + "\n")
+			}
+			out.WriteString("  " + stDim.Render("/diff para ver el detalle · /deshacer para volver atrás"))
+		}
 	}
 	// Memoria: el resultado del plan entra en la conversación para poder seguir
 	// ("ahora hazlo más corto") con la IA del último paso.

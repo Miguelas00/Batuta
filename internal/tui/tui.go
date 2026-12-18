@@ -172,7 +172,7 @@ func newModel(a *app.App, mdStyle string, b *bridge, convs *conversation.Store) 
 
 	sp := spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(lipgloss.NewStyle().Foreground(colAccent)))
 
-	flows, _ := orchestrator.LoadFlows(a.WorkDir)
+	flows, _ := orchestrator.LoadFlowsTrusted(a.WorkDir, a.ProjectTrusted)
 	var limits *provider.Limits
 	if a.Store != nil {
 		if l, ok := a.Store.Limits("claude"); ok {
@@ -201,6 +201,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.welcomed = true
 			// Pantalla limpia al entrar (como Claude Code): fuera lo que hubiera antes.
 			cmds := []tea.Cmd{tea.ClearScreen, tea.Println(m.welcome())}
+			if len(m.app.UntrustedFiles) > 0 {
+				msg := "  ⚠ Archivos locales ignorados (proyecto sin aprobar): " +
+					strings.Join(m.app.UntrustedFiles, ", ") +
+					"\n    Revísalos y ejecuta `batuta confiar` si te fías de este repo."
+				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render(msg))))
+			}
 			if !m.conv.Empty() {
 				cmds = append(cmds, tea.Println(m.transcript()))
 			}
@@ -306,7 +312,9 @@ func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch k.String() {
 	case "ctrl+c":
 		if m.busy {
-			m.cancel()
+			if m.cancel != nil {
+				m.cancel()
+			}
 			return m, nil
 		}
 		if strings.TrimSpace(m.input.Value()) != "" {
@@ -315,7 +323,7 @@ func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Quit
 	case "esc":
-		if m.busy {
+		if m.busy && m.cancel != nil {
 			m.cancel()
 		}
 		return m, nil
@@ -448,7 +456,11 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 		if wantSnap { // la foto de seguridad, ANTES de que la IA toque nada
 			if reuse != nil {
 				snap = reuse
-			} else if s, err := gitsafe.Take(a.WorkDir); err == nil {
+			} else {
+				s, err := gitsafe.Take(a.WorkDir)
+				if err != nil {
+					return resultMsg{task: task, err: fmt.Errorf("no pude guardar la foto de seguridad (git) antes de editar: %w", err)}
+				}
 				snap = &s
 			}
 		}
@@ -644,8 +656,7 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		m = m.startBusy("calculando diff")
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.diffCmd(), m.spin.Tick))
 	case "verificar":
-		m = m.startBusy("verificando")
-		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.verifyCmd(), m.spin.Tick))
+		return m.startVerify(echo)
 	case "recompilar":
 		if !canRebuild(m.app.WorkDir) {
 			return out(stDim.Render("  /recompilar sirve para el propio Batuta (cmd/batuta/main.go). Para otros proyectos usa /verificar."))

@@ -232,7 +232,7 @@ descartado** (sería API de pago). **Su PC no soporta modelos locales → Ollama
 (hay `~/.gemini/oauth_creds.json` de un uso anterior, pero el shim de mise no tiene versión): opcional, solo si aporta
 Gemini Pro. Fase 5 reducida a: distribución (GoReleaser + instalador), explorar `agy acp` y, opcional, Gemini CLI.
 
-**Fase 5 (rama `fase-5-mas-ias`, PR #5) — hecha, esperando visto bueno.** El usuario quiere usar Batuta **sobre todo para
+**Fase 5 (rama `fase-5-mas-ias`, PR #5) — mergeada en `main` (`0cd1661`).** El usuario quiere usar Batuta **sobre todo para
 programar** (LunaWindow, trabajos de programación). Hecho: modo editar (`/editar`), foto de seguridad con git
 (`internal/gitsafe`: `/diff`, `/deshacer`), verificación + autocorrección (`internal/verify`, config `verificar`/`autocorregir`),
 router de código por dificultad (`router/level.go`, reglas `programar-*`: pequeño/normal → Gemini, difícil → Sonnet,
@@ -242,7 +242,12 @@ ejecutar comandos y se detiene sin respuesta** → en modo editar se le pide que
 Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funciona). **No crear etiquetas `v*` sin que lo pida.**
 **Roadmap completo y siguiente trabajo: [ROADMAP.md](ROADMAP.md).** Falta probar el modo editar con Claude (solo se probó con Gemini).
 
-**Siguiente paso**: ver ROADMAP.md (sección A: programar «increíble»); el usuario hará retoques y dará el visto bueno al PR #5.
+**Rama actual (`fix/auditoria-fase5`)**: auditoría y correcciones sobre `main` (`cache.Key` con `WorkDir` en modo no ligero,
+cancelación de `/verificar`, limpieza de `nodeChecks` y detección de `.venv` para pytest, y protección `gitsafe` + `verify`
+en flujos/planes con pasos `edits: true`).
+
+**Siguiente paso**: revisar y mergear `fix/auditoria-fase5`, probar el modo editar con Claude real (`acceptEdits`) y seguir
+con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
 - Responder siempre en **español**.
@@ -296,6 +301,23 @@ con `@agy:gemini-3.8-flash-low` en las pruebas reales. Ojo con las frases de pru
 
 ## 9. Bitácora
 
+- **2026-12-18** — **Auditoría de `main` (rama `fix/auditoria-fase5`)**: instalado Go 1.27.4 vía `mise`. Corregidos:
+  `cache.Key` ahora separa `ligero`/`normal` e incluye `filepath.Clean(req.WorkDir)` en pasos no ligeros (evita colisiones
+  entre repos) y `exec.go`/`autoplan.go` solo usan carpeta temporal si `LightModeOn()`; `/verificar` guarda y limpia
+  `m.cancel` (cancelable con `Esc`) y `ctrl+c`/`esc` comprueban `m.cancel != nil` (evita panic en `/deshacer`, `/diff`,
+  `/recompilar`); eliminado código muerto en `nodeChecks` y detección de `.venv`/`venv` (Unix y Windows) con bit ejecutable
+  en pytest; flujos/planes con pasos `edits: true` ahora sacan foto `gitsafe` (ignorando `.batuta/runs/`), verifican al
+  acabar (comprobando `ctx.Err() == nil`) y registran `/diff` y `/deshacer`. Endurecimiento de seguridad: nuevo paquete
+  `internal/trust` y comando `batuta confiar [quitar] [-y]` (no carga `.batuta/config.yaml` ni `.batuta/flujos/` sin
+  aprobación explícita; invalida la confianza por SHA-256 si cambian; rechaza symlinks y sanea ANSI/`\r` al mostrarlos),
+  `verify.DetectTrusted` solo ejecuta `.venv`/`venv` del repo si el proyecto está aprobado, `gitsafe.Take` falla en
+  cerrado (no edita sin foto en repos git), `safeSettings` de `agy` endurecido con prefijos literales y `deny` de
+  metacaracteres de shell y opciones de git (`--output`, `--ext-diff`, `--textconv`) — verificado en vivo con `agy`
+  (`cat hello.txt` permitido, `ls; echo DENY_FAIL` bloqueado) —, SHAs fijados en `.github/workflows/release.yml`, y
+  actualizado `golang.org/x/net` v0.38.0 → v0.65.0 (+ `x/sys`, `x/term`, `x/text`) para las alertas de Snyk (solo se
+  usa `x/net/html` vía `glamour`/`bluemonday`). Actualizado el estado de PR #5 (mergeada en `0cd1661`).
+  **Hallazgo extra**: el `agy` instalado aquí ya no reconoce `gemini-3.8-flash-low` (usa `Gemini Neon/Carbon/Helium/Hydrogen`);
+  pendiente actualizar `defaults.yaml`.
 - **2026-11-19** — **Fase 5**: Batuta pasa a centrarse en programar. Modo editar con foto de seguridad (git), `/diff`,
   `/deshacer`, verificación y autocorrección, router por dificultad, `/recompilar`, GoReleaser + `install.sh`. Probado de
   principio a fin con Gemini (arreglar un bug: editó, verificó con `go test`, deshizo). Descubierto que `agy --print` aborta

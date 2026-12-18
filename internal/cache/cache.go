@@ -54,6 +54,13 @@ func Key(t config.Target, req provider.Request) string {
 	write(req.JSONSchema)
 	if req.Light {
 		write("ligero")
+	} else {
+		write("normal")
+		if req.WorkDir != "" {
+			write(filepath.Clean(req.WorkDir))
+		} else {
+			write("")
+		}
 	}
 	write(req.Prompt)
 	for _, f := range req.Files {

@@ -53,8 +53,15 @@ func FlowDirs(workDir string) []string {
 	return dirs
 }
 
-// LoadFlows carga los flujos incluidos y los del usuario.
+// LoadFlows carga los flujos incluidos y los globales del usuario. Por seguridad
+// no carga los de <repo>/.batuta/flujos/ (usa LoadFlowsTrusted si el repo está aprobado).
 func LoadFlows(workDir string) ([]Flow, error) {
+	return LoadFlowsTrusted(workDir, false)
+}
+
+// LoadFlowsTrusted carga flujos incluidos, globales y, solo si trusted==true,
+// los definidos dentro del proyecto actual (.batuta/flujos/).
+func LoadFlowsTrusted(workDir string, trusted bool) ([]Flow, error) {
 	byName := map[string]Flow{}
 	entries, _ := fs.ReadDir(builtinFlows, "flows")
 	for _, e := range entries {
@@ -69,7 +76,14 @@ func LoadFlows(workDir string) ([]Flow, error) {
 		f.Source = "incluido"
 		byName[f.Name] = f
 	}
-	for _, dir := range FlowDirs(workDir) {
+	var dirs []string
+	if d, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(d, "batuta", "flujos"))
+	}
+	if trusted && workDir != "" {
+		dirs = append(dirs, filepath.Join(workDir, ".batuta", "flujos"))
+	}
+	for _, dir := range dirs {
 		files, err := os.ReadDir(dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -77,9 +91,18 @@ func LoadFlows(workDir string) ([]Flow, error) {
 		if err != nil {
 			return nil, err
 		}
+		isProject := trusted && workDir != "" && dir == filepath.Join(workDir, ".batuta", "flujos")
+		if isProject {
+			if st, err := os.Lstat(dir); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+				return nil, fmt.Errorf("%s: enlace simbólico rechazado por seguridad", dir)
+			}
+		}
 		for _, e := range files {
 			if e.IsDir() || !(strings.HasSuffix(e.Name(), ".yaml") || strings.HasSuffix(e.Name(), ".yml")) {
 				continue
+			}
+			if isProject && e.Type()&fs.ModeSymlink != 0 {
+				return nil, fmt.Errorf("%s: enlace simbólico rechazado por seguridad", filepath.Join(dir, e.Name()))
 			}
 			path := filepath.Join(dir, e.Name())
 			b, err := os.ReadFile(path)

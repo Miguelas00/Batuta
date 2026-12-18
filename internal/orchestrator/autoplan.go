@@ -79,19 +79,21 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 	if err != nil {
 		return nil, nil, fmt.Errorf("planificador: %w", err)
 	}
-	// Carpeta vacía: el planificador no tiene nada que explorar (más rápido y barato).
-	empty, err := os.MkdirTemp("", "batuta-plan-")
-	if err != nil {
-		return nil, nil, err
-	}
-	defer os.RemoveAll(empty)
 	task := app.Task{
 		Prompt:     goal,
 		FullPrompt: fmt.Sprintf(plannerPrompt, goal, names),
 		JSONSchema: planSchema,
-		WorkDir:    empty,
 		Light:      true, // planificar es solo texto
 		Cacheable:  true,
+	}
+	if a.Cfg.LightModeOn() {
+		// Carpeta vacía: el planificador no tiene nada que explorar (más rápido y barato).
+		empty, err := os.MkdirTemp("", "batuta-plan-")
+		if err != nil {
+			return nil, nil, err
+		}
+		defer os.RemoveAll(empty)
+		task.WorkDir = empty
 	}
 	// Hasta 2 intentos: si la respuesta no se puede leer, se pide otra vez
 	// (con Flash Low cuesta ~11k tokens y unos segundos).

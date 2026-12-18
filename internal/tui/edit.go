@@ -81,7 +81,7 @@ func (m model) checksFor() []verify.Check {
 	if len(m.app.Cfg.Verify) > 0 {
 		return verify.Parse(m.app.Cfg.Verify)
 	}
-	return verify.Detect(m.app.WorkDir)
+	return verify.DetectTrusted(m.app.WorkDir, m.app.ProjectTrusted)
 }
 
 // checkEdits mira qué cambió la IA y verifica el proyecto (en segundo plano).
@@ -118,16 +118,7 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		return m, nil // solo respondió: nada que enseñar
 	}
 	var b strings.Builder
-	added, deleted := gitsafe.Totals(r.changes)
-	fmt.Fprintf(&b, "  %s %d archivo%s %s\n", stBold.Render("✏ Cambios:"), len(r.changes), plural(len(r.changes)),
-		stOK.Render(fmt.Sprintf("+%d", added))+" "+stErr.Render(fmt.Sprintf("−%d", deleted)))
-	for i, c := range r.changes {
-		if i == 8 {
-			fmt.Fprintf(&b, "    %s\n", stDim.Render(fmt.Sprintf("… y %d más", len(r.changes)-8)))
-			break
-		}
-		fmt.Fprintf(&b, "    %s %s %s\n", statusMark(c.Status), c.Path, stDim.Render(fmt.Sprintf("+%d −%d", c.Added, c.Deleted)))
-	}
+	formatChanges(&b, r.changes)
 	if n := len(m.undo); n == 0 || m.undo[n-1].snap.Tree != r.snap.Tree {
 		m.undo = append(m.undo, undoEntry{snap: r.snap, files: len(r.changes), label: m.lastPrompt})
 	}
@@ -232,10 +223,15 @@ func (m model) diffCmd() tea.Cmd {
 	}
 }
 
-func (m model) verifyCmd() tea.Cmd {
-	checks, dir := m.checksFor(), m.app.WorkDir
+func (m model) startVerify(echo string) (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
-	_ = cancel
+	m = m.startBusy("verificando")
+	m.cancel = cancel
+	return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.verifyCmd(ctx), m.spin.Tick))
+}
+
+func (m model) verifyCmd(ctx context.Context) tea.Cmd {
+	checks, dir := m.checksFor(), m.app.WorkDir
 	return func() tea.Msg {
 		if len(checks) == 0 {
 			return verifyOnlyMsg{none: true}
@@ -322,6 +318,10 @@ func (m model) handleDiff(r diffMsg) (tea.Model, tea.Cmd) {
 
 func (m model) handleVerifyOnly(r verifyOnlyMsg) (tea.Model, tea.Cmd) {
 	m.busy, m.busyTarget, m.activity = false, "", ""
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
 	switch {
 	case r.none:
 		return m, tea.Println(m.wrap(stWarn.Render("  No sé cómo verificar este proyecto.") + stDim.Render(" Pon en .batuta/config.yaml:  verificar: [\"make\", \"make test\"]")))
@@ -341,6 +341,19 @@ func (m model) handleRebuild(r rebuildMsg) (tea.Model, tea.Cmd) {
 }
 
 // --- utilidades de texto ---
+
+func formatChanges(b *strings.Builder, cs []gitsafe.Change) {
+	added, deleted := gitsafe.Totals(cs)
+	fmt.Fprintf(b, "  %s %d archivo%s %s\n", stBold.Render("✏ Cambios:"), len(cs), plural(len(cs)),
+		stOK.Render(fmt.Sprintf("+%d", added))+" "+stErr.Render(fmt.Sprintf("−%d", deleted)))
+	for i, c := range cs {
+		if i == 8 {
+			fmt.Fprintf(b, "    %s\n", stDim.Render(fmt.Sprintf("… y %d más", len(cs)-8)))
+			break
+		}
+		fmt.Fprintf(b, "    %s %s %s\n", statusMark(c.Status), c.Path, stDim.Render(fmt.Sprintf("+%d −%d", c.Added, c.Deleted)))
+	}
+}
 
 func statusMark(s byte) string {
 	switch s {

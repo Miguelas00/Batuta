@@ -1,7 +1,9 @@
 package provider_test
 
 import (
+	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -173,5 +175,57 @@ func TestAgyDeniedActionsKeepsEdits(t *testing.T) {
 	r, err := agy.Parse(out)
 	if err != nil || !strings.Contains(r.Text, "Bash") {
 		t.Fatalf("debe devolver un aviso, no fallar: %v %+v", err, r)
+	}
+}
+
+func TestAgySafeSettings(t *testing.T) {
+	var cfg struct {
+		Permissions struct {
+			Allow []string `json:"allow"`
+			Deny  []string `json:"deny"`
+		} `json:"permissions"`
+	}
+	if err := json.Unmarshal([]byte(agy.SafeSettingsForTest()), &cfg); err != nil {
+		t.Fatalf("safeSettings JSON inválido: %v", err)
+	}
+	if len(cfg.Permissions.Allow) == 0 || len(cfg.Permissions.Deny) == 0 {
+		t.Fatalf("debe definir allow y deny: %+v", cfg.Permissions)
+	}
+	for _, rule := range cfg.Permissions.Allow {
+		if strings.Contains(rule, ".*") {
+			t.Errorf("allow no debe contener comodín amplio .*: %s", rule)
+		}
+	}
+	var res []*regexp.Regexp
+	for _, rule := range cfg.Permissions.Deny {
+		pat := strings.TrimSuffix(strings.TrimPrefix(rule, "command(regex:"), ")")
+		re, err := regexp.Compile("^(?:" + pat + ")$")
+		if err != nil {
+			t.Fatalf("regex deny inválida (%q): %v", pat, err)
+		}
+		res = append(res, re)
+	}
+	denied := func(s string) bool {
+		for _, re := range res {
+			if re.MatchString(s) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, bad := range []string{
+		"ls; id", "cat a && id", "grep x | sh", "ls $(id)", "ls `id`",
+		"cat < /etc/passwd", "ls > out", "ls\nid",
+		"git diff --output=/tmp/x", "git log --output /tmp/x",
+		"git diff --ext-diff", "git diff --textconv",
+	} {
+		if !denied(bad) {
+			t.Errorf("deny debería bloquear %q", bad)
+		}
+	}
+	for _, good := range []string{"ls -la", "git diff --stat", "cat main.go"} {
+		if denied(good) {
+			t.Errorf("deny no debería bloquear %q", good)
+		}
 	}
 }
