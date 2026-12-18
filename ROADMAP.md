@@ -38,7 +38,8 @@
 - [x] ~~Permitir comandos seguros a Claude con `--allowedTools`~~ **Descartado**: el prefijo `Bash(go test:*)` admite cualquier
       opción (`go test -exec <programa>`), y Batuta ya verifica después de editar.
 - [ ] **Bucle plan → implementar → verificar → revisar** como flujo `programar` mejorado (Gemini revisa el diff para gastar menos Claude). Hoy `programar` es el flujo antiguo.
-- [ ] **Revisión automática del diff** opcional (`/revisar`): una IA barata lee el diff y señala problemas antes de dar por bueno el cambio.
+- [x] **Revisión del diff** (`/revisar [foco]`, 2026-12-19): Gemini Neon revisa en solo lectura la última edición (o lo no commiteado);
+      `revisar_tras_editar: true` la lanza sola tras cada edición verificada. Probado en real: encontró 3 problemas ciertos.
 - [ ] **Contexto de proyecto automático**: mapa del repo (árbol + archivos clave) para que Gemini no explore a ciegas (ahorra tokens). Hoy se apoya en `CLAUDE.md`/`AGENTS.md`.
 - [ ] **Vista de diff mejor** (por archivo, colapsable) y **aprobar/rechazar por archivo** (`/deshacer archivo`).
 - [ ] **Checkpoints con nombre** (`/guardar`, `/volver`) y pila de deshacer persistente entre sesiones (hoy solo en memoria).

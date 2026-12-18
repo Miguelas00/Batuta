@@ -131,3 +131,7 @@ editar: auto
 #   verificar: ["make", "ctest"]
 # Si falla, la IA recibe el error y lo arregla sola hasta este número de veces (0 = nunca).
 autocorregir: 2
+
+# Revisión del diff: /revisar la pide a mano (va a la regla "revisar": Gemini Neon).
+# Con true, se pide sola tras cada edición del chat que pasa la verificación (gasta algo de cuota de Google).
+revisar_tras_editar: false

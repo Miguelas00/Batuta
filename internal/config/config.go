@@ -102,6 +102,9 @@ type Config struct {
 	// Edit: "auto" (por defecto: activado solo en repos git, donde se puede deshacer),
 	// "si" (siempre) o "no" (nunca) para el modo editar del chat.
 	Edit string `yaml:"editar"`
+	// ReviewAfterEdit: tras una edición del chat que pasa la verificación, una IA
+	// barata revisa el diff sola (como /revisar). Por defecto no: gasta cuota.
+	ReviewAfterEdit *bool `yaml:"revisar_tras_editar"`
 
 	// Sources son los archivos que se han cargado (para mostrarlos).
 	Sources []string `yaml:"-"`
@@ -206,6 +209,9 @@ func Merge(base, over *Config) *Config {
 	if over.Edit != "" {
 		out.Edit = over.Edit
 	}
+	if over.ReviewAfterEdit != nil {
+		out.ReviewAfterEdit = over.ReviewAfterEdit
+	}
 	if over.LightMode != nil {
 		out.LightMode = over.LightMode
 	}
@@ -297,6 +303,9 @@ func (c *Config) EditDefault(inRepo bool) bool {
 	}
 	return inRepo
 }
+
+// ReviewAfterEditOn: ¿revisar solo tras cada edición verificada? (por defecto no).
+func (c *Config) ReviewAfterEditOn() bool { return c.ReviewAfterEdit != nil && *c.ReviewAfterEdit }
 
 // IsDisabled dice si un destino (o su proveedor entero) está desactivado.
 func (c *Config) IsDisabled(t Target) bool {

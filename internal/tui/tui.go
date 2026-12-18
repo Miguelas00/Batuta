@@ -257,6 +257,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleUndoDone(msg)
 	case diffMsg:
 		return m.handleDiff(msg)
+	case reviewDiffMsg:
+		return m.handleReviewDiff(msg)
 	case verifyOnlyMsg:
 		return m.handleVerifyOnly(msg)
 	case rebuildMsg:
@@ -657,6 +659,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.diffCmd(), m.spin.Tick))
 	case "verificar":
 		return m.startVerify(echo)
+	case "revisar":
+		return m.startReview(echo, strings.TrimSpace(arg), false)
 	case "recompilar":
 		if !canRebuild(m.app.WorkDir) {
 			return out(stDim.Render("  /recompilar sirve para el propio Batuta (cmd/batuta/main.go). Para otros proyectos usa /verificar."))

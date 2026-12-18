@@ -120,7 +120,7 @@ func TestDetectUv(t *testing.T) {
 	d := t.TempDir()
 	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
 	os.WriteFile(filepath.Join(d, "uv.lock"), []byte(""), 0o644)
-	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd, " ") != "uv run --frozen pytest -q -x" || cs[0].Blocked == "" {
+	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd, " ") != "uv run --frozen python -m unittest -q" || cs[0].Blocked == "" {
 		t.Fatalf("uv sin aprobar debe quedar bloqueado: %+v", cs)
 	}
 	if cs := DetectTrusted(d, true); len(cs) != 1 || cs[0].Blocked != "" {
@@ -153,5 +153,23 @@ func TestRunSkipsBlocked(t *testing.T) {
 	res := Run(context.Background(), t.TempDir(), checks, 5*time.Second)
 	if !res.OK || res.Ran != 1 || len(res.Skipped) != 1 || res.Skipped[0] != "motivo" {
 		t.Fatalf("bloqueados no se ejecutan: %+v", res)
+	}
+}
+
+func TestPytestOrUnittest(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n"), 0o644)
+	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd[1:], " ") != "-m unittest -q" {
+		t.Fatalf("sin pytest declarado → unittest: %+v", cs)
+	}
+	os.WriteFile(filepath.Join(d, "pyproject.toml"), []byte("[project]\nname = \"x\"\n[dependency-groups]\ndev = [\"pytest>=8\"]\n"), 0o644)
+	if cs := Detect(d); len(cs) != 1 || strings.Join(cs[0].Cmd[1:], " ") != "-m pytest -q -x" {
+		t.Fatalf("con pytest declarado → pytest: %+v", cs)
+	}
+	c := t.TempDir()
+	os.WriteFile(filepath.Join(c, "setup.cfg"), []byte("[metadata]\nname = x\n"), 0o644)
+	os.WriteFile(filepath.Join(c, "conftest.py"), []byte(""), 0o644)
+	if cs := Detect(c); len(cs) != 1 || cs[0].Cmd[2] != "pytest" {
+		t.Fatalf("conftest.py → pytest: %+v", cs)
 	}
 }

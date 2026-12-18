@@ -43,3 +43,14 @@ func TestTargetsUnique(t *testing.T) {
 		t.Error("falta el planificador en Targets()")
 	}
 }
+
+func TestReviewAfterEditDefaultOff(t *testing.T) {
+	c, err := Parse(DefaultsYAML())
+	if err != nil || c.ReviewAfterEditOn() {
+		t.Fatalf("revisar_tras_editar debe venir desactivado: %v", err)
+	}
+	on := true
+	if !Merge(c, &Config{ReviewAfterEdit: &on}).ReviewAfterEditOn() {
+		t.Fatal("la config personal debe poder activarlo")
+	}
+}

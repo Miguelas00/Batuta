@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -145,5 +146,30 @@ func TestIgnoresBatutaRuns(t *testing.T) {
 	}
 	if _, err := os.Stat(runFile); err != nil {
 		t.Fatal("/deshacer no debe borrar .batuta/runs")
+	}
+}
+
+func TestHeadSnapshotDiff(t *testing.T) {
+	dir := repo(t)
+	write(t, filepath.Join(dir, "a.txt"), "uno\nDOS\n")
+	write(t, filepath.Join(dir, "nuevo.txt"), "hola\n")
+	s, err := HeadSnapshot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.Diff()
+	if err != nil || !strings.Contains(d, "+DOS") || !strings.Contains(d, "nuevo.txt") {
+		t.Fatalf("debe incluir lo modificado y lo nuevo: %v\n%s", err, d)
+	}
+	// Repo sin commits: todo lo que hay es "nuevo".
+	empty := t.TempDir()
+	run(t, empty, "init", "-q")
+	write(t, filepath.Join(empty, "x.txt"), "x\n")
+	s, err = HeadSnapshot(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.Diff(); err != nil || !strings.Contains(d, "x.txt") {
+		t.Fatalf("sin commits: %v\n%s", err, d)
 	}
 }

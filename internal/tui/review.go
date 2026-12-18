@@ -1,0 +1,115 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/Miguelas00/FusionIA/internal/app"
+	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/FusionIA/internal/router"
+)
+
+// maxReviewDiff: tope del diff que se manda a revisar. agy recibe el prompt en
+// un único argumento (~128 KB en Linux) y un diff enorme gasta mucho; si se
+// recorta, la IA puede abrir los archivos para ver el resto.
+const maxReviewDiff = 60_000
+
+// reviewDiffMsg: diff listo para revisar.
+type reviewDiffMsg struct {
+	diff   string
+	source string // "la última edición" o "los cambios sin commit"
+	focus  string // en qué fijarse (opcional, lo escribe el usuario)
+	auto   bool   // lanzada sola tras una edición verificada
+	err    error
+}
+
+// startReview calcula el diff (en segundo plano) para /revisar.
+// Con ediciones de Batuta en esta sesión: la última; si no, lo no commiteado.
+func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
+	if !m.inRepo {
+		return m, tea.Println(m.wrap(echo + "\n" + stDim.Render("  /revisar necesita un repositorio git para saber qué cambió.")))
+	}
+	var snap gitsafe.Snapshot
+	source := "la última edición"
+	if n := len(m.undo); n > 0 {
+		snap = m.undo[n-1].snap
+	}
+	dir := m.app.WorkDir
+	m = m.startBusy("preparando el diff")
+	work := func() tea.Msg {
+		s := snap
+		src := source
+		if s.Tree == "" {
+			var err error
+			if s, err = gitsafe.HeadSnapshot(dir); err != nil {
+				return reviewDiffMsg{err: err}
+			}
+			src = "los cambios sin commit"
+		}
+		d, err := s.Diff()
+		return reviewDiffMsg{diff: d, source: src, focus: focus, auto: auto, err: err}
+	}
+	cmds := tea.Batch(work, m.spin.Tick)
+	if echo == "" {
+		return m, cmds
+	}
+	return m, tea.Sequence(tea.Println(m.wrap(echo)), cmds)
+}
+
+// handleReviewDiff manda el diff a la IA de revisar (solo lectura).
+func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
+	m.busy, m.busyTarget, m.activity = false, "", ""
+	if r.err != nil {
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + r.err.Error())))
+	}
+	if strings.TrimSpace(r.diff) == "" {
+		if r.auto {
+			return m, nil
+		}
+		return m, tea.Println(m.wrap(stDim.Render("  No hay cambios que revisar.")))
+	}
+	label := "Revisa " + r.source
+	if r.focus != "" {
+		label += ": " + r.focus
+	}
+	task := app.Task{Prompt: label, FullPrompt: reviewPrompt(r.diff, r.focus), ReadOnly: true, Forced: m.forced}
+	d, err := m.app.Router.ForKind(router.KindReview, len(task.FullPrompt)/4, nil)
+	if m.forced != nil {
+		d, err = m.app.Decide(task)
+	}
+	if err != nil {
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + err.Error())))
+	}
+	header := renderDecision(d)
+	if r.auto {
+		header = stDim.Render("  🔎 Revisión automática de la edición (revisar_tras_editar)") + "\n" + header
+	}
+	return m.launch(task, d, header)
+}
+
+// reviewPrompt: lo que recibe la IA revisora.
+func reviewPrompt(diff, focus string) string {
+	note := ""
+	if len(diff) > maxReviewDiff {
+		cut := diff[:maxReviewDiff]
+		if i := strings.LastIndexByte(cut, '\n'); i > 0 {
+			cut = cut[:i]
+		}
+		note = fmt.Sprintf("\n(Diff recortado: %d de %d caracteres. Abre los archivos si necesitas ver el resto.)\n", len(cut), len(diff))
+		diff = cut
+	}
+	var b strings.Builder
+	b.WriteString("Revisa este diff de código. Busca SOLO problemas reales: errores de lógica, casos que fallan, " +
+		"fallos de seguridad, cosas que rompen lo que ya funcionaba y tests que faltan para lo nuevo. " +
+		"No comentes estilo ni gustos. Puedes abrir archivos del proyecto para tener contexto, pero NO edites nada.\n")
+	if focus != "" {
+		b.WriteString("Fíjate especialmente en: " + focus + "\n")
+	}
+	b.WriteString("Responde en español con una lista numerada breve: archivo:línea, qué falla y por qué. " +
+		"Si no encuentras problemas, dilo en una frase.\n")
+	b.WriteString(note)
+	b.WriteString("\n```diff\n" + strings.TrimRight(diff, "\n") + "\n```\n")
+	return b.String()
+}
