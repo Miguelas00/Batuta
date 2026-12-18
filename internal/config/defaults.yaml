@@ -8,30 +8,32 @@
 #
 # ⛔ Solo suscripciones que tenemos. NUNCA APIs de pago.
 #
-# ESTRATEGIA DE AHORRO (2026-11-19):
-#   - Gemini Flash (vía agy) tiene cuota de sobra → hace TODO lo que no sea
-#     universidad, planificar, programar o redactar. Además cuesta menos por llamada (~10k tokens
-#     fijos frente a ~20k de Claude Code).
-#   - Claude Pro tiene cuota justa → para universidad y planificar (opus),
-#     programar y redactar (sonnet).
+# ESTRATEGIA DE AHORRO (2026-12-18):
+#   - Gemini (vía agy) hace TODO lo que no sea universidad, planificar, programar
+#     difícil o redactar. Cuesta menos por llamada (~16k tokens fijos frente a
+#     ~20k de Claude Code) y su cuota va por modelo, no por cuenta.
+#   - Claude Pro tiene cuota justa → universidad y planificar (opus),
+#     programar difícil y redactar (sonnet).
 #   - En Claude la cuota es de TODA la cuenta: si opus se agota, sonnet y
 #     haiku también. Por eso el plan B de Claude es siempre Gemini, no otro Claude.
-#   - Claude y GPT-OSS dentro de agy NO tienen cuota con nuestro plan →
-#     no se usan (ver "disabled").
+#   - Claude dentro de agy: responde (probado el 2026-12-18) pero no sabemos qué
+#     cuota tiene en nuestro plan → desactivado (ver "disabled").
+#   - "high" solo como plan B de Claude: piensa más y tarda más que low/medium.
 #
-# Destinos: "proveedor" o "proveedor:modelo"
+# Destinos: "proveedor" o "proveedor:modelo" (lista completa: batuta providers)
 #   claude:opus | claude:sonnet | claude:haiku
-#   agy:gemini-3.8-flash-high   (el mejor Flash: revisar, entradas enormes)
-#   agy:gemini-3.8-flash-medium (leer, resumir, uso general)
-#   agy:gemini-3.8-flash-low    (preguntas cortas, traducir, formatear)
+#   agy:gemini-4-carbon-{low,medium,high}         (el más potente: plan B de Opus)
+#   agy:gemini-4-neon-{low,medium,high,xhigh}     (intermedio: revisar, plan B de Sonnet)
+#   agy:gemini-helium-{low,medium,high,xhigh}     (rápido: uso diario)
+#   agy:gemini-4-hydrogen-{low,medium,high,xhigh} (rápido, generación anterior)
 
 # Cadena si ninguna regla encaja (tareas "generales"): Gemini primero.
-default: [agy:gemini-3.8-flash-medium, claude:sonnet]
+default: [agy:gemini-helium-medium, claude:sonnet]
 
 # Quién divide una petición grande en pasos (/plan). Planificar pasos es una
-# tarea corta y estructurada: Gemini Flash Low lo hace igual de bien que High
-# en ~7 s (High piensa de más: ~160 s) y con un tercio de tokens.
-planner: [agy:gemini-3.8-flash-low, agy:gemini-3.8-flash-medium, claude:sonnet]
+# tarea corta y estructurada: el modelo rápido con poco esfuerzo basta (con
+# esfuerzo alto piensa de más: lo medimos con Flash, ~160 s frente a ~7 s).
+planner: [agy:gemini-helium-low, agy:gemini-helium-medium, claude:sonnet]
 
 # Modo ligero: las tareas que son solo texto (traducir, redactar a partir de lo
 # que va en el prompt, los pasos de un flujo que no leen archivos…) van sin
@@ -55,11 +57,14 @@ aviso_tokens: 100000
 quota_cooldown: 1h
 
 # Lo que no se usa nunca: proveedores enteros o modelos concretos.
-# Para reactivar algo en tu config:  enabled: [agy:claude-sonnet-4-6]
+# Para reactivar algo en tu config:  enabled: [agy:claude-sonnet-5-5-medium]
 disabled:
-  - agy:claude-sonnet-4-6        # sin cuota en nuestro plan de agy
-  - agy:claude-opus-4-6-thinking # sin cuota en nuestro plan de agy
-  - agy:gpt-oss-120b-medium      # sin cuota en nuestro plan de agy
+  - agy:claude-sonnet-5-5-low     # Claude vía agy: cuota sin comprobar en nuestro plan
+  - agy:claude-sonnet-5-5-medium
+  - agy:claude-sonnet-5-5-high
+  - agy:claude-opus-5-5-low
+  - agy:claude-opus-5-5-medium
+  - agy:claude-opus-5-5-high
 
 # Reglas en orden: la primera que encaja da la cadena de destinos.
 # Tipos de tarea: academic (universidad), write (redactar), read (leer/resumir),
@@ -67,53 +72,54 @@ disabled:
 rules:
   - name: universidad         # prácticas, memorias, TFG: Opus explica y redacta muy bien
     when: {kind: [academic]}  # (va antes que entrada-enorme: la calidad manda aquí)
-    use: [claude:opus, agy:gemini-3.8-flash-high]
+    use: [claude:opus, agy:gemini-4-carbon-high]
 
   - name: entrada-enorme      # documentos/repos grandes: contexto enorme y cuota de sobra
     when: {min_input_tokens: 150000}
-    use: [agy:gemini-3.8-flash-high, claude:sonnet]
+    use: [agy:gemini-helium-high, agy:gemini-4-neon-medium, claude:sonnet]
 
   - name: tarea-simple        # lo más barato posible
     when: {kind: [simple]}
-    use: [agy:gemini-3.8-flash-low, agy:gemini-3.8-flash-medium, claude:haiku]
+    use: [agy:gemini-helium-low, agy:gemini-4-hydrogen-low, claude:haiku]
 
   - name: leer-resumir
     when: {kind: [read]}
-    use: [agy:gemini-3.8-flash-medium, agy:gemini-3.8-flash-high, claude:haiku]
+    use: [agy:gemini-helium-medium, agy:gemini-4-hydrogen-medium, claude:haiku]
 
   - name: revisar
     when: {kind: [review]}
-    use: [agy:gemini-3.8-flash-high, claude:sonnet]
+    use: [agy:gemini-4-neon-medium, agy:gemini-helium-high, claude:sonnet]
 
   - name: redactar            # emails, informes, documentos: Sonnet escribe muy bien y gasta menos que Opus
     when: {kind: [write]}
-    use: [claude:sonnet, agy:gemini-3.8-flash-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high]
 
   - name: planificar          # donde más rinde Claude: pocas llamadas, mucho valor
     when: {kind: [plan]}
-    use: [claude:opus, agy:gemini-3.8-flash-high]
+    use: [claude:opus, agy:gemini-4-carbon-high]
 
-  # Programar, por dificultad (ahorra Claude Pro): lo pequeño y lo normal lo hace Gemini Flash,
+  # Programar, por dificultad (ahorra Claude Pro): lo pequeño y lo normal lo hace Gemini,
   # lo difícil Sonnet y lo enorme (rediseños, refactors grandes) Opus. Con /usar o @ lo fuerzas.
+  # En agy la cuota va por modelo: el plan B de un Gemini es otro Gemini de distinta familia.
   - name: programar-enorme
     when: {kind: [code], level: [huge]}
-    use: [claude:opus, claude:sonnet, agy:gemini-3.8-flash-high]
+    use: [claude:opus, claude:sonnet, agy:gemini-4-carbon-high]
 
   - name: programar-dificil
     when: {kind: [code], level: [hard]}
-    use: [claude:sonnet, agy:gemini-3.8-flash-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high]
 
   - name: programar-pequeno
     when: {kind: [code], level: [small]}
-    use: [agy:gemini-3.8-flash-medium, agy:gemini-3.8-flash-high, claude:haiku]
+    use: [agy:gemini-helium-medium, agy:gemini-4-hydrogen-medium, claude:haiku]
 
   - name: programar-normal
     when: {kind: [code], level: [normal]}
-    use: [agy:gemini-3.8-flash-high, claude:sonnet]
+    use: [agy:gemini-helium-high, agy:gemini-4-neon-medium, claude:sonnet]
 
   - name: programar           # pasos de flujos (sin nivel): Sonnet
     when: {kind: [code]}
-    use: [claude:sonnet, agy:gemini-3.8-flash-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high]
 
 # --- Programar (modo editar) -------------------------------------------------
 # Modo editar del chat: "auto" = activado solo en repos git (se puede deshacer con

@@ -28,7 +28,7 @@ go build -o bin/batuta ./cmd/batuta
 
 ./bin/batuta                                         # interfaz interactiva (estilo Claude Code)
 ./bin/batuta "Planifica la migración a Postgres"     # el router elige (→ claude:opus)
-./bin/batuta "Resume esto" -f informe.md             # (→ agy:gemini-3.8-flash-medium)
+./bin/batuta "Resume esto" -f informe.md             # (→ agy:gemini-helium-medium)
 ./bin/batuta "@claude:haiku traduce: hola"           # forzar IA y modelo
 ./bin/batuta route "Revisa este código"              # ver la decisión sin gastar cuota
 ./bin/batuta providers | quota | config [init]
@@ -48,7 +48,7 @@ Puedes crear tus propios flujos: ver [docs/flujos.md](docs/flujos.md).
 ### Programar (fase 5)
 Dentro de un repo git, Batuta edita tu código y te protege:
 ```text
-› arregla el bug de la función Suma, el test falla      (→ Gemini Flash: cambio normal)
+› arregla el bug de la función Suma, el test falla      (→ Gemini Helium: cambio normal)
   ✏ Cambios: 1 archivo +1 −1
   ✓ Verificado (go test ./... · 200ms)
 ```

@@ -1,0 +1,60 @@
+package config
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// geminiPrefix: "gemini-" seguido opcionalmente de la versión ("4-", "3.8-").
+var geminiPrefix = regexp.MustCompile(`^gemini-(?:\d+(?:\.\d+)?-)?`)
+
+// ShortModel acorta un modelo para mostrarlo:
+// "gemini-helium-medium" → "helium-medium", "gemini-4-neon-high" → "neon-high".
+func ShortModel(m string) string {
+	if m == "" {
+		return "por defecto"
+	}
+	return geminiPrefix.ReplaceAllString(m, "")
+}
+
+// Familias y esfuerzos, de más a menos potente (para ordenar listas).
+var (
+	modelFamilies = []string{"opus", "sonnet", "haiku", "carbon", "neon", "helium", "hydrogen", "flash"}
+	modelEfforts  = []string{"xhigh", "high", "medium", "low"}
+)
+
+// ModelRank ordena de más a menos potente (menor = mejor). Acepta el nombre
+// completo o el corto. Lo desconocido va al final.
+func ModelRank(m string) int {
+	short := ShortModel(m)
+	family, effort, _ := strings.Cut(short, "-")
+	f := slices.Index(modelFamilies, family)
+	if f < 0 {
+		return 999
+	}
+	e := slices.Index(modelEfforts, effort)
+	if e < 0 {
+		e = 0
+	}
+	return f*10 + e
+}
+
+// Targets devuelve, sin repetir, todos los destinos que usa la configuración
+// (default, planificador y reglas), en orden de aparición.
+func (c *Config) Targets() []Target {
+	var out []Target
+	add := func(ts []Target) {
+		for _, t := range ts {
+			if !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	}
+	add(c.Default)
+	add(c.Planner)
+	for _, r := range c.Rules {
+		add(r.Use)
+	}
+	return out
+}

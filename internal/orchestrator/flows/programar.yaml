@@ -7,7 +7,7 @@ steps:
   - id: analizar
     title: Analizar el código
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     prompt: |
       Vamos a hacer este cambio en el proyecto de la carpeta actual: «{{peticion}}»
@@ -32,7 +32,7 @@ steps:
   - id: revisar
     title: Revisar los cambios
     kind: review
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-4-neon-medium]
     needs: [implementar]
     show: true
     prompt: |

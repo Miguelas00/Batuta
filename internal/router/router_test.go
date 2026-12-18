@@ -47,7 +47,7 @@ func TestParseOverride(t *testing.T) {
 		in, prov, model, rest string
 	}{
 		{"@claude hola", "claude", "", "hola"},
-		{"@agy:gemini-3.8-flash-low resume esto", "agy", "gemini-3.8-flash-low", "resume esto"},
+		{"@agy:gemini-helium-low resume esto", "agy", "gemini-helium-low", "resume esto"},
 		{"  @claude:opus   planifica", "claude", "opus", "planifica"},
 		{"escribe a pepe@correo.com", "", "", "escribe a pepe@correo.com"},
 		{"@ hola", "", "", "@ hola"},
@@ -103,22 +103,22 @@ func TestRoute(t *testing.T) {
 		rule      string
 	}{
 		{name: "planificar → opus", in: Input{Prompt: "Planifica la migración a Postgres"}, first: "claude:opus", rule: "planificar"},
-		{name: "resumir → gemini", in: Input{Prompt: "Resume este informe"}, first: "agy:gemini-3.8-flash-medium", rule: "leer-resumir"},
-		{name: "corta → gemini low", in: Input{Prompt: "¿Capital de Francia?"}, first: "agy:gemini-3.8-flash-low", rule: "tarea-simple"},
-		{name: "entrada enorme gana a todo", in: Input{Prompt: "Planifica a partir de esto", FileBytes: 1 << 20}, first: "agy:gemini-3.8-flash-high", rule: "entrada-enorme"},
-		{name: "claude sin cuota → gemini high", in: Input{Prompt: "Implementa el endpoint de usuarios"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-3.8-flash-high", rule: "programar-normal"},
-		{name: "general → gemini medium", in: Input{Prompt: "Cuéntame la historia de Roma desde su fundación hasta la caída del imperio de occidente con detalle"}, first: "agy:gemini-3.8-flash-medium", rule: "por defecto"},
-		{name: "programar normal → gemini", in: Input{Prompt: "Implementa el endpoint de usuarios"}, first: "agy:gemini-3.8-flash-high", rule: "programar-normal"},
-		{name: "programar pequeño → gemini medium", in: Input{Prompt: "Arregla el typo del comentario de la función"}, first: "agy:gemini-3.8-flash-medium", rule: "programar-pequeno"},
+		{name: "resumir → gemini", in: Input{Prompt: "Resume este informe"}, first: "agy:gemini-helium-medium", rule: "leer-resumir"},
+		{name: "corta → gemini low", in: Input{Prompt: "¿Capital de Francia?"}, first: "agy:gemini-helium-low", rule: "tarea-simple"},
+		{name: "entrada enorme gana a todo", in: Input{Prompt: "Planifica a partir de esto", FileBytes: 1 << 20}, first: "agy:gemini-helium-high", rule: "entrada-enorme"},
+		{name: "claude sin cuota → gemini high", in: Input{Prompt: "Implementa el endpoint de usuarios"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-helium-high", rule: "programar-normal"},
+		{name: "general → gemini medium", in: Input{Prompt: "Cuéntame la historia de Roma desde su fundación hasta la caída del imperio de occidente con detalle"}, first: "agy:gemini-helium-medium", rule: "por defecto"},
+		{name: "programar normal → gemini", in: Input{Prompt: "Implementa el endpoint de usuarios"}, first: "agy:gemini-helium-high", rule: "programar-normal"},
+		{name: "programar pequeño → gemini medium", in: Input{Prompt: "Arregla el typo del comentario de la función"}, first: "agy:gemini-helium-medium", rule: "programar-pequeno"},
 		{name: "programar difícil → sonnet", in: Input{Prompt: "Depura la condición de carrera: es un race intermitente en el servidor"}, first: "claude:sonnet", rule: "programar-dificil"},
 		{name: "programar enorme → opus", in: Input{Prompt: "Refactoriza toda la arquitectura del backend"}, first: "claude:opus", rule: "programar-enorme"},
 		{name: "agy no instalado", in: Input{Prompt: "Resume este informe"}, installed: map[string]bool{"claude": true, "agy": false}, first: "claude:haiku", rule: "leer-resumir"},
 		{name: "agy desactivado", in: Input{Prompt: "Resume este informe"}, extra: "disabled: [agy]", first: "claude:haiku", rule: "leer-resumir"},
-		{name: "modelo concreto desactivado", in: Input{Prompt: "Implementa X"}, quota: fakeQuota{"claude": true}, extra: "disabled: [agy:gemini-3.8-flash-high]", first: "agy:gemini-3.8-flash-medium", rule: "programar-normal"},
+		{name: "modelo concreto desactivado", in: Input{Prompt: "Implementa X"}, quota: fakeQuota{"claude": true}, extra: "disabled: [agy:gemini-helium-high]", first: "agy:gemini-4-neon-medium", rule: "programar-normal"},
 		{name: "memoria universidad → opus", in: Input{Prompt: "Haz la memoria de la práctica de Redes"}, first: "claude:opus", rule: "universidad"},
 		{name: "memoria universidad con mucho material → opus igualmente", in: Input{Prompt: "Haz la memoria de la práctica", FileBytes: 1 << 20}, first: "claude:opus", rule: "universidad"},
 		{name: "email → sonnet", in: Input{Prompt: "Hazme un email para el cliente"}, first: "claude:sonnet", rule: "redactar"},
-		{name: "memoria sin cuota claude → gemini high", in: Input{Prompt: "Haz la memoria de la práctica"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-3.8-flash-high", rule: "universidad"},
+		{name: "memoria sin cuota claude → gemini carbon", in: Input{Prompt: "Haz la memoria de la práctica"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-4-carbon-high", rule: "universidad"},
 		{name: "regla del usuario manda", in: Input{Prompt: "Implementa X"}, extra: "rules: [{name: mia, when: {kind: [code]}, use: [claude:opus]}]", first: "claude:opus", rule: "mia"},
 		{name: "forzado", in: Input{Prompt: "Resume", Forced: &config.Target{Provider: "claude", Model: "opus"}}, first: "claude:opus", rule: "forzado"},
 	}
@@ -180,8 +180,8 @@ func TestRoutePreferFollowUp(t *testing.T) {
 	if d.Chain[0] == *opus {
 		t.Fatal("si el mensaje tiene un tipo claro, manda la regla, no la conversación")
 	}
-	d, _ = r.Route(Input{Prompt: "hazlo más corto", Prefer: &config.Target{Provider: "agy", Model: "claude-opus-4-6-thinking"}})
-	if d.Chain[0].Model == "claude-opus-4-6-thinking" {
+	d, _ = r.Route(Input{Prompt: "hazlo más corto", Prefer: &config.Target{Provider: "agy", Model: "claude-opus-5-5-high"}})
+	if d.Chain[0].Model == "claude-opus-5-5-high" {
 		t.Fatal("la preferencia no puede saltarse los desactivados")
 	}
 }

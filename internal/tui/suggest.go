@@ -108,12 +108,16 @@ func targetDesc(t config.Target) string {
 		return "Claude Sonnet · programar y redactar"
 	case t.Provider == "claude" && t.Model == "haiku":
 		return "Claude Haiku · rápido y barato"
-	case strings.HasSuffix(t.Model, "flash-high"):
-		return "Gemini Flash High · revisar, documentos enormes (cuota de sobra)"
-	case strings.HasSuffix(t.Model, "flash-medium"):
-		return "Gemini Flash Medium · leer, resumir, uso general (cuota de sobra)"
-	case strings.HasSuffix(t.Model, "flash-low"):
-		return "Gemini Flash Low · preguntas cortas (cuota de sobra)"
+	case strings.Contains(t.Model, "carbon"):
+		return "Gemini Carbon · el más potente de agy (plan B de Opus)"
+	case strings.Contains(t.Model, "neon"):
+		return "Gemini Neon · revisar, programar difícil (plan B de Sonnet)"
+	case strings.Contains(t.Model, "helium-low"):
+		return "Gemini Helium Low · preguntas cortas, el más rápido"
+	case strings.Contains(t.Model, "helium"):
+		return "Gemini Helium · uso diario: leer, resumir, programar"
+	case strings.Contains(t.Model, "hydrogen"):
+		return "Gemini Hydrogen · rápido (generación anterior)"
 	}
 	return t.Provider
 }

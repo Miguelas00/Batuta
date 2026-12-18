@@ -5,7 +5,7 @@ import (
 )
 
 // Level es la dificultad estimada de una tarea de programación. Sirve para no
-// gastar Claude en cambios pequeños: lo pequeño y lo normal va a Gemini Flash,
+// gastar Claude en cambios pequeños: lo pequeño y lo normal va a Gemini (Helium),
 // lo difícil a Sonnet y lo enorme (rediseños, refactors grandes) a Opus.
 type Level string
 

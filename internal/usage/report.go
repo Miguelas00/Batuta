@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Miguelas00/FusionIA/internal/config"
 )
 
 // KindLabels: nombres en español de los tipos de tarea (para los informes).
@@ -108,11 +110,12 @@ func dayLabel(t time.Time) string {
 	return fmt.Sprintf("%s %02d", dias[t.Weekday()], t.Day())
 }
 
+// shortName: "gemini-helium-medium" → "helium-medium".
 func shortName(m string) string {
-	if i := strings.Index(m, "flash-"); i >= 0 {
-		return m[i:]
+	if m == "" {
+		return m
 	}
-	return m
+	return config.ShortModel(m)
 }
 
 func padRight(s string, n int) string {

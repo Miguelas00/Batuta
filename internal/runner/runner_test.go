@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -90,6 +91,17 @@ func TestFallbackOnAuth(t *testing.T) {
 	res, err := r.Run(context.Background(), d, provider.Request{})
 	if err != nil || res.Target.String() != "claude:haiku" {
 		t.Fatalf("debería pasar a claude si agy no tiene sesión: %+v %v", res, err)
+	}
+}
+
+func TestFallbackOnUnknownModel(t *testing.T) {
+	agy := &fake{name: "agy", err: fmt.Errorf("agy: %w: model x is not recognized", provider.ErrModel)}
+	claude := &fake{name: "claude"}
+	r := &Runner{Providers: map[string]provider.Provider{"claude": claude, "agy": agy}}
+	d := router.Decision{Chain: []config.Target{tg("agy:x"), tg("claude:haiku")}}
+	res, err := r.Run(context.Background(), d, provider.Request{})
+	if err != nil || res.Target.String() != "claude:haiku" {
+		t.Fatalf("un modelo que ya no existe debe saltarse: %+v %v", res, err)
 	}
 }
 

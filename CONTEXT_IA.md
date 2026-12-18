@@ -61,12 +61,12 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
-| Estrategia de reparto | **Universidad (prácticas, memorias, TFG) y planificar → Opus**; **programar y redactar → Sonnet**; **todo lo demás → Gemini Flash**; plan B de Claude = Gemini | Flash tiene cuota de sobra y menos coste fijo por llamada; Claude Pro es justo y su cuota es de toda la cuenta. Claude/GPT-OSS de agy no tienen cuota en nuestro plan → desactivados por defecto. |
+| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Carbon); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash.) |
 | Memoria de conversación | Cada IA **reanuda su propia sesión** (`--resume` / `--conversation`); a la que entra a mitad se le pasa **solo lo que se perdió** (máx. ~16k caracteres, mensajes recortados a 2.500) | No reenviar nunca la conversación entera: ahorra tokens. Verificado con Claude y agy. |
 | Seguimientos | Un mensaje sin tipo claro ("hazlo más corto") **sigue con la misma IA** | Evita cambios de IA innecesarios (cada cambio cuesta pasar contexto). |
 | Universidad | Hace falta una palabra **fuerte** (práctica, memoria, TFG, TFM, enunciado, rúbrica, entregable); "asignatura", "profesor"… solo suman | Una mención suelta ("mi asignatura favorita") no debe gastar Opus. |
 | Orquestación | Flujos YAML + planificador automático; **la IA de cada paso la decide el router**, no el planificador; el usuario aprueba el plan | Control y gasto predecible. El planificador solo propone pasos y tipos. |
-| Planificador | **Gemini Flash Low** en carpeta vacía con `--json-schema` | Flash High piensa de más (~160 s, 29k tokens) para el mismo plan; Low tarda ~7 s. Carpeta vacía: no se pone a explorar. |
+| Planificador | **Gemini Helium Low** (antes Flash Low) en carpeta vacía con `--json-schema` | Flash High piensa de más (~160 s, 29k tokens) para el mismo plan; Low tarda ~7 s. Carpeta vacía: no se pone a explorar. |
 | Paso a paso | Cada paso recibe **solo los resultados** de los pasos que necesita (máx. 24k caracteres cada uno) y los adjuntos solo si los lee | El caro (Opus) nunca recibe el material completo, solo la ficha de Gemini. |
 | Modo ligero | Solo en tareas claramente de texto (palabras clave de traducir/redactar, o pasos de flujo sin archivos); en el chat se queda en la carpeta del proyecto | Las sesiones de Claude van ligadas a la carpeta: cambiarla rompería `--resume`. Ante la duda, con herramientas. |
 | Cuota | Fuente: `rate_limit_event` de Claude; parar al 95 % | Mejor no llegar al tope (y nunca al uso extra de pago). |
@@ -74,7 +74,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **modelo** | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
-| Errores y fallback | Cuota agotada / sin sesión / no instalada → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
+| Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
 | Seguridad de ejecución | Nunca `sh -c`; argumentos directos; límite de salida; timeouts; sin `--dangerously-skip-permissions` por defecto | Evitar inyección de comandos y procesos descontrolados. |
 
 ---
@@ -150,8 +150,13 @@ Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/c
 - Llamada: `agy --print=<prompt> --output-format json [--model X] [--conversation <id>] [--mode plan]`.
 - ⚠️ **No lee el prompt por stdin** y `-p` seguido de otro flag falla: el prompt debe ir pegado (`--print=...`). Límite práctico ~128 KB por argumento en Linux → para documentos grandes, pasar **rutas de archivos**, no el contenido.
 - JSON: `conversation_id`, `status` ("SUCCESS"), `response`, `usage{input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens}`.
-- `agy models` (formato `id<TAB>nombre`). Con nuestra suscripción: `gemini-3.8-flash-{high,medium,low}`, `claude-sonnet-4-6`, `claude-opus-4-6-thinking`, `gpt-oss-120b-medium`. **No hay Gemini Pro.**
-- Coste fijo observado: **~10k tokens por llamada**; latencia alta (~25 s con flash-low).
+- `agy models` (formato `id<TAB>nombre`). **2026-12-18** (Gemini Flash ya no existe): `gemini-4-carbon-{low,medium,high}`,
+  `gemini-4-neon-{low,medium,high,xhigh}`, `gemini-helium-{low,medium,high,xhigh}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`,
+  `gemini-pro-orchestrator[-neon]`, `claude-opus-5-5-{low,medium,high}`, `claude-sonnet-5-5-{low,medium,high}`.
+  Probados con una llamada corta: Helium, Hydrogen, Neon, Carbon y Claude Sonnet 5.5 responden (2–4 s, ~16k tokens).
+- Modelo inexistente: sale con código 1, `status: "ERROR"` y `error: "invalid model selection … is not recognized as a known model"`
+  → Batuta lo trata como `ErrModel` y pasa a la siguiente IA. `batuta providers` avisa si la config usa modelos que ya no están.
+- Coste fijo observado: **~16k tokens por llamada** (2026-12-18; antes ~10k); latencia 2–4 s en respuestas cortas.
 - Extras útiles: `--json-schema` (salida estructurada), `agy acp` (servidor Agent Client Protocol, para integración persistente futura).
 
 ---
@@ -242,11 +247,12 @@ ejecutar comandos y se detiene sin respuesta** → en modo editar se le pide que
 Descartados: Codex (sin ChatGPT), Ollama (PC sin recursos), Gemini CLI (no funciona). **No crear etiquetas `v*` sin que lo pida.**
 **Roadmap completo y siguiente trabajo: [ROADMAP.md](ROADMAP.md).** Falta probar el modo editar con Claude (solo se probó con Gemini).
 
-**Rama actual (`fix/auditoria-fase5`)**: auditoría y correcciones sobre `main` (`cache.Key` con `WorkDir` en modo no ligero,
-cancelación de `/verificar`, limpieza de `nodeChecks` y detección de `.venv` para pytest, y protección `gitsafe` + `verify`
-en flujos/planes con pasos `edits: true`).
+**Auditoría (`fix/auditoria-fase5`, PR #6) mergeada en `main` (`16b49ce`).**
 
-**Siguiente paso**: revisar y mergear `fix/auditoria-fase5`, probar el modo editar con Claude real (`acceptEdits`) y seguir
+**Rama actual (`feat/modelos-agy`)**: Gemini Flash ha desaparecido de agy → nuevos modelos (Helium/Neon/Carbon/Hydrogen) en
+`defaults.yaml`, flujos, planificador, menús y tests; `ErrModel` (modelo inexistente → siguiente IA); aviso en `batuta providers`.
+
+**Siguiente paso**: revisar y mergear `feat/modelos-agy`, vigilar la cuota de Neon/Carbon en la app de Antigravity, probar el modo editar con Claude real (`acceptEdits`) y seguir
 con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
@@ -266,7 +272,7 @@ con ROADMAP.md (sección A: revisión de diff real, mapa del repo, `agy acp`).
 - Límites de agy: ventana de **5 horas** + límite **semanal**, por familia de modelo. La app muestra el % restante
   (2026-11-19: Gemini Flash ~99 % libre; Claude y Opus de agy agotados). Idea fase 4: leer ese % automáticamente.
 - `disabled` acepta proveedores enteros o modelos concretos; `enabled` los reactiva desde la config personal.
-  Claude, Opus y GPT-OSS de agy vienen desactivados por defecto (sin cuota en nuestro plan).
+  Claude Sonnet/Opus 5.5 de agy vienen desactivados por defecto (responden, pero su cuota en nuestro plan no está comprobada).
 
 ---
 
@@ -301,6 +307,12 @@ con `@agy:gemini-3.8-flash-low` en las pruebas reales. Ojo con las frases de pru
 
 ## 9. Bitácora
 
+- **2026-12-18** — **Modelos nuevos de agy (rama `feat/modelos-agy`)**: Gemini Flash ya no existe y Batuta fallaba en todo lo
+  que iba a Gemini (un modelo inexistente era un error "normal" y paraba la tarea). Probados con una llamada corta Helium,
+  Hydrogen, Neon, Carbon y Claude Sonnet 5.5 de agy (todos OK, 2–4 s). Nuevo reparto: Helium para el día a día, Neon para
+  revisar y como plan B de Sonnet, Carbon como plan B de Opus, Hydrogen como plan B de Helium; Claude 5.5 de agy desactivado.
+  Nuevo `ErrModel` (salta a la siguiente IA), aviso en `batuta providers` de modelos configurados que ya no existen, y
+  `config.ShortModel`/`ModelRank` comunes (antes solo entendían `flash-*`).
 - **2026-12-18** — **Auditoría de `main` (rama `fix/auditoria-fase5`)**: instalado Go 1.27.4 vía `mise`. Corregidos:
   `cache.Key` ahora separa `ligero`/`normal` e incluye `filepath.Clean(req.WorkDir)` en pasos no ligeros (evita colisiones
   entre repos) y `exec.go`/`autoplan.go` solo usan carpeta temporal si `LightModeOn()`; `/verificar` guarda y limpia
@@ -316,8 +328,7 @@ con `@agy:gemini-3.8-flash-low` en las pruebas reales. Ojo con las frases de pru
   (`cat hello.txt` permitido, `ls; echo DENY_FAIL` bloqueado) —, SHAs fijados en `.github/workflows/release.yml`, y
   actualizado `golang.org/x/net` v0.38.0 → v0.65.0 (+ `x/sys`, `x/term`, `x/text`) para las alertas de Snyk (solo se
   usa `x/net/html` vía `glamour`/`bluemonday`). Actualizado el estado de PR #5 (mergeada en `0cd1661`).
-  **Hallazgo extra**: el `agy` instalado aquí ya no reconoce `gemini-3.8-flash-low` (usa `Gemini Neon/Carbon/Helium/Hydrogen`);
-  pendiente actualizar `defaults.yaml`.
+  **Hallazgo extra**: el `agy` instalado aquí ya no reconoce `gemini-3.8-flash-low` (usa `Gemini Neon/Carbon/Helium/Hydrogen`).
 - **2026-11-19** — **Fase 5**: Batuta pasa a centrarse en programar. Modo editar con foto de seguridad (git), `/diff`,
   `/deshacer`, verificación y autocorrección, router por dificultad, `/recompilar`, GoReleaser + `install.sh`. Probado de
   principio a fin con Gemini (arreglar un bug: editó, verificó con `go test`, deshizo). Descubierto que `agy --print` aborta

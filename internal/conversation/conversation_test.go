@@ -17,12 +17,12 @@ func TestContextForOnlyMissedTurns(t *testing.T) {
 	if !strings.Contains(ctx, "Usuario: Haz el plan") || !strings.Contains(ctx, "Asistente (claude:opus): Plan: 1, 2, 3") {
 		t.Fatalf("agy debería recibir lo que se perdió:\n%s", ctx)
 	}
-	c.AddExchange("Resúmelo", "Resumen corto", "agy:gemini-3.8-flash-medium", "agy", "s-agy", 50)
+	c.AddExchange("Resúmelo", "Resumen corto", "agy:gemini-helium-medium", "agy", "s-agy", 50)
 	ctx = c.ContextFor("claude")
 	if strings.Contains(ctx, "Plan: 1, 2, 3") || !strings.Contains(ctx, "Resumen corto") {
 		t.Fatalf("claude solo debería recibir los 2 turnos nuevos:\n%s", ctx)
 	}
-	if c.SessionFor("claude") != "s-claude" || c.LastTarget() != "agy:gemini-3.8-flash-medium" {
+	if c.SessionFor("claude") != "s-claude" || c.LastTarget() != "agy:gemini-helium-medium" {
 		t.Fatal("sesiones o última IA mal guardadas")
 	}
 }

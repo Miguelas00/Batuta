@@ -6,7 +6,7 @@ steps:
   - id: recopilar
     title: Recopilar información
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     prompt: |
       Investiga a fondo este tema: «{{peticion}}»

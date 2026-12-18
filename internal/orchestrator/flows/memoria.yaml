@@ -7,7 +7,7 @@ steps:
   - id: leer
     title: Leer el enunciado y el material
     kind: read
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-helium-high]
     files: true
     prompt: |
       Lee con atención TODO el material adjunto (enunciado, apuntes, código, resultados…).
@@ -38,7 +38,7 @@ steps:
   - id: revisar
     title: Revisar contra el enunciado
     kind: review
-    use: [agy:gemini-3.8-flash-high]
+    use: [agy:gemini-4-neon-medium]
     needs: [redactar]
     files: true
     show: true

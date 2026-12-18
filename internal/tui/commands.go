@@ -100,7 +100,7 @@ func helpText() string {
 // parseForced valida el argumento de /usar contra las IAs instaladas.
 func parseForced(arg string, installed map[string]bool, disabled []string) (*config.Target, error) {
 	if arg == "" {
-		return nil, fmt.Errorf("indica la IA: /usar claude:opus, /usar agy:gemini-3.8-flash-high…")
+		return nil, fmt.Errorf("indica la IA: /usar claude:opus, /usar agy:gemini-helium-medium…")
 	}
 	t, err := config.ParseTarget(strings.TrimPrefix(arg, "@"))
 	if err != nil {
