@@ -476,6 +476,9 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 			},
 			// Memoria: cada IA continúa su sesión y recibe solo lo que se perdió.
 			Before: func(t config.Target, req *provider.Request) {
+				if task.Fresh {
+					return
+				}
 				req.SessionID = conv.SessionFor(t.Provider)
 				req.Prompt = conv.ContextFor(t.Provider) + req.Prompt
 			},
@@ -556,7 +559,14 @@ func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	if len(r.task.Files) > 0 {
 		userText += "\n[adjuntos: " + attachmentNames(r.task.Files) + "]"
 	}
-	m.conv.AddExchange(userText, res.Text, res.Target.String(), res.Target.Provider, res.SessionID, tokens)
+	session := res.SessionID
+	if r.task.Fresh {
+		// No sustituir la sesión de la conversación por la de usar y tirar: el
+		// resultado (p.ej. la lista de problemas) llegará como contexto a la
+		// siguiente IA, sin arrastrar el diff entero.
+		session = ""
+	}
+	m.conv.AddExchange(userText, res.Text, res.Target.String(), res.Target.Provider, session, tokens)
 	var warn string
 	if m.convs != nil {
 		if err := m.convs.Save(m.conv); err != nil {

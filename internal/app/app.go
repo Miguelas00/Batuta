@@ -115,6 +115,9 @@ type Task struct {
 	WorkDir    string         // carpeta de trabajo (vacío = la del proyecto)
 	Light      bool           // modo ligero: solo texto, sin herramientas (ver provider.Request.Light)
 	Cacheable  bool           // se puede reutilizar una respuesta idéntica (pasos de planes)
+	// Fresh: sesión limpia, sin reanudar la de la conversación ni pasarle contexto
+	// (p.ej. /revisar: si no, cada revisión arrastraría los diffs anteriores).
+	Fresh bool
 }
 
 // Prepare interpreta @destino y adjuntos. `forced` (de flags o de la TUI)
