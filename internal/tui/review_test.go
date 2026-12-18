@@ -3,6 +3,12 @@ package tui
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
+
+	"github.com/Miguelas00/FusionIA/internal/app"
+	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/FusionIA/internal/runner"
 )
 
 func TestReviewPrompt(t *testing.T) {
@@ -41,5 +47,35 @@ func TestReviewGoesToReviewRule(t *testing.T) {
 	next, _ = m2.Update(reviewDiffMsg{diff: "  \n", source: "los cambios sin commit"})
 	if next.(model).busy {
 		t.Fatal("un diff vacío no debe lanzar ninguna IA")
+	}
+}
+
+func TestReviewFenceAndUTF8(t *testing.T) {
+	p := reviewPrompt("+```go\n+x\n+```\n", "")
+	if !strings.Contains(p, "````diff\n") || !strings.HasSuffix(strings.TrimSpace(p), "````") {
+		t.Fatalf("un ``` dentro del diff no debe cerrar el bloque:\n%s", p)
+	}
+	one := strings.Repeat("ñ", maxReviewDiff) // una sola línea, 2 bytes por carácter
+	if p := reviewPrompt(one, ""); !utf8.ValidString(p) {
+		t.Fatal("el recorte no debe partir un carácter UTF-8")
+	}
+}
+
+func TestReviewIsFresh(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	m.welcomed = true
+	m.conv.AddExchange("hola", "qué tal", "agy:gemini-helium-medium", "agy", "sesion-chat", 10)
+	next, _ := m.Update(reviewDiffMsg{diff: "+x\n", source: "la última edición"})
+	m = next.(model)
+	// La revisión termina: no debe sustituir la sesión de agy de la conversación.
+	next, _ = m.Update(resultMsg{task: app.Task{Prompt: "Revisa la última edición", Fresh: true},
+		res: &runner.Result{Response: &provider.Response{Text: "1. falla X", SessionID: "sesion-revision"},
+			Target: config.Target{Provider: "agy", Model: "gemini-4-neon-medium"}}})
+	m = next.(model)
+	if got := m.conv.SessionFor("agy"); got != "sesion-chat" {
+		t.Fatalf("la sesión de agy debería seguir siendo la del chat: %q", got)
+	}
+	if ctx := m.conv.ContextFor("agy"); !strings.Contains(ctx, "1. falla X") {
+		t.Fatalf("el resultado de la revisión debe llegar como contexto: %q", ctx)
 	}
 }

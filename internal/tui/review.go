@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -74,7 +75,7 @@ func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 	if r.focus != "" {
 		label += ": " + r.focus
 	}
-	task := app.Task{Prompt: label, FullPrompt: reviewPrompt(r.diff, r.focus), ReadOnly: true, Forced: m.forced}
+	task := app.Task{Prompt: label, FullPrompt: reviewPrompt(r.diff, r.focus), ReadOnly: true, Forced: m.forced, Fresh: true}
 	d, err := m.app.Router.ForKind(router.KindReview, len(task.FullPrompt)/4, nil)
 	if m.forced != nil {
 		d, err = m.app.Decide(task)
@@ -96,6 +97,11 @@ func reviewPrompt(diff, focus string) string {
 		cut := diff[:maxReviewDiff]
 		if i := strings.LastIndexByte(cut, '\n'); i > 0 {
 			cut = cut[:i]
+		} else {
+			// Una sola línea enorme (p.ej. minificada): no partir un carácter UTF-8.
+			for len(cut) > 0 && !utf8.RuneStart(diff[len(cut)]) {
+				cut = cut[:len(cut)-1]
+			}
 		}
 		note = fmt.Sprintf("\n(Diff recortado: %d de %d caracteres. Abre los archivos si necesitas ver el resto.)\n", len(cut), len(diff))
 		diff = cut
@@ -110,6 +116,22 @@ func reviewPrompt(diff, focus string) string {
 	b.WriteString("Responde en español con una lista numerada breve: archivo:línea, qué falla y por qué. " +
 		"Si no encuentras problemas, dilo en una frase.\n")
 	b.WriteString(note)
-	b.WriteString("\n```diff\n" + strings.TrimRight(diff, "\n") + "\n```\n")
+	fence := codeFence(diff)
+	b.WriteString("\n" + fence + "diff\n" + strings.TrimRight(diff, "\n") + "\n" + fence + "\n")
 	return b.String()
+}
+
+// codeFence: una valla de markdown más larga que cualquier racha de ` del
+// texto, para que un ``` dentro del diff (p.ej. al editar un .md) no la cierre.
+func codeFence(s string) string {
+	longest, run := 0, 0
+	for _, r := range s {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", max(3, longest+1))
 }
