@@ -1,6 +1,6 @@
 # Modelos de Batuta: inteligencia y velocidad
 
-> Datos copiados **a mano** el **2026-12-20**. Los términos de uso de Artificial Analysis no permiten leer su web
+> Datos copiados **a mano** el **2026-12-19**. Los términos de uso de Artificial Analysis no permiten leer su web
 > con programas y no tiene una API pública, así que Batuta no los descarga solo: se revisan a mano de vez en cuando.
 > Los mismos números están en `internal/config/modelinfo.go`, que es lo que usan los menús para ordenar y mostrar
 > «IA 57 · 121 tok/s». Si los actualizas, cambia los dos sitios.
@@ -77,7 +77,7 @@ usan la cuota de Google, pero vienen **desactivados** porque su cuota en nuestro
 
 ## Prueba real: plan B de Opus
 
-2026-12-20, monorepo de prueba, TUI en modo editar. Tarea: añadir `repartir(total, n)` en céntimos exactos con
+2026-12-19, monorepo de prueba, TUI en modo editar. Tarea: añadir `repartir(total, n)` en céntimos exactos con
 validación, arreglar `conIva` y escribir tests.
 
 | Modelo | Tokens | Tiempo | Resultado |
@@ -94,7 +94,7 @@ La segunda prueba (un plan técnico de 600 palabras) solo llegó a hacerla Carbo
 9h36m»). Helium siguió funcionando. Antes de agotarse, la familia Gemini 4 había gastado unos 0,65 millones de tokens
 ese día (contando caché) y unos 0,26 millones el día anterior. No sabemos qué ventana se agotó: «9h36m» es más que la
 de 5 horas, así que probablemente la semanal (la app de Antigravity muestra el % de cada una). Las pruebas se hicieron
-con la cuenta del usuario, así que gastaron su cuota real. Conclusión: **es una cuota más pequeña de lo que
+con la cuenta del usuario, así que gastaron su cuota real. Una hora después **Helium también se agotó**, con la misma hora de renovación: puede que sea una cuota común de Gemini con límites distintos por familia. Conclusión: **es una cuota más pequeña de lo que
 suponíamos**, así que Neon y Carbon se reservan para revisar y para cuando Claude no tiene cuota.
 
 ## Fuentes

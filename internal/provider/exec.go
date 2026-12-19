@@ -136,7 +136,7 @@ func IsModelMessage(s string) bool {
 }
 
 // IsQuotaMessage reconoce los mensajes de cuota agotada. Texto real de agy
-// (2026-12-20, sale con código 3): "Individual quota reached. Please upgrade
+// (2026-12-19, sale con código 3): "Individual quota reached. Please upgrade
 // your subscription to increase your limits. Resets in 9h36m58s." y
 // "RESOURCE_EXHAUSTED (code 429)".
 func IsQuotaMessage(s string) bool {

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Mensaje real de agy sin cuota (2026-12-20): sale con código 3 y lo dice por stderr.
+// Mensaje real de agy sin cuota (2026-12-19): sale con código 3 y lo dice por stderr.
 const agyQuotaStderr = `error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 9h36m58s.
 AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 9h36m58s.","status":"RESOURCE_EXHAUSTED","error_code":429}`
 

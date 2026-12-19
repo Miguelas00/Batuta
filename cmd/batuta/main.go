@@ -33,6 +33,7 @@ import (
 
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/FusionIA/internal/mcpserver"
 	"github.com/Miguelas00/FusionIA/internal/modelwatch"
 	"github.com/Miguelas00/FusionIA/internal/orchestrator"
 	"github.com/Miguelas00/FusionIA/internal/provider"
@@ -68,6 +69,8 @@ func main() {
 		code = cmdRun(ctx, os.Args[2:], true)
 	case "uso", "usage":
 		code = cmdUsage(os.Args[2:])
+	case "mcp":
+		code = cmdMCP(ctx, os.Args[2:])
 	case "ranking":
 		code = cmdRanking(ctx, os.Args[2:])
 	case "flujos", "flows":
@@ -107,6 +110,7 @@ Uso:
   batuta providers                   CLIs instaladas y modelos disponibles
   batuta uso [-dias 7]               cuánto has gastado por IA, modelo, tipo y día
   batuta ranking [-dias 30]          qué IA funciona mejor en cada regla según tu uso (y sugerencias)
+  batuta mcp -dir <carpeta>          (interno) servidor MCP con preguntar_a_gemini; lo arranca Claude Code
   batuta quota                       cuota de Claude (5 h / semana) y destinos sin cuota
   batuta quota mark destino [5h]     avisar de que una IA está sin cuota
   batuta quota reset [clave]         borrar marca de cuota (todas o una)
@@ -791,6 +795,37 @@ func relTo(base, p string) string {
 		return r
 	}
 	return p
+}
+
+// cmdMCP: servidor MCP de Batuta (lo arranca Claude Code, no el usuario).
+// Da a Claude la herramienta preguntar_a_gemini. Ver gemini_para_claude.
+func cmdMCP(ctx context.Context, args []string) int {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	dir := fs.String("dir", "", "")
+	limit := fs.Int("max", 3, "")
+	if err := fs.Parse(args); err != nil || *dir == "" {
+		fmt.Fprintln(os.Stderr, "uso: batuta mcp -dir <carpeta del proyecto> [-max 3]  (lo arranca Claude Code)")
+		return 2
+	}
+	if err := os.Chdir(*dir); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	a, err := app.New(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	// Claude puede cerrar el servidor con SIGTERM: cancelar la consulta en marcha
+	// (agy se lanza con este contexto y se mata con él).
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM)
+	defer stop()
+	s := &mcpserver.Server{Root: a.WorkDir, Max: min(max(*limit, 0), 10), Ask: a.AskGemini}
+	if err := s.Serve(ctx, os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	return 0
 }
 
 func cmdRanking(ctx context.Context, args []string) int {
