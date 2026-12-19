@@ -12,6 +12,9 @@ barato la hace, de forma automática, y siempre puedes forzar la elección.
 **Quién hace qué (por defecto)**: el día a día (leer, resumir, programar cambios pequeños o normales) → Gemini Helium;
 revisar → Gemini Neon; programar difícil y redactar → Claude Sonnet; universidad, planificar y refactors enormes →
 Claude Opus. Si una IA se queda sin cuota, pasa a la siguiente. Cámbialo con `batuta config init`.
+Claude usa alias (`opus`, `sonnet`, `haiku`), que siempre apuntan a su último modelo. Si agy saca un modelo nuevo o
+retira uno que usan tus reglas, Batuta te avisa al abrirse (lo comprueba como mucho una vez al día), pero no cambia
+las reglas solo.
 
 ![Demo de Batuta](demos/fase-2.gif)
 
@@ -38,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh
 ./bin/batuta "Resume esto" -f informe.md             # (→ agy:gemini-helium-medium)
 ./bin/batuta "@claude:haiku traduce: hola"           # forzar IA y modelo
 ./bin/batuta route "Revisa este código"              # ver la decisión sin gastar cuota
-./bin/batuta providers                               # CLIs y modelos; avisa si tu config usa modelos que ya no existen
+./bin/batuta providers                               # CLIs y modelos; marca los nuevos y avisa de los que ya no existen
 ./bin/batuta quota | uso | config [init]
 ./bin/batuta confiar                                 # aprobar este proyecto (ver «Seguridad»)
 ```

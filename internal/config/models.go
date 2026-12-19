@@ -58,3 +58,18 @@ func (c *Config) Targets() []Target {
 	}
 	return out
 }
+
+// MissingModels: destinos de `used` de ese proveedor cuyo modelo no está en
+// `available`. Con `available` vacío no se sabe nada y no se avisa (p.ej. sin sesión).
+func MissingModels(provider string, available []string, used []Target) []string {
+	if len(available) == 0 {
+		return nil
+	}
+	var out []string
+	for _, t := range used {
+		if t.Provider == provider && t.Model != "" && !slices.Contains(available, t.Model) {
+			out = append(out, t.String())
+		}
+	}
+	return out
+}

@@ -210,7 +210,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.conv.Empty() {
 				cmds = append(cmds, tea.Println(m.transcript()))
 			}
-			return m, tea.Sequence(cmds...)
+			// Modelos nuevos o desaparecidos: en segundo plano, sin hacer esperar.
+			return m, tea.Batch(tea.Sequence(cmds...), m.watchModelsCmd())
 		}
 		return m, nil
 
@@ -257,6 +258,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleUndoDone(msg)
 	case diffMsg:
 		return m.handleDiff(msg)
+	case modelNewsMsg:
+		return m.handleModelNews(msg)
 	case reviewDiffMsg:
 		return m.handleReviewDiff(msg)
 	case verifyOnlyMsg:
