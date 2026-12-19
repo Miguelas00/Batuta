@@ -61,7 +61,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
-| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-19 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
+| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene más cuota que Claude Pro (aunque la de Gemini 4 es pequeña) y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-19 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
 | Memoria de conversación | Cada IA **reanuda su propia sesión** (`--resume` / `--conversation`); a la que entra a mitad se le pasa **solo lo que se perdió** (máx. ~16k caracteres, mensajes recortados a 2.500) | No reenviar nunca la conversación entera: ahorra tokens. Verificado con Claude y agy. |
 | Seguimientos | Un mensaje sin tipo claro ("hazlo más corto") **sigue con la misma IA** | Evita cambios de IA innecesarios (cada cambio cuesta pasar contexto). |
 | Universidad | Hace falta una palabra **fuerte** (práctica, memoria, TFG, TFM, enunciado, rúbrica, entregable); "asignatura", "profesor"… solo suman | Una mención suelta ("mi asignatura favorita") no debe gastar Opus. |
@@ -73,7 +73,9 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Caché | Solo planes/planificador, 24 h | En el chat repetir una pregunta suele significar "otra respuesta". |
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
-| Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **modelo** | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
+| Cuota de agy | Por **grupo**: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los Claude de agy otra (supuesta). El cooldown sale del «Resets in…» del error | Visto el 2026-12-19 al agotarse Gemini 4 (Helium siguió funcionando una hora más). |
+| «Pregúntale a Gemini» | Servidor MCP propio (`batuta mcp`) que Claude recibe con `--mcp-config` temporal; desactivado por defecto, 3 consultas por tarea, solo agy, solo lectura y solo archivos del proyecto | Claude razona y Gemini lee mucho sin gastar Claude; desactivado porque cada consulta añade turnos a Claude. |
+| Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
 | Confianza en proyectos | `batuta confiar` aprueba un proyecto (con o sin `.batuta/`); se guarda el hash de `.batuta/` (o `sin-archivos`) | Un repo ajeno no ejecuta su `.venv`, `uv` ni `verificar:` sin permiso. Si `.batuta/` cambia o aparece, hay que volver a aprobar. Sin aprobar no se usa `python` global si hay `.venv`: daría fallos falsos que la IA intentaría «arreglar». |
 | Seguridad de ejecución | Nunca `sh -c`; argumentos directos; límite de salida; timeouts; sin `--dangerously-skip-permissions` por defecto | Evitar inyección de comandos y procesos descontrolados. |
@@ -127,15 +129,17 @@ internal/verify/                compila y prueba tras editar; autocorrección
 internal/config/                config YAML (defaults.yaml embebido + global + proyecto)
 internal/router/                clasificador de tareas, reglas, @override, explicación
 internal/runner/                ejecuta la cadena con fallback y registra uso
-internal/usage/                 usage.jsonl + quota.json (estado global)
+internal/usage/                 usage.jsonl + quota.json (estado global), estadísticas, ranking por uso real
+internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y de retirados
+internal/mcpserver/             servidor MCP de `batuta mcp` (herramienta preguntar_a_gemini para Claude)
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
+docs/modelos.md                 inteligencia y velocidad de cada modelo (Artificial Analysis) y pruebas del reparto
 PLAN.md                         plan de ataque por fases
 CONTEXT_IA.md                   ESTE archivo
 CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean solos
 ```
 
-Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/cache/` (fase 4).
 
 ---
 
@@ -224,6 +228,13 @@ Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/c
       (100k) se pide confirmación (Enter / `g` = hacerla con Gemini / Esc). El plan enseña la estimación por paso.
 - [ ] Cuota de agy: su CLI no la informa (solo la app); pendiente si algún día la expone
 
+### Mejoras del reparto (plan de 4 fases, 2026-12-19) ✅ (PR #15-#18)
+- [x] Avisos de modelos nuevos o retirados de agy (`internal/modelwatch`)
+- [x] `batuta ranking` / `/ranking`: ranking por uso real y sugerencias
+- [x] `docs/modelos.md` (Artificial Analysis), menús por inteligencia, plan B de Claude = Neon High → Helium XHigh
+- [x] Cuota agotada de agy: texto real, cooldown con «Resets in…», cuota por grupo
+- [x] «Pregúntale a Gemini» (`gemini_para_claude`, `batuta mcp`) — falta repetir la prueba real con cuota
+
 ### Fase 5 — Más IAs
 - [ ] Gemini CLI, Codex CLI (ChatGPT), Ollama (local, gratis)
 - [ ] Explorar ACP (`agy acp`) para sesiones persistentes sin relanzar procesos
@@ -240,7 +251,7 @@ Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/c
 **Suscripciones**: solo **Claude Pro y Google/Gemini (vía agy)**. Descartados: Codex (no hay ChatGPT: sería API de pago),
 Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
 
-**Qué hay en `main`** (fases 1-5 y mejoras posteriores, PR #1-#12):
+**Qué hay en `main`** (fases 1-5 y mejoras posteriores, PR #1-#19):
 - Router por reglas con fallback por cuota y por modelo inexistente (`ErrModel`); modelos de agy: Helium (día a día),
   Neon (revisar y plan B de Claude), Helium XHigh (último recurso de Claude), Hydrogen (plan B de Helium); Carbon fuera
   del reparto (más lento y gasta más que Neon); Claude 5.5 de agy desactivado. Datos: docs/modelos.md.
@@ -250,6 +261,9 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   (`--disallowedTools Bash`), `/revisar` y `revisar_tras_editar`.
 - **Seguridad**: nunca APIs de pago; `batuta confiar` (también sin `.batuta/`) para cargar config/flujos del proyecto y usar
   su `.venv`/`uv`; dependencias al día (Snyk limpio).
+- **Reparto con datos** (PR #15-#18): avisos de modelos nuevos/retirados, `batuta ranking`, `docs/modelos.md` y menús por
+  inteligencia, cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación, y
+  «pregúntale a Gemini» (`gemini_para_claude`, servidor MCP `batuta mcp`).
 - Distribución preparada (GoReleaser, `release.yml`, `install.sh`), pero **sin ninguna release**. **No crear etiquetas `v*`
   sin que el usuario lo pida.**
 
@@ -277,7 +291,7 @@ Antigravity. Más ideas en [ROADMAP.md](ROADMAP.md).
 - Coste fijo observado por llamada: claude ~20–25k tokens, agy ~10–22k.
 - **GIFs con vhs**: `Wait+Screen` no sigue el scroll (si la salida ocupa más que la pantalla nunca encuentra el
   texto); usar `Sleep` fijo tras ejecutar. Los GIFs son un extra: no invertir mucho tiempo en ellos (pedido del usuario).
-- En agy la cuota se agota **por modelo** (verificado: sin cuota en un modelo, `gemini-3.8-flash-low` seguía funcionando).
+- En agy la cuota va **por grupo de modelos** (2026-12-19: con Gemini 4 agotado, Helium seguía funcionando; antes, con Flash, se vio por modelo).
 - Límites de agy: ventana de **5 horas** + límite **semanal**, por familia de modelo. La app muestra el % restante
   (2026-11-19: Gemini Flash ~99 % libre; Claude y Opus de agy agotados). Idea fase 4: leer ese % automáticamente.
 - `disabled` acepta proveedores enteros o modelos concretos; `enabled` los reactiva desde la config personal.

@@ -69,7 +69,7 @@ steps:
 
 | `kind` | Para qué | IA por defecto |
 |---|---|---|
-| `read` | leer, resumir, analizar, investigar | Gemini Helium (cuota de sobra) |
+| `read` | leer, resumir, analizar, investigar | Gemini Helium (no gasta Claude) |
 | `simple` | tareas cortas | Gemini Helium Low |
 | `review` | revisar un resultado | Gemini Neon Medium |
 | `write` | redactar textos, emails, informes | Claude Sonnet |

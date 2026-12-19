@@ -532,7 +532,7 @@ func (m model) confirmView(w int) string {
 		lines = append(lines, stDim.Render("  Ahora mismo: ")+q)
 	}
 	lines = append(lines, "",
-		stUser.Render("Enter")+stDim.Render(" seguir · ")+stUser.Render("g")+stDim.Render(" hacerla con Gemini (cuota de sobra) · ")+
+		stUser.Render("Enter")+stDim.Render(" seguir · ")+stUser.Render("g")+stDim.Render(" hacerla con Gemini (no gasta Claude) · ")+
 			stUser.Render("Esc")+stDim.Render(" cancelar")+stDim.Render("   (umbral: aviso_tokens en la config)"))
 	return stPlan.BorderForeground(colWarn).Width(w - 2).Render(strings.Join(lines, "\n"))
 }

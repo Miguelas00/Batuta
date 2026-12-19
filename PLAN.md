@@ -2,6 +2,9 @@
 
 **⛔ REGLA Nº 1: NUNCA usar APIs de pago.** Solo las suscripciones que tenemos, vía sus CLIs oficiales. Ver CONTEXT_IA.md.
 
+> Documento histórico: el plan original de las fases 1-5. Los nombres de modelos (Gemini Flash…) son de entonces;
+> el reparto actual está en `internal/config/defaults.yaml` y [docs/modelos.md](docs/modelos.md).
+
 ## Contexto
 Orquestador de terminal en Go que combina IAs por suscripción (`claude`, `agy`, más en el futuro)
 para ahorrar tokens y usar lo mejor de cada una, automático por defecto y controlable a mano.

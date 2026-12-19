@@ -78,7 +78,7 @@ rules:
     when: {kind: [academic]}  # (va antes que entrada-enorme: la calidad manda aquí)
     use: [claude:opus, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
-  - name: entrada-enorme      # documentos/repos grandes: contexto enorme y cuota de sobra
+  - name: entrada-enorme      # documentos/repos grandes: contexto enorme y no gasta Claude
     when: {min_input_tokens: 150000}
     use: [agy:gemini-helium-high, agy:gemini-4-neon-medium, claude:sonnet]
 

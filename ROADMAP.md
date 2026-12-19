@@ -15,6 +15,7 @@
 | 2 | TUI (Bubble Tea) estilo Claude Code, memoria de conversación por IA, menús `/` y `@` | `internal/tui`, `conversation` |
 | 3 | Orquestación: flujos YAML, `/plan` automático, aprobación, pasos en paralelo | `internal/orchestrator` |
 | 4 | Ahorro: modo ligero, cuota real de Claude, estadísticas, caché, avisos de gasto | `internal/usage`, `cache` |
+| Reparto | Avisos de modelos nuevos/retirados de agy, `batuta ranking` (uso real), tabla de Artificial Analysis y menús por inteligencia, plan B de Claude = Neon High → Helium XHigh, cuota agotada de agy por grupo con su hora de renovación, «pregúntale a Gemini» (servidor MCP) | `internal/modelwatch`, `usage/ranking.go`, `config/modelinfo.go`, `docs/modelos.md`, `internal/mcpserver` |
 | 5 | **Programar**: modo editar, foto de seguridad con git (`/diff`, `/deshacer`), verificación y autocorrección, router por dificultad, `/recompilar`; distribución (GoReleaser + `install.sh`); exploración de `agy acp` | `internal/gitsafe`, `verify`, `tui/edit.go`, `router/level.go`, `.goreleaser.yaml`, `docs/acp.md` |
 
 ### Cómo funciona programar (fase 5)
@@ -53,7 +54,8 @@
 ### B. Calidad y robustez
 - [ ] Tests de la TUI para el flujo editar → informe → autocorrección (hoy cubiertos gitsafe/verify/router/config; la parte de TUI se probó a mano con tmux).
 - [ ] Tests de integración con una CLI falsa (`claude`/`agy` simulados) para el bucle de autocorrección.
-- [ ] Textos reales de «cuota agotada» de cada CLI (siguen siendo suposiciones).
+- [x] Texto real de «cuota agotada» de agy (2026-12-19: código 3, «Individual quota reached… Resets in 9h36m»): salta a la siguiente IA y usa esa hora.
+- [ ] Texto real de «cuota agotada» de Claude Code (sigue siendo una suposición; Batuta para al 95 % antes de verlo).
 - [ ] Sesión de `agy` caducada → mensaje guiado (hoy cae a otra IA).
 - [ ] `/deshacer` con archivos binarios grandes o submódulos: revisar.
 
@@ -64,10 +66,18 @@
 
 ### D. Rendimiento y más IAs (futuro)
 - [ ] **`agy acp`**: respuestas ~10× más rápidas con Gemini (3 s frente a 25 s) con un proceso persistente. Ver `docs/acp.md` (medido, no implementado).
-- [ ] Cuota de agy: su CLI no la informa; revisar si la expone algún día.
+- [ ] Cuota de agy: su CLI no da el % (solo la app); Batuta solo sabe que se agotó y cuándo vuelve. Neon, Carbon e Hydrogen
+      comparten cuota y es pequeña (~0,65 M tokens en un día de pruebas); Helium se agotó una hora después.
 - [ ] Nuevas IAs **solo si hay suscripción**: ❌ Codex (sin ChatGPT), ❌ Ollama (el PC no soporta modelos locales), ❌ Gemini CLI (probado, no funciona). Cada adaptador debe pasar `nopaid.go`.
 
-### E. Trabajos largos (fases 3–4, ya funcionan)
+### E. Reparto y «pregúntale a Gemini» (2026-12-19)
+- [ ] Repetir la prueba real de `gemini_para_claude` con cuota de Gemini (la primera vez estaba agotada) y medir si de
+      verdad ahorra tokens de Claude frente a que lea él (sin Gemini, Haiku gastó 245k en un documento de 72 KB).
+- [ ] Cuando `batuta ranking` tenga datos (≥10 ediciones verificadas por IA), revisar sus sugerencias: p.ej. si Neon Medium
+      aprueba más que Helium High en `programar-normal`.
+- [ ] Revisar `docs/modelos.md` a mano de vez en cuando (Artificial Analysis no permite descargarlo con programas).
+
+### F. Trabajos largos (fases 3–4, ya funcionan)
 - [ ] Más flujos de ejemplo (`docs/flujos.md`): estudiar, TFG, revisión de código, documentación.
 - [ ] Reanudar un plan interrumpido desde el paso que falló (hoy la caché evita repetir pasos hechos).
 

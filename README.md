@@ -6,12 +6,14 @@ Orquestador de terminal que dirige varias IAs (Claude Code y Antigravity)
 **usando tus suscripciones**, no APIs: cada tarea va a la IA que mejor y más
 barato la hace, de forma automática, y siempre puedes forzar la elección.
 
-> Estado: fases 1-5 terminadas; pensado sobre todo para **programar**. Siguiente trabajo en [ROADMAP.md](ROADMAP.md).
+> Estado: fases 1-5 terminadas y mejoras del reparto (avisos de modelos nuevos, `batuta ranking`, tabla de modelos,
+> «pregúntale a Gemini»); pensado sobre todo para **programar**. Siguiente trabajo en [ROADMAP.md](ROADMAP.md).
 > Decisiones y datos verificados: [CONTEXT_IA.md](CONTEXT_IA.md) · historia de las fases: [PLAN.md](PLAN.md).
 
 **Quién hace qué (por defecto)**: el día a día (leer, resumir, programar cambios pequeños o normales) → Gemini Helium;
 revisar → Gemini Neon; programar difícil y redactar → Claude Sonnet; universidad, planificar y refactors enormes →
-Claude Opus. Si una IA se queda sin cuota, pasa a la siguiente. Cámbialo con `batuta config init`.
+Claude Opus. Si Claude no tiene cuota, sus tareas van a Gemini Neon High y, si tampoco, a Gemini Helium XHigh.
+Si una IA se queda sin cuota, pasa a la siguiente (en agy, Batuta lee cuándo vuelve). Cámbialo con `batuta config init`.
 Inteligencia y velocidad de cada modelo (Artificial Analysis) y por qué el reparto es así: [docs/modelos.md](docs/modelos.md).
 Claude usa alias (`opus`, `sonnet`, `haiku`), que siempre apuntan a su último modelo. Si agy saca un modelo nuevo o
 retira uno que usan tus reglas, Batuta te avisa al abrirse (lo comprueba como mucho una vez al día), pero no cambia
@@ -45,8 +47,13 @@ curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh
 ./bin/batuta providers                               # CLIs y modelos; marca los nuevos y avisa de los que ya no existen
 ./bin/batuta ranking                                 # qué IA funciona mejor en cada regla según tu uso real
 ./bin/batuta quota | uso | config [init]
+./bin/batuta flujos | flujo <nombre> "…" | plan "…"    # trabajos de varios pasos (abajo)
 ./bin/batuta confiar                                 # aprobar este proyecto (ver «Seguridad»)
 ```
+
+En la interfaz, escribe `/` para ver los comandos: `/usar` y `@` (elegir IA; los modelos salen ordenados por
+inteligencia), `/modelos`, `/ruta`, `/uso`, `/ranking`, `/cuota`, `/adjuntar`, `/nueva`, `/reanudar`, `/plan`, `/flujo`,
+`/diff`, `/deshacer`, `/verificar`, `/revisar`… y `Esc` cancela lo que esté en marcha.
 
 ### Trabajos de varios pasos (fase 3)
 ```bash
@@ -85,6 +92,10 @@ Dentro de un repo git, Batuta edita tu código y te protege:
 - Batuta **deja de usar Claude al 95 %** de cualquiera de sus límites y pasa a Gemini.
 - ♻ **Caché**: relanzar un plan reutiliza los pasos ya hechos.
 - ⚠ Si una tarea de Claude va a gastar mucho, **pregunta antes** (o te deja hacerla con Gemini).
+- 🏆 `batuta ranking` / `/ranking`: qué IA funciona mejor en cada regla según tus ediciones verificadas; con
+  datos suficientes sugiere cambios (nunca los aplica solo).
+- Cuotas de agy: Gemini Neon, Carbon e Hydrogen comparten una cuota que se agota antes de lo que parece; Helium va
+  aparte. Si se agota, Batuta pasa a otra IA hasta la hora de renovación que da agy.
 
 ### «Pregúntale a Gemini» (opcional)
 Con `gemini_para_claude: true` en tu config, Claude recibe la herramienta `preguntar_a_gemini`: a mitad de su tarea

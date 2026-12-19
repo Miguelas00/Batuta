@@ -1,5 +1,5 @@
 # Memoria de una práctica de la universidad.
-# Ahorro: Gemini (cuota de sobra) lee TODO el material y lo resume; Opus solo
+# Ahorro: Gemini (no gasta Claude) lee TODO el material y lo resume; Opus solo
 # recibe ese resumen y redacta (una sola llamada a Opus). Gemini revisa al final.
 name: memoria
 description: Memoria de una práctica · Gemini lee el material, Opus redacta, Gemini revisa

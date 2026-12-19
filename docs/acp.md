@@ -1,6 +1,8 @@
 # Exploración de `agy acp` (2026-11-19)
 
 `agy acp` arranca un servidor **Agent Client Protocol** (JSON-RPC por stdin/stdout, un mensaje por línea).
+> Medido con Gemini Flash, que ya no existe (2026-12-18): habría que repetirlo con Helium antes de implementarlo.
+
 Probado con `gemini-3.8-flash-high`, agy 1.5.12, dos prompts seguidos en la misma sesión:
 
 | | `agy --print` (actual) | `agy acp` (proceso persistente) |
