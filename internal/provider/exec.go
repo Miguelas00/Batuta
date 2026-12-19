@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
 	"strings"
+	"time"
 )
 
 // maxOutput limita lo que leemos de una CLI para no agotar memoria
@@ -88,6 +90,9 @@ func runError(ctx context.Context, name string, runErr error, stderr, stdout str
 	if IsAuthMessage(msg) {
 		return fmt.Errorf("%s: %w (abre `%s` en una terminal e inicia sesión)", name, ErrAuth, name)
 	}
+	if IsQuotaMessage(msg) {
+		return fmt.Errorf("%s: %w: %s", name, ErrQuota, truncate(firstLine(msg), 300))
+	}
 	return fmt.Errorf("%s falló: %v: %s", name, runErr, truncate(msg, 500))
 }
 
@@ -128,6 +133,36 @@ func IsModelMessage(s string) bool {
 		}
 	}
 	return false
+}
+
+// IsQuotaMessage reconoce los mensajes de cuota agotada. Texto real de agy
+// (2026-12-20, sale con código 3): "Individual quota reached. Please upgrade
+// your subscription to increase your limits. Resets in 9h36m58s." y
+// "RESOURCE_EXHAUSTED (code 429)".
+func IsQuotaMessage(s string) bool {
+	s = strings.ToLower(s)
+	for _, k := range []string{"quota reached", "quota exceeded", "resource_exhausted", "usage limit", "rate limit", "(code 429)"} {
+		if strings.Contains(s, k) {
+			return true
+		}
+	}
+	return false
+}
+
+var resetsIn = regexp.MustCompile(`(?i)resets in ((?:\d+h)?(?:\d+m)?(?:\d+s)?)`)
+
+// ResetAfter: cuánto falta para que vuelva la cuota, si el error lo dice
+// ("Resets in 9h36m58s"). ok=false si no lo dice.
+func ResetAfter(err error) (time.Duration, bool) {
+	if err == nil {
+		return 0, false
+	}
+	m := resetsIn.FindStringSubmatch(err.Error())
+	if m == nil || m[1] == "" {
+		return 0, false
+	}
+	d, perr := time.ParseDuration(m[1])
+	return d, perr == nil && d > 0
 }
 
 func firstLine(s string) string {

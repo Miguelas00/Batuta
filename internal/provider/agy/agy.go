@@ -214,7 +214,7 @@ func Parse(out []byte) (*provider.Response, error) {
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrModel, first)
 		}
 		low := strings.ToLower(msg + " " + r.Status)
-		if strings.Contains(low, "quota") || strings.Contains(low, "limit") {
+		if provider.IsQuotaMessage(low) || strings.Contains(low, "quota") || strings.Contains(low, "limit") {
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrQuota, msg)
 		}
 		return nil, fmt.Errorf("agy: estado %q: %s", r.Status, msg)

@@ -61,7 +61,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
-| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Carbon); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash.) |
+| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-20 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
 | Memoria de conversación | Cada IA **reanuda su propia sesión** (`--resume` / `--conversation`); a la que entra a mitad se le pasa **solo lo que se perdió** (máx. ~16k caracteres, mensajes recortados a 2.500) | No reenviar nunca la conversación entera: ahorra tokens. Verificado con Claude y agy. |
 | Seguimientos | Un mensaje sin tipo claro ("hazlo más corto") **sigue con la misma IA** | Evita cambios de IA innecesarios (cada cambio cuesta pasar contexto). |
 | Universidad | Hace falta una palabra **fuerte** (práctica, memoria, TFG, TFM, enunciado, rúbrica, entregable); "asignatura", "profesor"… solo suman | Una mención suelta ("mi asignatura favorita") no debe gastar Opus. |
@@ -241,7 +241,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
 
 **Qué hay en `main`** (fases 1-5 y mejoras posteriores, PR #1-#12):
 - Router por reglas con fallback por cuota y por modelo inexistente (`ErrModel`); modelos de agy: Helium (día a día),
-  Neon (revisar, plan B de Sonnet), Carbon (plan B de Opus), Hydrogen (plan B de Helium); Claude 5.5 de agy desactivado.
+  Neon (revisar y plan B de Claude), Helium XHigh (último recurso de Claude), Hydrogen (plan B de Helium); Carbon fuera
+  del reparto (más lento y gasta más que Neon); Claude 5.5 de agy desactivado. Datos: docs/modelos.md.
 - TUI, memoria de conversación, flujos y `/plan`, modo ligero, cuota real de Claude, caché y estadísticas.
 - **Programar** (el uso principal; p.ej. LunaWindow): modo editar con foto git (`/diff`, `/deshacer`), verificación y
   autocorrección, monorepos (solo los subproyectos tocados), `uv`/pytest/unittest, Claude sin terminal
@@ -265,7 +266,9 @@ Antigravity. Más ideas en [ROADMAP.md](ROADMAP.md).
 
 **Pendientes conocidos**
 - La sesión de `agy` puede caducar: Batuta lo detecta (`ErrAuth`) y pasa a otra IA; hay que volver a abrir `agy` para iniciar sesión.
-- Los textos de cuota agotada de cada CLI son una suposición (`usage limit`, `rate limit`, `quota`…): ajustar cuando veamos uno real.
+- Cuota agotada de agy: texto real visto el 2026-12-20 («Individual quota reached… Resets in 9h36m58s», código 3,
+  `RESOURCE_EXHAUSTED`). Cuotas de agy por grupo: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los
+  Claude de agy, supuestamente otra. El de Claude Code sigue siendo una suposición.
 - Coste fijo observado por llamada: claude ~20–25k tokens, agy ~10–22k.
 - **GIFs con vhs**: `Wait+Screen` no sigue el scroll (si la salida ocupa más que la pantalla nunca encuentra el
   texto); usar `Sleep` fijo tras ejecutar. Los GIFs son un extra: no invertir mucho tiempo en ellos (pedido del usuario).
@@ -308,6 +311,14 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Fase 3 del plan** (`feat/tabla-modelos`): `docs/modelos.md` con el Intelligence Index v5.1 de
+  Artificial Analysis y la documentación de Antigravity (copiado a mano: sus términos prohíben leerlo con programas).
+  `internal/config/modelinfo.go`: los menús, `/modelos` y `batuta providers` ordenan por inteligencia y muestran
+  «IA 57 · 121 tok/s» (Claude, con su rango, porque Batuta no le pasa `--effort`). Prueba real: Neon High hizo lo mismo
+  que Carbon High con la mitad de tokens y tiempo → **plan B de Opus = Neon High, luego Helium XHigh**. **Fallo
+  encontrado**: agy sin cuota sale con código 3 y Batuta no lo reconocía (se paraba en vez de pasar a la siguiente IA).
+  Arreglado: `IsQuotaMessage`, el cooldown sale del «Resets in…» del mensaje y la cuota de agy se apunta por grupo
+  (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó con ~0,9 M tokens en un día.
 - **2026-12-20** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
   verificada (`event: verificacion`, `verified: ok|fallo`, `fixes`), a nombre de la IA y la regla de la edición original
   (no de la que autocorrigió). `batuta ranking [-dias 30]` y `/ranking`: por regla y modelo, llamadas, tokens y tiempo
