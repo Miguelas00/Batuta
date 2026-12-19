@@ -210,9 +210,10 @@ type simulatedQuota struct {
 }
 
 func (s *simulatedQuota) Run(ctx context.Context, req provider.Request) (*provider.Response, error) {
-	key := usage.QuotaKey(config.Target{Provider: s.Name(), Model: req.Model})
+	t := config.Target{Provider: s.Name(), Model: req.Model}
+	key := usage.QuotaKey(t)
 	for _, k := range s.keys {
-		if strings.TrimSpace(k) == key {
+		if k = strings.TrimSpace(k); k == key || k == t.String() {
 			return nil, fmt.Errorf("%s: %w (simulado)", key, provider.ErrQuota)
 		}
 	}
@@ -220,9 +221,10 @@ func (s *simulatedQuota) Run(ctx context.Context, req provider.Request) (*provid
 }
 
 func (s *simulatedQuota) RunStream(ctx context.Context, req provider.Request, onEvent func(provider.Event)) (*provider.Response, error) {
-	key := usage.QuotaKey(config.Target{Provider: s.Name(), Model: req.Model})
+	t := config.Target{Provider: s.Name(), Model: req.Model}
+	key := usage.QuotaKey(t)
 	for _, k := range s.keys {
-		if strings.TrimSpace(k) == key {
+		if k = strings.TrimSpace(k); k == key || k == t.String() {
 			return nil, fmt.Errorf("%s: %w (simulado)", key, provider.ErrQuota)
 		}
 	}
@@ -253,7 +255,17 @@ func (a *App) Targets() []config.Target {
 	for _, t := range a.Cfg.Default {
 		add(t)
 	}
-	slices.SortStableFunc(out, func(x, y config.Target) int { return strings.Compare(x.String(), y.String()) })
+	// Por proveedor y, dentro de cada uno, de más a menos inteligente
+	// (Intelligence Index de Artificial Analysis; ver docs/modelos.md).
+	slices.SortStableFunc(out, func(x, y config.Target) int {
+		if c := slices.Index(ProviderOrder, x.Provider) - slices.Index(ProviderOrder, y.Provider); c != 0 {
+			return c
+		}
+		if c := config.ModelRank(x.Model) - config.ModelRank(y.Model); c != 0 {
+			return c
+		}
+		return strings.Compare(x.String(), y.String())
+	})
 	return out
 }
 

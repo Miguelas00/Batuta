@@ -22,10 +22,14 @@
 #
 # Destinos: "proveedor" o "proveedor:modelo" (lista completa: batuta providers)
 #   claude:opus | claude:sonnet | claude:haiku
-#   agy:gemini-4-carbon-{low,medium,high}         (el más potente: plan B de Opus)
-#   agy:gemini-4-neon-{low,medium,high,xhigh}     (intermedio: revisar, plan B de Sonnet)
-#   agy:gemini-helium-{low,medium,high,xhigh}     (rápido: uso diario)
-#   agy:gemini-4-hydrogen-{low,medium,high,xhigh} (rápido, generación anterior)
+#   agy:gemini-4-neon-{low,medium,high,xhigh}     (el más inteligente: revisar, plan B de Claude)
+#   agy:gemini-4-carbon-{low,medium,high}         (razona bien pero más lento y gasta más que Neon)
+#   agy:gemini-helium-{low,medium,high,xhigh}     (rápido: uso diario; xhigh, último recurso de Claude)
+#   agy:gemini-4-hydrogen-{low,medium,high,xhigh} (muy rápido: plan B de Helium)
+# Inteligencia y velocidad de cada uno: docs/modelos.md (Artificial Analysis).
+# Cuotas de agy (visto el 2026-12-20): Neon, Carbon e Hydrogen comparten una
+# («Gemini 4») y Helium tiene otra. Por eso detrás de Neon va Helium: si se
+# agota Gemini 4, Helium sigue funcionando.
 
 # Cadena si ninguna regla encaja (tareas "generales"): Gemini primero.
 default: [agy:gemini-helium-medium, claude:sonnet]
@@ -72,7 +76,7 @@ disabled:
 rules:
   - name: universidad         # prácticas, memorias, TFG: Opus explica y redacta muy bien
     when: {kind: [academic]}  # (va antes que entrada-enorme: la calidad manda aquí)
-    use: [claude:opus, agy:gemini-4-carbon-high]
+    use: [claude:opus, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
   - name: entrada-enorme      # documentos/repos grandes: contexto enorme y cuota de sobra
     when: {min_input_tokens: 150000}
@@ -92,22 +96,22 @@ rules:
 
   - name: redactar            # emails, informes, documentos: Sonnet escribe muy bien y gasta menos que Opus
     when: {kind: [write]}
-    use: [claude:sonnet, agy:gemini-4-neon-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
   - name: planificar          # donde más rinde Claude: pocas llamadas, mucho valor
     when: {kind: [plan]}
-    use: [claude:opus, agy:gemini-4-carbon-high]
+    use: [claude:opus, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
   # Programar, por dificultad (ahorra Claude Pro): lo pequeño y lo normal lo hace Gemini,
   # lo difícil Sonnet y lo enorme (rediseños, refactors grandes) Opus. Con /usar o @ lo fuerzas.
   # En agy la cuota va por modelo: el plan B de un Gemini es otro Gemini de distinta familia.
   - name: programar-enorme
     when: {kind: [code], level: [huge]}
-    use: [claude:opus, claude:sonnet, agy:gemini-4-carbon-high]
+    use: [claude:opus, claude:sonnet, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
   - name: programar-dificil
     when: {kind: [code], level: [hard]}
-    use: [claude:sonnet, agy:gemini-4-neon-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
   - name: programar-pequeno
     when: {kind: [code], level: [small]}
@@ -119,7 +123,7 @@ rules:
 
   - name: programar           # pasos de flujos (sin nivel): Sonnet
     when: {kind: [code]}
-    use: [claude:sonnet, agy:gemini-4-neon-high]
+    use: [claude:sonnet, agy:gemini-4-neon-high, agy:gemini-helium-xhigh]
 
 # --- Programar (modo editar) -------------------------------------------------
 # Modo editar del chat: "auto" = activado solo en repos git (se puede deshacer con

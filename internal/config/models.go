@@ -18,16 +18,24 @@ func ShortModel(m string) string {
 	return geminiPrefix.ReplaceAllString(m, "")
 }
 
-// Familias y esfuerzos, de más a menos potente (para ordenar listas).
+// Familias y esfuerzos, de más a menos potente (para lo que no está en la tabla).
 var (
-	modelFamilies = []string{"opus", "sonnet", "haiku", "carbon", "neon", "helium", "hydrogen", "flash"}
+	modelFamilies = []string{"opus", "sonnet", "haiku", "neon", "carbon", "helium", "hydrogen", "argon", "flash"}
 	modelEfforts  = []string{"xhigh", "high", "medium", "low"}
 )
 
-// ModelRank ordena de más a menos potente (menor = mejor). Acepta el nombre
-// completo o el corto. Lo desconocido va al final.
+// ModelRank ordena de más a menos inteligente (menor = mejor). Acepta el nombre
+// completo o el corto de un modelo de agy. Usa el Intelligence Index de la
+// tabla (modelinfo.go) y, si no está, la familia y el esfuerzo. Lo desconocido
+// va al final.
 func ModelRank(m string) int {
 	short := ShortModel(m)
+	if i, ok := modelInfo[short]; ok {
+		return 100 - i.Index
+	}
+	if r, ok := claudeRange[short]; ok {
+		return 100 - (r[0]+r[1])/2
+	}
 	family, effort, _ := strings.Cut(short, "-")
 	f := slices.Index(modelFamilies, family)
 	if f < 0 {
@@ -37,7 +45,7 @@ func ModelRank(m string) int {
 	if e < 0 {
 		e = 0
 	}
-	return f*10 + e
+	return 200 + f*10 + e
 }
 
 // Targets devuelve, sin repetir, todos los destinos que usa la configuración

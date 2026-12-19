@@ -180,14 +180,9 @@ func (m model) handleReviewKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// rankedTargets: IAs disponibles de más a menos potente.
-func (m model) rankedTargets() []config.Target {
-	ts := m.app.Targets()
-	slices.SortStableFunc(ts, func(a, b config.Target) int {
-		return modelRank(shortModel(a.Model)) - modelRank(shortModel(b.Model))
-	})
-	return ts
-}
+// rankedTargets: IAs disponibles por proveedor y, dentro de cada uno, de más a
+// menos inteligente (el mismo orden que los menús).
+func (m model) rankedTargets() []config.Target { return m.app.Targets() }
 
 func (m model) reviewView(w int) string {
 	p := m.review

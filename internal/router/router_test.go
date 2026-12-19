@@ -118,7 +118,8 @@ func TestRoute(t *testing.T) {
 		{name: "memoria universidad → opus", in: Input{Prompt: "Haz la memoria de la práctica de Redes"}, first: "claude:opus", rule: "universidad"},
 		{name: "memoria universidad con mucho material → opus igualmente", in: Input{Prompt: "Haz la memoria de la práctica", FileBytes: 1 << 20}, first: "claude:opus", rule: "universidad"},
 		{name: "email → sonnet", in: Input{Prompt: "Hazme un email para el cliente"}, first: "claude:sonnet", rule: "redactar"},
-		{name: "memoria sin cuota claude → gemini carbon", in: Input{Prompt: "Haz la memoria de la práctica"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-4-carbon-high", rule: "universidad"},
+		{name: "memoria sin cuota claude → gemini neon", in: Input{Prompt: "Haz la memoria de la práctica"}, quota: fakeQuota{"claude": true}, first: "agy:gemini-4-neon-high", rule: "universidad"},
+		{name: "memoria sin claude ni gemini 4 → helium xhigh", in: Input{Prompt: "Haz la memoria de la práctica"}, quota: fakeQuota{"claude": true, "agy:gemini-4-neon-high": true}, first: "agy:gemini-helium-xhigh", rule: "universidad"},
 		{name: "regla del usuario manda", in: Input{Prompt: "Implementa X"}, extra: "rules: [{name: mia, when: {kind: [code]}, use: [claude:opus]}]", first: "claude:opus", rule: "mia"},
 		{name: "forzado", in: Input{Prompt: "Resume", Forced: &config.Target{Provider: "claude", Model: "opus"}}, first: "claude:opus", rule: "forzado"},
 	}
