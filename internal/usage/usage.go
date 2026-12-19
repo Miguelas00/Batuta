@@ -65,8 +65,9 @@ type Entry struct {
 	Error      string    `json:"error,omitempty"`
 	Tokens     int       `json:"tokens"`
 	DurationMS int64     `json:"duration_ms"`
-	Light      bool      `json:"light,omitempty"`  // modo ligero (sin herramientas)
-	Cached     bool      `json:"cached,omitempty"` // reutilizada de la caché (0 tokens)
+	Light      bool      `json:"light,omitempty"`   // modo ligero (sin herramientas)
+	Cached     bool      `json:"cached,omitempty"`  // reutilizada de la caché (0 tokens)
+	Minimal    bool      `json:"minimal,omitempty"` // Claude sin skills ni MCP (claude_extras: minimo)
 	// Event distingue las entradas que no son llamadas a una IA ("" = llamada).
 	// EventVerify: resultado final de verificar una edición; Target/Rule/Kind son
 	// los de la IA que hizo la edición original, Verified "ok" o "fallo" y Fixes

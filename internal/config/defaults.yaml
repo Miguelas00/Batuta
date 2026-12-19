@@ -140,6 +140,12 @@ autocorregir: 2
 # Con true, se pide sola tras cada edición del chat que pasa la verificación (gasta algo de cuota de Google).
 revisar_tras_editar: false
 
+# Qué carga Claude en cada llamada. "minimo": sin tus skills, comandos ni
+# servidores MCP (CLAUDE.md sí): ~12k tokens menos por llamada (34k → 22k,
+# medido con Haiku el 2026-12-19), con el mismo modelo. "todo": como Claude
+# Code normal; ponlo en el .batuta/config.yaml de los proyectos que usan skills.
+claude_extras: minimo
+
 # «Pregúntale a Gemini»: Claude recibe la herramienta preguntar_a_gemini para
 # pedirle a Gemini, a mitad de su tarea, que lea archivos o carpetas grandes y
 # le resuma lo importante (Gemini, en solo lectura). Cada consulta es una

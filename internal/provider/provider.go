@@ -36,7 +36,10 @@ type Request struct {
 	// sin preguntar. Se ignoran en modo ligero y en las demás IAs.
 	MCPConfig string
 	MCPTools  []string
-	Timeout   time.Duration // 0 = sin límite propio (se respeta el ctx)
+	// Minimal: sin skills, comandos ni servidores MCP del usuario (solo Claude;
+	// ver claude_extras). El servidor de MCPConfig se sigue cargando.
+	Minimal bool
+	Timeout time.Duration // 0 = sin límite propio (se respeta el ctx)
 }
 
 // Usage es el consumo de tokens normalizado entre proveedores.

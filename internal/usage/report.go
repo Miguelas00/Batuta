@@ -71,6 +71,9 @@ func Report(st Stats, title string, style func(kind, s string) string) string {
 		pct := 100 * g.Calls / max(1, g.Calls+claudeCalls)
 		fmt.Fprintf(&b, "  %s\n", style("ok", fmt.Sprintf("→ %d %% de las llamadas las hizo Gemini, sin gastar tu Claude", pct)))
 	}
+	if st.MinimalSaved > 0 {
+		fmt.Fprintf(&b, "  %s\n", style("ok", fmt.Sprintf("→ llamar a Claude sin skills ni MCP ahorró ~%s tokens", Thousands(st.MinimalSaved))))
+	}
 	if st.LightSaved > 0 {
 		fmt.Fprintf(&b, "  %s\n", style("ok", fmt.Sprintf("→ el modo ligero ahorró ~%s tokens de Claude", Thousands(st.LightSaved))))
 	}

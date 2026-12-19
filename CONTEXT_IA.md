@@ -74,6 +74,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de agy | Por **grupo**: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los Claude de agy otra (supuesta). El cooldown sale del «Resets in…» del error | Visto el 2026-12-19 al agotarse Gemini 4 (Helium siguió funcionando una hora más). |
+| Extras de Claude | `claude_extras: minimo` por defecto: `--disable-slash-commands --strict-mcp-config` (sin skills, comandos ni MCP del usuario; CLAUDE.md sí). `todo` para proyectos con skills | Medido con Haiku: 34.385 → 22.536 tokens por llamada (−34 %) con el mismo modelo. |
 | «Pregúntale a Gemini» | Servidor MCP propio (`batuta mcp`) que Claude recibe con `--mcp-config` temporal; desactivado por defecto, 3 consultas por tarea, solo agy, solo lectura y solo archivos del proyecto | Claude razona y Gemini lee mucho sin gastar Claude; desactivado porque cada consulta añade turnos a Claude. |
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
@@ -330,6 +331,10 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-19** — **Plan 2, fase 1** (`feat/claude-minimo`): `claude_extras: minimo|todo`. Medido con dos llamadas a Haiku:
+  normal 34.385 tokens, sin skills ni MCP 22.536 (−11.849 por llamada). Por defecto `minimo`; el servidor de «pregúntale a
+  Gemini» se sigue pasando (`--strict-mcp-config` deja solo el de `--mcp-config`). `/uso` cuenta el ahorro. El modo ligero
+  también lleva `--disable-slash-commands`. Uso de Claude al medir: 83 % (5 h) y 75 % (semana).
 - **2026-12-19** — **Fase 4 del plan** (`feat/mcp-gemini`): «pregúntale a Gemini». `batuta mcp` es un servidor MCP (stdio,
   JSON-RPC, sin dependencias) con la herramienta `preguntar_a_gemini(pregunta, archivos)`. Con `gemini_para_claude: true`,
   `app.Run` escribe un `--mcp-config` temporal (0600, se borra al acabar) y le pasa a Claude `--allowedTools

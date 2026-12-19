@@ -77,6 +77,10 @@
       aprueba más que Helium High en `programar-normal`.
 - [ ] Revisar `docs/modelos.md` a mano de vez en cuando (Artificial Analysis no permite descargarlo con programas).
 
+### G. Plan 2 (2026-12-19)
+- [x] Fase 1: Claude sin skills ni MCP por defecto (`claude_extras`), −12k tokens por llamada.
+- [ ] Fase 2: `agy acp` (medir con Helium primero). Fase 3: mapa del repo. Fase 4: `/guardar` y `/volver`. Fase 5: `autocommit`.
+
 ### F. Trabajos largos (fases 3–4, ya funcionan)
 - [ ] Más flujos de ejemplo (`docs/flujos.md`): estudiar, TFG, revisión de código, documentación.
 - [ ] Reanudar un plan interrumpido desde el paso que falló (hoy la caché evita repetir pasos hechos).

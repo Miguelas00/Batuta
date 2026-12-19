@@ -177,6 +177,7 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		AllowEdits: t.AllowEdits, JSONSchema: t.JSONSchema, Timeout: opts.Timeout,
 		Light:     t.Light && a.Cfg.LightModeOn(),
 		Cacheable: t.Cacheable, Files: t.Files,
+		Minimal: a.Cfg.ClaudeMinimal(),
 	}
 	// «Pregúntale a Gemini»: Claude recibe la herramienta (las demás IAs lo ignoran).
 	// No en modo ligero (sin herramientas) ni con salida JSON estricta.

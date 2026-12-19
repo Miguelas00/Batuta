@@ -180,7 +180,12 @@ func args(req provider.Request, format string) []string {
 	if req.Light {
 		// Sin herramientas ni MCP. OJO: NUNCA usar --bare, que ignora la sesión
 		// de suscripción y exige ANTHROPIC_API_KEY (de pago). Regla nº 1.
-		a = append(a, "--tools", "", "--strict-mcp-config")
+		a = append(a, "--tools", "", "--strict-mcp-config", "--disable-slash-commands")
+	} else if req.Minimal {
+		// Mismo modelo, sin cargar las descripciones de skills y conectores MCP del
+		// usuario en cada llamada (~12k tokens menos). Con --strict-mcp-config solo
+		// queda el servidor de --mcp-config (p.ej. preguntar_a_gemini).
+		a = append(a, "--strict-mcp-config", "--disable-slash-commands")
 	}
 	if req.MCPConfig != "" && !req.Light {
 		a = append(a, "--mcp-config", req.MCPConfig)
