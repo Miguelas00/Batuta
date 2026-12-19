@@ -54,3 +54,13 @@ func TestReviewAfterEditDefaultOff(t *testing.T) {
 		t.Fatal("la config personal debe poder activarlo")
 	}
 }
+
+func TestMissingModels(t *testing.T) {
+	used := []Target{{Provider: "agy", Model: "gemini-helium-low"}, {Provider: "agy", Model: "viejo"}, {Provider: "claude", Model: "opus"}}
+	if got := MissingModels("agy", []string{"gemini-helium-low"}, used); len(got) != 1 || got[0] != "agy:viejo" {
+		t.Fatalf("faltan: %v", got)
+	}
+	if MissingModels("agy", nil, used) != nil {
+		t.Fatal("sin lista no se sabe nada: no avisar")
+	}
+}

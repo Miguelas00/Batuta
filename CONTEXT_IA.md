@@ -308,6 +308,11 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Plan de 4 fases aprobado** (modelos nuevos, ranking por uso real, tabla de Artificial Analysis, MCP
+  «pregúntale a Gemini»). **Fase 1** (`feat/modelos-nuevos`): `internal/modelwatch` guarda la lista de modelos de cada CLI
+  (`modelos-<proveedor>.json` en el estado global); la TUI la comprueba en segundo plano al abrirse (como mucho una vez al
+  día; `agy models` tarda ~1,8 s) y avisa de modelos nuevos (durante 7 días) y de los que usan tus reglas pero ya no
+  existen. `batuta providers` marca «(nuevo)». Nunca cambia las reglas solo. Claude no necesita nada: usa alias.
 - **2026-12-19** — README al día (PR #12). Ramas ya mergeadas borradas en GitHub y en local. §7 reescrita para que no
   quede desfasada tras cada merge (sin «rama actual»).
 - **2026-12-19** — **`/revisar` (rama `feat/revisar`)**: comando `/revisar [en qué fijarse]` que manda el diff de la última
