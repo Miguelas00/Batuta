@@ -3,7 +3,7 @@ package config
 import "strings"
 
 // ModelInfo: datos públicos de un modelo, copiados a mano de Artificial
-// Analysis (Intelligence Index v5.1, 2026-12-20). Ver docs/modelos.md.
+// Analysis (Intelligence Index v5.1, 2026-12-19). Ver docs/modelos.md.
 // Sus términos no permiten leer la web con programas: se actualiza a mano.
 type ModelInfo struct {
 	Index   int     // Intelligence Index (0 = no se sabe)
@@ -12,7 +12,7 @@ type ModelInfo struct {
 }
 
 // InfoDate: cuándo se copiaron los datos.
-const InfoDate = "2026-12-20"
+const InfoDate = "2026-12-19"
 
 // modelInfo, por nombre corto ("neon-xhigh"). Claude va aparte: Batuta no le
 // pasa --effort, así que su nivel depende de tu configuración de Claude Code.

@@ -99,6 +99,9 @@ func (c *Claude) RunStream(ctx context.Context, req provider.Request, onEvent fu
 	if req.AllowEdits && !req.ReadOnly {
 		prompt += provider.EditRules
 	}
+	if req.MCPConfig != "" && !req.Light {
+		prompt += provider.GeminiToolNote
+	}
 	err := provider.ExecLines(ctx, req.WorkDir, prompt, func(line []byte) {
 		if l := ParseLimits(line); l != nil {
 			limits = l
@@ -178,6 +181,12 @@ func args(req provider.Request, format string) []string {
 		// Sin herramientas ni MCP. OJO: NUNCA usar --bare, que ignora la sesión
 		// de suscripción y exige ANTHROPIC_API_KEY (de pago). Regla nº 1.
 		a = append(a, "--tools", "", "--strict-mcp-config")
+	}
+	if req.MCPConfig != "" && !req.Light {
+		a = append(a, "--mcp-config", req.MCPConfig)
+		for _, t := range req.MCPTools {
+			a = append(a, "--allowedTools", t)
+		}
 	}
 	for _, d := range req.AddDirs {
 		a = append(a, "--add-dir", d)

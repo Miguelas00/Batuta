@@ -61,7 +61,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
-| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-20 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
+| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene cuota de sobra, va por modelo y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-19 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
 | Memoria de conversación | Cada IA **reanuda su propia sesión** (`--resume` / `--conversation`); a la que entra a mitad se le pasa **solo lo que se perdió** (máx. ~16k caracteres, mensajes recortados a 2.500) | No reenviar nunca la conversación entera: ahorra tokens. Verificado con Claude y agy. |
 | Seguimientos | Un mensaje sin tipo claro ("hazlo más corto") **sigue con la misma IA** | Evita cambios de IA innecesarios (cada cambio cuesta pasar contexto). |
 | Universidad | Hace falta una palabra **fuerte** (práctica, memoria, TFG, TFM, enunciado, rúbrica, entregable); "asignatura", "profesor"… solo suman | Una mención suelta ("mi asignatura favorita") no debe gastar Opus. |
@@ -266,7 +266,7 @@ Antigravity. Más ideas en [ROADMAP.md](ROADMAP.md).
 
 **Pendientes conocidos**
 - La sesión de `agy` puede caducar: Batuta lo detecta (`ErrAuth`) y pasa a otra IA; hay que volver a abrir `agy` para iniciar sesión.
-- Cuota agotada de agy: texto real visto el 2026-12-20 («Individual quota reached… Resets in 9h36m58s», código 3,
+- Cuota agotada de agy: texto real visto el 2026-12-19 («Individual quota reached… Resets in 9h36m58s», código 3,
   `RESOURCE_EXHAUSTED`). Cuotas de agy por grupo: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los
   Claude de agy, supuestamente otra. El de Claude Code sigue siendo una suposición.
 - Coste fijo observado por llamada: claude ~20–25k tokens, agy ~10–22k.
@@ -311,7 +311,17 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
-- **2026-12-20** — **Fase 3 del plan** (`feat/tabla-modelos`): `docs/modelos.md` con el Intelligence Index v5.1 de
+- **2026-12-19** — **Fase 4 del plan** (`feat/mcp-gemini`): «pregúntale a Gemini». `batuta mcp` es un servidor MCP (stdio,
+  JSON-RPC, sin dependencias) con la herramienta `preguntar_a_gemini(pregunta, archivos)`. Con `gemini_para_claude: true`,
+  `app.Run` escribe un `--mcp-config` temporal (0600, se borra al acabar) y le pasa a Claude `--allowedTools
+  mcp__batuta__preguntar_a_gemini` (no en modo ligero ni con `--json-schema`). Gemini responde en solo lectura, sesión
+  limpia, desde la carpeta del proyecto, con la cadena `gemini_para_claude_usar` (solo agy: Validate rechaza Claude para
+  que no se llame a sí mismo). Tope por tarea (`gemini_para_claude_max`, 3; máx. 10), rutas dentro del proyecto (también
+  tras resolver enlaces), máx. 20 archivos, respuesta recortada a 20k caracteres. Viabilidad: `claude -p` con un servidor
+  MCP local funciona (Haiku, 5 s). Prueba real: Claude llamó a la herramienta, pero **toda la cuota de Gemini estaba
+  agotada** (Helium se agotó ~1 h después que Gemini 4, con la misma hora de renovación) y Claude siguió solo con `grep`
+  (bien, pero 245k tokens de Haiku: cada consulta añade turnos). Pendiente: repetir cuando vuelva la cuota de Gemini.
+- **2026-12-19** — **Fase 3 del plan** (`feat/tabla-modelos`): `docs/modelos.md` con el Intelligence Index v5.1 de
   Artificial Analysis y la documentación de Antigravity (copiado a mano: sus términos prohíben leerlo con programas).
   `internal/config/modelinfo.go`: los menús, `/modelos` y `batuta providers` ordenan por inteligencia y muestran
   «IA 57 · 121 tok/s» (Claude, con su rango, porque Batuta no le pasa `--effort`). Prueba real: Neon High hizo lo mismo
@@ -319,13 +329,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
   encontrado**: agy sin cuota sale con código 3 y Batuta no lo reconocía (se paraba en vez de pasar a la siguiente IA).
   Arreglado: `IsQuotaMessage`, el cooldown sale del «Resets in…» del mensaje y la cuota de agy se apunta por grupo
   (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó tras ~0,65 M tokens ese día (+~0,26 M el anterior), probablemente la ventana semanal: es pequeña; ojo con las pruebas, que gastan la cuota real del usuario.
-- **2026-12-20** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
+- **2026-12-19** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
   verificada (`event: verificacion`, `verified: ok|fallo`, `fixes`), a nombre de la IA y la regla de la edición original
   (no de la que autocorrigió). `batuta ranking [-dias 30]` y `/ranking`: por regla y modelo, llamadas, tokens y tiempo
   medios y % de ediciones que pasan a la primera. Sugiere (nunca cambia) poner otra IA primero si, con ≥10 ediciones
   verificadas de cada una, aprueba ≥10 puntos más a la primera o igual (±5) gastando ≤80 % de tokens. Los eventos no
   cuentan en `/uso` ni en la estimación de gasto.
-- **2026-12-20** — **Plan de 4 fases aprobado** (modelos nuevos, ranking por uso real, tabla de Artificial Analysis, MCP
+- **2026-12-19** — **Plan de 4 fases aprobado** (modelos nuevos, ranking por uso real, tabla de Artificial Analysis, MCP
   «pregúntale a Gemini»). **Fase 1** (`feat/modelos-nuevos`): `internal/modelwatch` guarda la lista de modelos de cada CLI
   (`modelos-<proveedor>.json` en el estado global); la TUI la comprueba en segundo plano al abrirse (como mucho una vez al
   día; `agy models` tarda ~1,8 s) y avisa de modelos nuevos (durante 7 días) y de los que usan tus reglas pero ya no

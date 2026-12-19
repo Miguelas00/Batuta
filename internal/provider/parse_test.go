@@ -266,3 +266,15 @@ func TestClaudeEditArgs(t *testing.T) {
 		t.Fatalf("solo lectura gana a editar: %s", ro)
 	}
 }
+
+func TestClaudeMCPArgs(t *testing.T) {
+	req := provider.Request{MCPConfig: "/tmp/batuta-mcp.json", MCPTools: []string{"mcp__batuta__preguntar_a_gemini"}}
+	joined := strings.Join(claude.ArgsForTest(req, "stream-json"), " ")
+	if !strings.Contains(joined, "--mcp-config /tmp/batuta-mcp.json") || !strings.Contains(joined, "--allowedTools mcp__batuta__preguntar_a_gemini") {
+		t.Fatalf("faltan el servidor MCP o el permiso: %s", joined)
+	}
+	req.Light = true // modo ligero: sin herramientas, tampoco la de Gemini
+	if l := strings.Join(claude.ArgsForTest(req, "json"), " "); strings.Contains(l, "batuta-mcp") || strings.Contains(l, "allowedTools") {
+		t.Fatalf("en modo ligero no va el servidor: %s", l)
+	}
+}

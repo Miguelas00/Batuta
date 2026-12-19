@@ -27,7 +27,7 @@
 #   agy:gemini-helium-{low,medium,high,xhigh}     (rápido: uso diario; xhigh, último recurso de Claude)
 #   agy:gemini-4-hydrogen-{low,medium,high,xhigh} (muy rápido: plan B de Helium)
 # Inteligencia y velocidad de cada uno: docs/modelos.md (Artificial Analysis).
-# Cuotas de agy (visto el 2026-12-20): Neon, Carbon e Hydrogen comparten una
+# Cuotas de agy (visto el 2026-12-19): Neon, Carbon e Hydrogen comparten una
 # («Gemini 4») y Helium tiene otra. Por eso detrás de Neon va Helium: si se
 # agota Gemini 4, Helium sigue funcionando.
 
@@ -139,3 +139,12 @@ autocorregir: 2
 # Revisión del diff: /revisar la pide a mano (va a la regla "revisar": Gemini Neon).
 # Con true, se pide sola tras cada edición del chat que pasa la verificación (gasta algo de cuota de Google).
 revisar_tras_editar: false
+
+# «Pregúntale a Gemini»: Claude recibe la herramienta preguntar_a_gemini para
+# pedirle a Gemini, a mitad de su tarea, que lea archivos o carpetas grandes y
+# le resuma lo importante (Gemini, en solo lectura). Cada consulta es una
+# llamada nueva (~16k tokens de Gemini) y añade turnos a Claude, así que va
+# desactivada y con tope de consultas por tarea.
+gemini_para_claude: false
+gemini_para_claude_max: 3
+gemini_para_claude_usar: [agy:gemini-helium-high, agy:gemini-helium-medium, agy:gemini-4-hydrogen-high]

@@ -86,6 +86,13 @@ Dentro de un repo git, Batuta edita tu código y te protege:
 - ♻ **Caché**: relanzar un plan reutiliza los pasos ya hechos.
 - ⚠ Si una tarea de Claude va a gastar mucho, **pregunta antes** (o te deja hacerla con Gemini).
 
+### «Pregúntale a Gemini» (opcional)
+Con `gemini_para_claude: true` en tu config, Claude recibe la herramienta `preguntar_a_gemini`: a mitad de su tarea
+puede pedirle a Gemini que lea archivos o carpetas grandes del proyecto (documentación, logs…) y le responda solo lo
+que necesita. Gemini va en solo lectura, solo con archivos de dentro del proyecto y como mucho
+`gemini_para_claude_max` consultas por tarea (3). Va desactivado porque cada consulta añade turnos a Claude (más
+tokens de Claude) además de la llamada a Gemini. Si Gemini no tiene cuota, Claude sigue por su cuenta.
+
 Las reglas se cambian con `batuta config init` (crea `~/.config/batuta/config.yaml`)
 o con `.batuta/config.yaml` dentro de un proyecto.
 

@@ -25,9 +25,10 @@ import (
 var accountWide = map[string]bool{"claude": true}
 
 // QuotaKey es la clave con la que se guarda el estado de cuota de un destino.
-// En agy la cuota va por grupos de modelos (visto el 2026-12-20: al agotarse
+// En agy la cuota va por grupos de modelos (visto el 2026-12-19: al agotarse
 // Neon, también Carbon e Hydrogen respondían «quota reached», y Helium seguía
-// funcionando): agotar un modelo del grupo marca todo el grupo.
+// funcionando; una hora después Helium también se agotó, con la misma hora de
+// renovación): agotar un modelo del grupo marca todo el grupo.
 func QuotaKey(t config.Target) string {
 	if accountWide[t.Provider] || t.Model == "" {
 		return t.Provider

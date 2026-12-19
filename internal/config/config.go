@@ -105,6 +105,15 @@ type Config struct {
 	// ReviewAfterEdit: tras una edición del chat que pasa la verificación, una IA
 	// barata revisa el diff sola (como /revisar). Por defecto no: gasta cuota.
 	ReviewAfterEdit *bool `yaml:"revisar_tras_editar"`
+	// GeminiForClaude: da a Claude la herramienta «preguntar_a_gemini» (servidor
+	// MCP de Batuta) para que, a mitad de su tarea, le pida a Gemini que lea
+	// archivos grandes y le resuma lo importante. Por defecto no: gasta cuota.
+	GeminiForClaude *bool `yaml:"gemini_para_claude"`
+	// GeminiForClaudeMax: consultas a Gemini por tarea de Claude (por defecto 3).
+	GeminiForClaudeMax int `yaml:"gemini_para_claude_max"`
+	// GeminiForClaudeUse: a qué IAs de agy pregunta (solo agy: Claude no puede
+	// llamarse a sí mismo a través de la herramienta).
+	GeminiForClaudeUse []Target `yaml:"gemini_para_claude_usar"`
 
 	// Sources son los archivos que se han cargado (para mostrarlos).
 	Sources []string `yaml:"-"`
@@ -215,6 +224,15 @@ func Merge(base, over *Config) *Config {
 	if over.LightMode != nil {
 		out.LightMode = over.LightMode
 	}
+	if over.GeminiForClaude != nil {
+		out.GeminiForClaude = over.GeminiForClaude
+	}
+	if over.GeminiForClaudeMax != 0 {
+		out.GeminiForClaudeMax = over.GeminiForClaudeMax
+	}
+	if len(over.GeminiForClaudeUse) > 0 {
+		out.GeminiForClaudeUse = over.GeminiForClaudeUse
+	}
 	if len(over.Planner) > 0 {
 		out.Planner = over.Planner
 	}
@@ -250,6 +268,11 @@ func (c *Config) Validate(known []string) error {
 	}
 	if err := check("planner", c.Planner); err != nil {
 		return err
+	}
+	for _, t := range c.GeminiForClaudeUse {
+		if t.Provider != "agy" {
+			return fmt.Errorf("gemini_para_claude_usar: solo se admiten IAs de agy (no %s): Claude no puede llamarse a sí mismo", t)
+		}
 	}
 	for _, r := range c.Rules {
 		if len(r.Use) == 0 {
@@ -302,6 +325,17 @@ func (c *Config) EditDefault(inRepo bool) bool {
 		return false
 	}
 	return inRepo
+}
+
+// GeminiForClaudeOn: ¿Claude tiene la herramienta «preguntar_a_gemini»? (por defecto no).
+func (c *Config) GeminiForClaudeOn() bool { return c.GeminiForClaude != nil && *c.GeminiForClaude }
+
+// GeminiForClaudeLimit: consultas a Gemini por tarea de Claude (3 por defecto; máximo 10).
+func (c *Config) GeminiForClaudeLimit() int {
+	if c.GeminiForClaudeMax <= 0 {
+		return 3
+	}
+	return min(c.GeminiForClaudeMax, 10)
 }
 
 // ReviewAfterEditOn: ¿revisar solo tras cada edición verificada? (por defecto no).
