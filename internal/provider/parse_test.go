@@ -267,6 +267,21 @@ func TestClaudeEditArgs(t *testing.T) {
 	}
 }
 
+func TestClaudeMinimalArgs(t *testing.T) {
+	min := strings.Join(claude.ArgsForTest(provider.Request{Minimal: true, MCPConfig: "/tmp/m.json", MCPTools: []string{"x"}}, "json"), " ")
+	for _, want := range []string{"--strict-mcp-config", "--disable-slash-commands", "--mcp-config /tmp/m.json"} {
+		if !strings.Contains(min, want) {
+			t.Errorf("mínimo debería llevar %q: %s", want, min)
+		}
+	}
+	if strings.Contains(min, "--tools") {
+		t.Errorf("mínimo no quita las herramientas (eso es el modo ligero): %s", min)
+	}
+	if all := strings.Join(claude.ArgsForTest(provider.Request{}, "json"), " "); strings.Contains(all, "--disable-slash-commands") {
+		t.Errorf("con «todo» se cargan las skills: %s", all)
+	}
+}
+
 func TestClaudeMCPArgs(t *testing.T) {
 	req := provider.Request{MCPConfig: "/tmp/batuta-mcp.json", MCPTools: []string{"mcp__batuta__preguntar_a_gemini"}}
 	joined := strings.Join(claude.ArgsForTest(req, "stream-json"), " ")

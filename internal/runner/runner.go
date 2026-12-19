@@ -127,7 +127,8 @@ func (r *Runner) record(t config.Target, d router.Decision, req provider.Request
 	if r.Store == nil {
 		return
 	}
-	e := usage.Entry{Target: t.String(), Kind: string(d.Kind), Rule: d.Rule, OK: err == nil, Light: req.Light}
+	e := usage.Entry{Target: t.String(), Kind: string(d.Kind), Rule: d.Rule, OK: err == nil, Light: req.Light,
+		Minimal: req.Minimal && !req.Light && t.Provider == "claude"}
 	if err != nil {
 		e.Error = err.Error()
 	}

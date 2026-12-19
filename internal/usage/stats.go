@@ -17,6 +17,10 @@ import (
 // cuando aún no hay historial suficiente.
 const claudeBaseline = 25000
 
+// MinimalSaving: tokens que ahorra cada llamada a Claude sin skills ni MCP
+// (34.385 → 22.536, medido con Haiku el 2026-12-19).
+const MinimalSaving = 11849
+
 // Agg acumula llamadas y tokens.
 type Agg struct {
 	Calls  int
@@ -51,6 +55,9 @@ type Stats struct {
 	ByDay      map[string]map[string]int // "2026-11-19" → proveedor → tokens
 	// LightSaved: tokens de Claude que se estima que se ahorraron con el modo ligero.
 	LightSaved int
+	// MinimalSaved: tokens de Claude ahorrados por llamarlo sin skills ni MCP
+	// (claude_extras: minimo), a razón de MinimalSaving por llamada.
+	MinimalSaved int
 }
 
 // Entries lee el registro de uso desde `since`.
@@ -117,6 +124,9 @@ func Summarize(entries []Entry, since time.Time) Stats {
 				st.ByDay[day] = map[string]int{}
 			}
 			st.ByDay[day][prov] += e.Tokens
+			if e.Minimal && !e.Cached {
+				st.MinimalSaved += MinimalSaving
+			}
 			if e.Light && prov == "claude" && baseline > e.Tokens {
 				st.LightSaved += baseline - e.Tokens
 			}

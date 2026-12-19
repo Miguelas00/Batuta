@@ -105,6 +105,11 @@ type Config struct {
 	// ReviewAfterEdit: tras una edición del chat que pasa la verificación, una IA
 	// barata revisa el diff sola (como /revisar). Por defecto no: gasta cuota.
 	ReviewAfterEdit *bool `yaml:"revisar_tras_editar"`
+	// ClaudeExtras: "minimo" (por defecto) llama a Claude sin skills, comandos ni
+	// servidores MCP del usuario (--disable-slash-commands --strict-mcp-config):
+	// ~12k tokens menos por llamada (34k → 22k, medido el 2026-12-19) con el mismo
+	// modelo. "todo" los carga como Claude Code normal (para proyectos que usan skills).
+	ClaudeExtras string `yaml:"claude_extras"`
 	// GeminiForClaude: da a Claude la herramienta «preguntar_a_gemini» (servidor
 	// MCP de Batuta) para que, a mitad de su tarea, le pida a Gemini que lea
 	// archivos grandes y le resuma lo importante. Por defecto no: gasta cuota.
@@ -224,6 +229,9 @@ func Merge(base, over *Config) *Config {
 	if over.LightMode != nil {
 		out.LightMode = over.LightMode
 	}
+	if over.ClaudeExtras != "" {
+		out.ClaudeExtras = over.ClaudeExtras
+	}
 	if over.GeminiForClaude != nil {
 		out.GeminiForClaude = over.GeminiForClaude
 	}
@@ -268,6 +276,9 @@ func (c *Config) Validate(known []string) error {
 	}
 	if err := check("planner", c.Planner); err != nil {
 		return err
+	}
+	if c.ClaudeExtras != "" && c.ClaudeExtras != "minimo" && c.ClaudeExtras != "todo" {
+		return fmt.Errorf("claude_extras: %q no vale (usa minimo o todo)", c.ClaudeExtras)
 	}
 	for _, t := range c.GeminiForClaudeUse {
 		if t.Provider != "agy" {
@@ -326,6 +337,9 @@ func (c *Config) EditDefault(inRepo bool) bool {
 	}
 	return inRepo
 }
+
+// ClaudeMinimal: ¿se llama a Claude sin skills ni MCP del usuario? (por defecto sí).
+func (c *Config) ClaudeMinimal() bool { return c.ClaudeExtras != "todo" }
 
 // GeminiForClaudeOn: ¿Claude tiene la herramienta «preguntar_a_gemini»? (por defecto no).
 func (c *Config) GeminiForClaudeOn() bool { return c.GeminiForClaude != nil && *c.GeminiForClaude }

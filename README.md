@@ -125,6 +125,9 @@ anterior. Puedes crear tus propios flujos: [docs/flujos.md](docs/flujos.md).
 ## Ahorro y cuotas
 
 - ⚡ **Modo ligero**: las tareas de solo texto van sin herramientas (Claude: ~34k → ~4k tokens por llamada).
+- **Claude sin extras**: por defecto se llama a Claude sin tus skills, comandos ni conectores MCP (CLAUDE.md sí), que
+  si no se cargan en cada llamada: ~12k tokens menos por llamada con el mismo modelo. Con `claude_extras: todo` (p.ej.
+  en el `.batuta/config.yaml` de un proyecto) se cargan como en Claude Code normal.
 - **Cuota de Claude**: Batuta lee el uso real de tu suscripción (límite de 5 h y semanal) y deja de usar Claude al 95 %.
 - **Cuota de agy**: Gemini Neon, Carbon e Hydrogen comparten una cuota, más pequeña de lo que parece, y Helium tiene
   otra. Si una se agota, Batuta pasa a otra IA hasta la hora de renovación que indica agy.
@@ -154,6 +157,7 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 | `autocorregir` | `2` | intentos para que la IA arregle sola un fallo de verificación |
 | `revisar_tras_editar` | `false` | revisar sola cada edición verificada |
 | `modo_ligero` | `true` | tareas de solo texto sin herramientas |
+| `claude_extras` | `minimo` | `minimo`: Claude sin tus skills ni MCP (~12k tokens menos por llamada); `todo`: con ellos |
 | `parar_al` | `95` | % de la cuota de Claude a partir del cual deja de usarlo |
 | `aviso_tokens` | `100000` | preguntar antes de una tarea de Claude más cara que esto |
 | `cache_horas` | `24` | cuánto se guardan los pasos de los planes |

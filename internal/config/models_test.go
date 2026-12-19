@@ -80,3 +80,17 @@ func TestInfoLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeExtras(t *testing.T) {
+	c, _ := Parse(DefaultsYAML())
+	if !c.ClaudeMinimal() {
+		t.Fatal("por defecto, Claude en mínimo")
+	}
+	todo := Merge(c, &Config{ClaudeExtras: "todo"})
+	if todo.ClaudeMinimal() {
+		t.Fatal("un proyecto puede pedir «todo»")
+	}
+	if err := (&Config{ClaudeExtras: "mucho"}).Validate([]string{"claude", "agy"}); err == nil {
+		t.Fatal("un valor desconocido debe dar error")
+	}
+}
