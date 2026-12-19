@@ -14,6 +14,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/FusionIA/internal/usage"
 	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
@@ -37,6 +38,20 @@ type fixState struct {
 	attempt int
 	snap    *gitsafe.Snapshot // foto de ANTES de la petición original: /deshacer lo deshace todo
 	target  config.Target
+}
+
+// editOrigin: la IA (y la regla que la eligió) que hizo una edición original.
+type editOrigin struct{ target, rule, kind string }
+
+// recordVerify apunta en el registro de uso el resultado final de verificar una
+// edición ("ok" o "fallo") y cuántas autocorrecciones hicieron falta. Lo usa
+// `batuta ranking`. Se apunta a la IA de la edición original, no a la que corrigió.
+func (m model) recordVerify(result string, fixes int) {
+	if m.app == nil || m.app.Store == nil || m.editFrom.target == "" {
+		return
+	}
+	_ = m.app.Store.Record(usage.Entry{Event: usage.EventVerify, Target: m.editFrom.target, Rule: m.editFrom.rule,
+		Kind: m.editFrom.kind, OK: result == "ok", Verified: result, Fixes: fixes})
 }
 
 // editReportMsg: lo que cambió una edición y si el proyecto sigue funcionando.
@@ -163,6 +178,11 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
 	case r.vres.OK:
+		fixes := 0
+		if m.fix != nil {
+			fixes = m.fix.attempt
+		}
+		m.recordVerify("ok", fixes)
 		fmt.Fprintf(&b, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
@@ -180,6 +200,7 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		if attempt <= tries && m.lastTarget != "" {
 			m, next = m.startFix(r, attempt, tries, &b)
 		} else {
+			m.recordVerify("fallo", attempt-1)
 			m.fix = nil
 			if tries > 0 {
 				b.WriteString("  " + stWarn.Render("↻ Sin más intentos automáticos.") + stDim.Render(" Pídele a otra IA que lo mire: @claude:sonnet arregla el fallo") + "\n")

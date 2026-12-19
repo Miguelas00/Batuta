@@ -42,6 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh
 ./bin/batuta "@claude:haiku traduce: hola"           # forzar IA y modelo
 ./bin/batuta route "Revisa este código"              # ver la decisión sin gastar cuota
 ./bin/batuta providers                               # CLIs y modelos; marca los nuevos y avisa de los que ya no existen
+./bin/batuta ranking                                 # qué IA funciona mejor en cada regla según tu uso real
 ./bin/batuta quota | uso | config [init]
 ./bin/batuta confiar                                 # aprobar este proyecto (ver «Seguridad»)
 ```

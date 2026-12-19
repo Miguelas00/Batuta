@@ -67,6 +67,8 @@ func main() {
 		code = cmdRun(ctx, os.Args[2:], true)
 	case "uso", "usage":
 		code = cmdUsage(os.Args[2:])
+	case "ranking":
+		code = cmdRanking(ctx, os.Args[2:])
 	case "flujos", "flows":
 		code = cmdFlows()
 	case "flujo", "flow":
@@ -103,6 +105,7 @@ Uso:
                                      (-y sin preguntar · -dry-run solo el plan · -sin-cache rehacer todo)
   batuta providers                   CLIs instaladas y modelos disponibles
   batuta uso [-dias 7]               cuánto has gastado por IA, modelo, tipo y día
+  batuta ranking [-dias 30]          qué IA funciona mejor en cada regla según tu uso (y sugerencias)
   batuta quota                       cuota de Claude (5 h / semana) y destinos sin cuota
   batuta quota mark destino [5h]     avisar de que una IA está sin cuota
   batuta quota reset [clave]         borrar marca de cuota (todas o una)
@@ -780,6 +783,27 @@ func relTo(base, p string) string {
 		return r
 	}
 	return p
+}
+
+func cmdRanking(ctx context.Context, args []string) int {
+	fs := flag.NewFlagSet("ranking", flag.ContinueOnError)
+	days := fs.Int("dias", 30, "")
+	if err := fs.Parse(args); err != nil || *days < 1 {
+		fmt.Fprintln(os.Stderr, "uso: batuta ranking [-dias N]")
+		return 2
+	}
+	a, err := app.New(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	es, err := a.Store.Entries(time.Now().AddDate(0, 0, -*days))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	fmt.Println(usage.RankingReport(usage.Ranking(es), a.FirstTargets(), fmt.Sprintf("Ranking · últimos %d días", *days), nil))
+	return 0
 }
 
 func cmdUsage(args []string) int {
