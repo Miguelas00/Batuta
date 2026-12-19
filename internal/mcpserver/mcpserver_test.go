@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func run(t *testing.T, s *Server, lines ...string) []map[string]any {
@@ -107,4 +109,35 @@ func TestTruncateUTF8(t *testing.T) {
 	if !strings.HasSuffix(s, "[respuesta recortada]") || strings.ContainsRune(s, '\uFFFD') {
 		t.Fatalf("recorte: %q", s)
 	}
+}
+
+func TestUnknownProtocolVersion(t *testing.T) {
+	res := run(t, &Server{Root: t.TempDir(), Max: 1},
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}`)
+	if v := res[0]["result"].(map[string]any)["protocolVersion"]; v != protocolVersions[0] {
+		t.Fatalf("con una versión desconocida responde la suya: %v", v)
+	}
+}
+
+func TestInputClosedCancelsCall(t *testing.T) {
+	pr, pw := io.Pipe()
+	started := make(chan struct{})
+	cancelled := make(chan struct{})
+	s := &Server{Root: t.TempDir(), Max: 1, Ask: func(ctx context.Context, _ string, _ []string) (string, error) {
+		close(started)
+		<-ctx.Done() // Gemini "tardando": debe cancelarse al cerrarse la entrada
+		close(cancelled)
+		return "", ctx.Err()
+	}}
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(context.Background(), pr, io.Discard) }()
+	io.WriteString(pw, call(1, `{"pregunta":"x"}`)+"\n")
+	<-started
+	pw.Close() // Claude terminó
+	select {
+	case <-cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("la consulta en marcha debería cancelarse al cerrarse la entrada")
+	}
+	<-done
 }

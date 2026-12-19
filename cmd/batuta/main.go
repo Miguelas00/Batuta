@@ -816,6 +816,10 @@ func cmdMCP(ctx context.Context, args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}
+	// Claude puede cerrar el servidor con SIGTERM: cancelar la consulta en marcha
+	// (agy se lanza con este contexto y se mata con él).
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM)
+	defer stop()
 	s := &mcpserver.Server{Root: a.WorkDir, Max: min(max(*limit, 0), 10), Ask: a.AskGemini}
 	if err := s.Serve(ctx, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)

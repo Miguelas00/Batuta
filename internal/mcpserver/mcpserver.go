@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -64,12 +65,31 @@ type response struct {
 }
 
 // Serve lee peticiones de r y escribe respuestas en w hasta que r se cierra.
+// Las peticiones se atienden de una en una (no hay concurrencia). Si r se cierra
+// (Claude terminó o se canceló) mientras se atiende una, se cancela su contexto:
+// así no se queda agy trabajando para nadie.
 func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 64*1024), 4<<20)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	lines := make(chan string, 16)
+	var readErr error
+	go func() {
+		defer close(lines)
+		sc := bufio.NewScanner(r)
+		sc.Buffer(make([]byte, 64*1024), 4<<20)
+		for sc.Scan() {
+			select {
+			case lines <- sc.Text():
+			case <-ctx.Done():
+				return
+			}
+		}
+		readErr = sc.Err()
+		cancel() // entrada cerrada: cancelar lo que esté en marcha
+	}()
 	enc := json.NewEncoder(w)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+	for line := range lines {
+		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
@@ -86,8 +106,12 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 			return err
 		}
 	}
-	return sc.Err()
+	return readErr
 }
+
+// protocolVersions: versiones de MCP que entiende (de la más nueva a la más
+// antigua). Solo usamos herramientas, que no cambian entre ellas.
+var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
 func (s *Server) handle(ctx context.Context, req request) (any, *rpcError) {
 	switch req.Method {
@@ -96,8 +120,8 @@ func (s *Server) handle(ctx context.Context, req request) (any, *rpcError) {
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(req.Params, &p)
-		if p.ProtocolVersion == "" {
-			p.ProtocolVersion = "2025-06-18"
+		if !slices.Contains(protocolVersions, p.ProtocolVersion) {
+			p.ProtocolVersion = protocolVersions[0] // la nuestra; el cliente decide si le vale
 		}
 		return map[string]any{
 			"protocolVersion": p.ProtocolVersion,
