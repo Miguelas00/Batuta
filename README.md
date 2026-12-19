@@ -12,6 +12,7 @@ barato la hace, de forma automática, y siempre puedes forzar la elección.
 **Quién hace qué (por defecto)**: el día a día (leer, resumir, programar cambios pequeños o normales) → Gemini Helium;
 revisar → Gemini Neon; programar difícil y redactar → Claude Sonnet; universidad, planificar y refactors enormes →
 Claude Opus. Si una IA se queda sin cuota, pasa a la siguiente. Cámbialo con `batuta config init`.
+Inteligencia y velocidad de cada modelo (Artificial Analysis) y por qué el reparto es así: [docs/modelos.md](docs/modelos.md).
 Claude usa alias (`opus`, `sonnet`, `haiku`), que siempre apuntan a su último modelo. Si agy saca un modelo nuevo o
 retira uno que usan tus reglas, Batuta te avisa al abrirse (lo comprueba como mucho una vez al día), pero no cambia
 las reglas solo.

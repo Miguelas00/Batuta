@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,11 +25,32 @@ import (
 var accountWide = map[string]bool{"claude": true}
 
 // QuotaKey es la clave con la que se guarda el estado de cuota de un destino.
+// En agy la cuota va por grupos de modelos (visto el 2026-12-20: al agotarse
+// Neon, también Carbon e Hydrogen respondían «quota reached», y Helium seguía
+// funcionando): agotar un modelo del grupo marca todo el grupo.
 func QuotaKey(t config.Target) string {
 	if accountWide[t.Provider] || t.Model == "" {
 		return t.Provider
 	}
+	if t.Provider == "agy" {
+		if g := agyQuotaGroup(t.Model); g != "" {
+			return "agy:" + g
+		}
+	}
 	return t.String()
+}
+
+// agyQuotaGroup: grupo de cuota de un modelo de agy ("" si no se conoce).
+func agyQuotaGroup(model string) string {
+	switch {
+	case strings.HasPrefix(model, "gemini-4-"), strings.HasPrefix(model, "gemini-pro-orchestrator"):
+		return "gemini-4" // Neon, Carbon, Hydrogen y el Orchestrator (que los usa)
+	case strings.HasPrefix(model, "gemini-helium-"):
+		return "gemini-helium"
+	case strings.HasPrefix(model, "claude-"):
+		return "claude" // los Claude de agy: cuota propia en la app (no comprobado)
+	}
+	return ""
 }
 
 // Entry es una línea del registro de uso.

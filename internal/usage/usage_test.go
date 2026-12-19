@@ -13,9 +13,15 @@ import (
 
 func TestQuotaKey(t *testing.T) {
 	cases := map[config.Target]string{
-		{Provider: "claude", Model: "opus"}:           "claude", // cuota de cuenta
-		{Provider: "agy", Model: "gemini-helium-low"}: "agy:gemini-helium-low",
-		{Provider: "agy"}:                             "agy",
+		{Provider: "claude", Model: "opus"}:                 "claude",            // cuota de cuenta
+		{Provider: "agy", Model: "gemini-helium-low"}:       "agy:gemini-helium", // cuota por grupo
+		{Provider: "agy", Model: "gemini-4-neon-high"}:      "agy:gemini-4",
+		{Provider: "agy", Model: "gemini-4-hydrogen-low"}:   "agy:gemini-4",
+		{Provider: "agy", Model: "gemini-pro-orchestrator"}: "agy:gemini-4",
+		{Provider: "agy", Model: "claude-opus-5-5-high"}:    "agy:claude",
+		{Provider: "agy", Model: "gemini-4"}:                "agy:gemini-4", // ya es un grupo (batuta quota reset)
+		{Provider: "agy", Model: "otro-modelo"}:             "agy:otro-modelo",
+		{Provider: "agy"}:                                   "agy",
 	}
 	for in, want := range cases {
 		if got := QuotaKey(in); got != want {
@@ -139,5 +145,16 @@ func TestCallTokensUsesHistory(t *testing.T) {
 	}
 	if got := s.EstimateTask(opus, false, 100000); got != 154000 {
 		t.Fatalf("estimación con entrada grande: %d", got)
+	}
+}
+
+func TestQuotaGroupShared(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	_ = s.MarkExhausted(config.Target{Provider: "agy", Model: "gemini-4-neon-high"}, time.Hour)
+	if _, out := s.ExhaustedUntil(config.Target{Provider: "agy", Model: "gemini-4-carbon-high"}); !out {
+		t.Error("Carbon comparte cuota con Neon")
+	}
+	if _, out := s.ExhaustedUntil(config.Target{Provider: "agy", Model: "gemini-helium-high"}); out {
+		t.Error("Helium tiene su propia cuota")
 	}
 }

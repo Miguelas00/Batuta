@@ -35,6 +35,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/modelwatch"
 	"github.com/Miguelas00/FusionIA/internal/orchestrator"
+	"github.com/Miguelas00/FusionIA/internal/provider"
 	"github.com/Miguelas00/FusionIA/internal/router"
 	"github.com/Miguelas00/FusionIA/internal/trust"
 	"github.com/Miguelas00/FusionIA/internal/tui"
@@ -319,12 +320,16 @@ func cmdProviders(ctx context.Context) int {
 		st = st.Update(now, ids)
 		_ = modelwatch.Save(stateDir, name, st)
 		fresh := st.Fresh(now)
+		slices.SortStableFunc(models, func(x, y provider.Model) int { return config.ModelRank(x.ID) - config.ModelRank(y.ID) })
 		for _, m := range models {
 			mark := ""
-			if slices.Contains(fresh, m.ID) {
-				mark = "  " + green("(nuevo)")
+			if info := config.InfoLabel(config.Target{Provider: name, Model: m.ID}); info != "" {
+				mark = "  " + dim(info)
 			}
-			fmt.Printf("    %-28s %s%s\n", m.ID, m.Name, mark)
+			if slices.Contains(fresh, m.ID) {
+				mark += "  " + green("(nuevo)")
+			}
+			fmt.Printf("    %-28s %-24s%s\n", m.ID, m.Name, mark)
 		}
 		if missing := config.MissingModels(name, ids, used); len(missing) > 0 {
 			fmt.Println(yellow(fmt.Sprintf("    ⚠ Tu configuración usa modelos que %s ya no ofrece (se saltarán):", name)))
@@ -394,6 +399,9 @@ func cmdQuota(args []string) int {
 		key := ""
 		if len(args) > 1 {
 			key = args[1]
+			if t, err := config.ParseTarget(key); err == nil {
+				key = usage.QuotaKey(t) // "agy:gemini-4-neon-high" → su grupo, "agy:gemini-4"
+			}
 		}
 		if err := store.ResetQuota(key); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)

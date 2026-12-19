@@ -94,7 +94,11 @@ func targetSuggestions(filter string, targets []config.Target, prefix string, ru
 		if !run {
 			fill += " "
 		}
-		out = append(out, suggestion{label: t.String(), desc: targetDesc(t), fill: fill, run: run})
+		desc := targetDesc(t)
+		if info := config.InfoLabel(t); info != "" {
+			desc += " · " + info
+		}
+		out = append(out, suggestion{label: t.String(), desc: desc, fill: fill, run: run})
 	}
 	return out
 }
@@ -109,15 +113,15 @@ func targetDesc(t config.Target) string {
 	case t.Provider == "claude" && t.Model == "haiku":
 		return "Claude Haiku · rápido y barato"
 	case strings.Contains(t.Model, "carbon"):
-		return "Gemini Carbon · el más potente de agy (plan B de Opus)"
+		return "Gemini Carbon · razona a fondo, pero lento"
 	case strings.Contains(t.Model, "neon"):
-		return "Gemini Neon · revisar, programar difícil (plan B de Sonnet)"
+		return "Gemini Neon · el más inteligente de agy: revisar, programar difícil"
 	case strings.Contains(t.Model, "helium-low"):
 		return "Gemini Helium Low · preguntas cortas, el más rápido"
 	case strings.Contains(t.Model, "helium"):
 		return "Gemini Helium · uso diario: leer, resumir, programar"
 	case strings.Contains(t.Model, "hydrogen"):
-		return "Gemini Hydrogen · rápido (generación anterior)"
+		return "Gemini Hydrogen · muy rápido (plan B de Helium)"
 	}
 	return t.Provider
 }

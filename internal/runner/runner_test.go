@@ -158,3 +158,20 @@ func TestCacheAvoidsSecondCall(t *testing.T) {
 		t.Fatal("sin Cacheable debe llamar siempre")
 	}
 }
+
+func TestQuotaUsesResetTimeAndGroup(t *testing.T) {
+	agy := &fake{name: "agy", err: fmt.Errorf("agy: %w: Individual quota reached. Resets in 2h30m.", provider.ErrQuota)}
+	claude := &fake{name: "claude"}
+	store, _ := usage.Open(t.TempDir())
+	r := &Runner{Providers: map[string]provider.Provider{"claude": claude, "agy": agy}, Store: store, Cooldown: 5 * time.Hour}
+	d := router.Decision{Chain: []config.Target{tg("agy:gemini-4-carbon-high"), tg("claude:opus")}}
+	res, err := r.Run(context.Background(), d, provider.Request{})
+	if err != nil || res.Target.String() != "claude:opus" {
+		t.Fatalf("debería pasar a Opus: %+v %v", res, err)
+	}
+	// Se marca todo el grupo de Gemini 4, con el tiempo que dijo agy (no las 5 h por defecto).
+	until, out := store.ExhaustedUntil(tg("agy:gemini-4-neon-high"))
+	if left := time.Until(until); !out || left < 2*time.Hour || left > 2*time.Hour+31*time.Minute {
+		t.Fatalf("Neon debería estar sin cuota ~2h30m: %v %v", out, left)
+	}
+}

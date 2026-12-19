@@ -18,8 +18,10 @@ func TestShortModel(t *testing.T) {
 }
 
 func TestModelRank(t *testing.T) {
-	order := []string{"opus", "sonnet", "haiku", "gemini-4-carbon-high", "gemini-4-neon-medium",
-		"gemini-helium-high", "helium-low", "gemini-4-hydrogen-low", "desconocido"}
+	// Por Intelligence Index (Artificial Analysis v5.1); Claude por el punto medio de su rango.
+	order := []string{"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-carbon-high", "gemini-4-neon-medium",
+		"gemini-helium-high", "opus", "gemini-helium-medium", "sonnet", "haiku", "gemini-4-hydrogen-low",
+		"gemini-4-argon-high", "desconocido"}
 	for i := 1; i < len(order); i++ {
 		if ModelRank(order[i-1]) >= ModelRank(order[i]) {
 			t.Errorf("%s debería ir antes que %s", order[i-1], order[i])
@@ -62,5 +64,19 @@ func TestMissingModels(t *testing.T) {
 	}
 	if MissingModels("agy", nil, used) != nil {
 		t.Fatal("sin lista no se sabe nada: no avisar")
+	}
+}
+
+func TestInfoLabel(t *testing.T) {
+	cases := map[Target]string{
+		{Provider: "agy", Model: "gemini-4-neon-high"}:   "IA 57 · 121 tok/s",
+		{Provider: "agy", Model: "gemini-helium-low"}:    "IA 25",
+		{Provider: "claude", Model: "opus"}:              "IA 32–55 según esfuerzo",
+		{Provider: "agy", Model: "gemini-5-desconocido"}: "",
+	}
+	for tg, want := range cases {
+		if got := InfoLabel(tg); got != want {
+			t.Errorf("%s: %q, quería %q", tg, got, want)
+		}
 	}
 }

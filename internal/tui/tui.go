@@ -845,17 +845,22 @@ func modelsText(a *app.App) string {
 			fmt.Fprintf(&b, "    %s\n", stErr.Render(err.Error()))
 			continue
 		}
+		slices.SortStableFunc(models, func(x, y provider.Model) int { return config.ModelRank(x.ID) - config.ModelRank(y.ID) })
 		for _, mo := range models {
 			id := name + ":" + mo.ID
 			note := ""
+			if info := config.InfoLabel(config.Target{Provider: name, Model: mo.ID}); info != "" {
+				note = stDim.Render("  " + info)
+			}
 			for _, d := range a.Cfg.Disabled {
 				if d == id {
-					note = stDim.Render("  (desactivado)")
+					note += stDim.Render("  (desactivado)")
 				}
 			}
 			fmt.Fprintf(&b, "    %s %s%s\n", pad(id, 32), stDim.Render(mo.Name), note)
 		}
 	}
+	b.WriteString(stDim.Render("  IA = Intelligence Index de Artificial Analysis (" + config.InfoDate + ", docs/modelos.md)\n"))
 	b.WriteString(stDim.Render("  Escribe /usar o @ para elegir una con el menú."))
 	return b.String()
 }

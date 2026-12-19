@@ -98,7 +98,12 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 		switch {
 		case errors.Is(err, provider.ErrQuota):
 			if r.Store != nil {
-				_ = r.Store.MarkExhausted(t, r.Cooldown)
+				// Si la CLI dice cuándo vuelve ("Resets in 9h36m"), usar eso.
+				cool := r.Cooldown
+				if d, ok := provider.ResetAfter(err); ok && d <= 8*24*time.Hour {
+					cool = d
+				}
+				_ = r.Store.MarkExhausted(t, cool)
 			}
 		case errors.Is(err, provider.ErrNotInstalled), errors.Is(err, provider.ErrAuth), errors.Is(err, provider.ErrPaidAPI),
 			errors.Is(err, provider.ErrModel):
