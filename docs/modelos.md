@@ -91,9 +91,11 @@ mitad. (Una tarea anterior más pequeña dio lo mismo: Neon Medium 55k tokens fr
 
 La segunda prueba (un plan técnico de 600 palabras) solo llegó a hacerla Carbon High (54.563 tokens, 2 min 46 s):
 **la cuota de Gemini 4 se agotó** con Neon, y con ella Carbon e Hydrogen («Individual quota reached… Resets in
-9h36m»). Helium siguió funcionando. En total, ese día la familia Gemini 4 aguantó en torno a 0,9 millones de tokens
-(contando caché) antes de agotarse: **es una cuota más pequeña de lo que suponíamos**, así que Neon y Carbon se
-reservan para revisar y para cuando Claude no tiene cuota.
+9h36m»). Helium siguió funcionando. Antes de agotarse, la familia Gemini 4 había gastado unos 0,65 millones de tokens
+ese día (contando caché) y unos 0,26 millones el día anterior. No sabemos qué ventana se agotó: «9h36m» es más que la
+de 5 horas, así que probablemente la semanal (la app de Antigravity muestra el % de cada una). Las pruebas se hicieron
+con la cuenta del usuario, así que gastaron su cuota real. Conclusión: **es una cuota más pequeña de lo que
+suponíamos**, así que Neon y Carbon se reservan para revisar y para cuando Claude no tiene cuota.
 
 ## Fuentes
 

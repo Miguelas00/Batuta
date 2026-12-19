@@ -318,7 +318,7 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
   que Carbon High con la mitad de tokens y tiempo → **plan B de Opus = Neon High, luego Helium XHigh**. **Fallo
   encontrado**: agy sin cuota sale con código 3 y Batuta no lo reconocía (se paraba en vez de pasar a la siguiente IA).
   Arreglado: `IsQuotaMessage`, el cooldown sale del «Resets in…» del mensaje y la cuota de agy se apunta por grupo
-  (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó con ~0,9 M tokens en un día.
+  (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó tras ~0,65 M tokens ese día (+~0,26 M el anterior), probablemente la ventana semanal: es pequeña; ojo con las pruebas, que gastan la cuota real del usuario.
 - **2026-12-20** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
   verificada (`event: verificacion`, `verified: ok|fallo`, `fixes`), a nombre de la IA y la regla de la edición original
   (no de la que autocorrigió). `batuta ranking [-dias 30]` y `/ranking`: por regla y modelo, llamadas, tokens y tiempo
