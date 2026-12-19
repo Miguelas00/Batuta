@@ -232,7 +232,8 @@ Previsto: `internal/orchestrator/` y `internal/workspace/` (fase 3), `internal/c
 
 ## 7. Estado actual y siguiente paso
 
-**Estado (2026-12-19)**: todo está mergeado en `main` hasta la PR #12 (`81077b3`). No hay ramas abiertas.
+**Estado (2026-12-19)**: todo está mergeado en `main` hasta la PR #18 (`fdd3c01`), incluido el plan de 4 fases
+(avisos de modelos nuevos, `batuta ranking`, tabla de modelos de Artificial Analysis y «pregúntale a Gemini»).
 > Para que esto no quede desfasado, aquí no se escribe «rama actual» ni «pendiente de mergear»: el estado de cada PR
 > se ve en GitHub. La historia detallada está en la bitácora (§9).
 
@@ -251,6 +252,10 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   su `.venv`/`uv`; dependencias al día (Snyk limpio).
 - Distribución preparada (GoReleaser, `release.yml`, `install.sh`), pero **sin ninguna release**. **No crear etiquetas `v*`
   sin que el usuario lo pida.**
+
+**Pendiente inmediato**: repetir la prueba real de «pregúntale a Gemini» (`gemini_para_claude: true`) cuando vuelva la
+cuota de Gemini (se agotó con las pruebas del 2026-12-19; vuelve hacia las 22:52). Las pruebas gastan la cuota real del
+usuario: avisar antes de las que gasten mucho de Gemini 4 y usar Helium para las rutinarias.
 
 **Siguiente paso**: el usuario va a usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez; Claude no
 toca LunaWindow para pruebas: usar repos de prueba en el scratchpad). Después, según lo que vea: `agy acp` (Gemini ~10×
