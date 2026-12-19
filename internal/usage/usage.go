@@ -44,7 +44,17 @@ type Entry struct {
 	DurationMS int64     `json:"duration_ms"`
 	Light      bool      `json:"light,omitempty"`  // modo ligero (sin herramientas)
 	Cached     bool      `json:"cached,omitempty"` // reutilizada de la caché (0 tokens)
+	// Event distingue las entradas que no son llamadas a una IA ("" = llamada).
+	// EventVerify: resultado final de verificar una edición; Target/Rule/Kind son
+	// los de la IA que hizo la edición original, Verified "ok" o "fallo" y Fixes
+	// cuántas autocorrecciones hicieron falta.
+	Event    string `json:"event,omitempty"`
+	Verified string `json:"verified,omitempty"`
+	Fixes    int    `json:"fixes,omitempty"`
 }
+
+// EventVerify: entrada con el resultado de verificar una edición.
+const EventVerify = "verificacion"
 
 // Store gestiona usage.jsonl, quota.json y limits.json.
 type Store struct {

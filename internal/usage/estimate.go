@@ -32,7 +32,7 @@ func (s *Store) CallTokens(t config.Target, light bool) int {
 	var xs []int
 	for i := len(es) - 1; i >= 0 && len(xs) < 30; i-- {
 		e := es[i]
-		if e.OK && !e.Cached && e.Target == t.String() && e.Light == light && e.Tokens > 0 {
+		if e.Event == "" && e.OK && !e.Cached && e.Target == t.String() && e.Light == light && e.Tokens > 0 {
 			xs = append(xs, e.Tokens)
 		}
 	}

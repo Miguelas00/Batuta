@@ -308,6 +308,12 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
+  verificada (`event: verificacion`, `verified: ok|fallo`, `fixes`), a nombre de la IA y la regla de la edición original
+  (no de la que autocorrigió). `batuta ranking [-dias 30]` y `/ranking`: por regla y modelo, llamadas, tokens y tiempo
+  medios y % de ediciones que pasan a la primera. Sugiere (nunca cambia) poner otra IA primero si, con ≥10 ediciones
+  verificadas de cada una, aprueba ≥10 puntos más a la primera o igual (±5) gastando ≤80 % de tokens. Los eventos no
+  cuentan en `/uso` ni en la estimación de gasto.
 - **2026-12-20** — **Plan de 4 fases aprobado** (modelos nuevos, ranking por uso real, tabla de Artificial Analysis, MCP
   «pregúntale a Gemini»). **Fase 1** (`feat/modelos-nuevos`): `internal/modelwatch` guarda la lista de modelos de cada CLI
   (`modelos-<proveedor>.json` en el estado global); la TUI la comprueba en segundo plano al abrirse (como mucho una vez al

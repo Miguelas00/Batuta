@@ -91,7 +91,7 @@ func Summarize(entries []Entry, since time.Time) Stats {
 	// Coste medio real de Claude sin modo ligero, para estimar el ahorro.
 	var heavy, heavyN int
 	for _, e := range entries {
-		if e.OK && !e.Light && providerOf(e.Target) == "claude" {
+		if e.Event == "" && e.OK && !e.Light && providerOf(e.Target) == "claude" {
 			heavy += e.Tokens
 			heavyN++
 		}
@@ -101,6 +101,9 @@ func Summarize(entries []Entry, since time.Time) Stats {
 		baseline = heavy / heavyN
 	}
 	for _, e := range entries {
+		if e.Event != "" {
+			continue // no es una llamada (p.ej. resultado de una verificación)
+		}
 		prov := providerOf(e.Target)
 		st.Total.add(e)
 		get(st.ByProvider, prov).add(e)
