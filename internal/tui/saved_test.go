@@ -97,3 +97,18 @@ func TestPushUndoLimit(t *testing.T) {
 		t.Fatalf("pila %d, referencias %d (máx. %d)", len(m.undo), len(ks), maxUndo)
 	}
 }
+
+func TestAdjuntarSecretos(t *testing.T) {
+	a := testApp(t)
+	env := filepath.Join(a.WorkDir, ".env")
+	os.WriteFile(env, []byte("CLAVE=x\n"), 0o600)
+	m := newModel(a, "dark", nil, nil)
+	nm, _ := m.runCommand("adjuntar", ".env")
+	if len(nm.(model).attachments) != 0 {
+		t.Fatal(".env no se adjunta sin /adjuntar!")
+	}
+	nm, _ = m.runCommand("adjuntar!", ".env")
+	if len(nm.(model).attachments) != 1 {
+		t.Fatal("con /adjuntar! sí")
+	}
+}

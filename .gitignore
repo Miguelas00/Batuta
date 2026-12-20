@@ -12,3 +12,4 @@
 .DS_Store
 # ajustes locales de agentes
 .claude/settings.local.json
+dist/

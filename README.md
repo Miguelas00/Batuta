@@ -18,18 +18,25 @@ automática, y siempre puedes elegir tú. Está pensado sobre todo para **progra
 
 Necesitas `claude` (Claude Code) y/o `agy` (Antigravity) instalados y con sesión iniciada.
 
-Aún no hay ninguna release publicada, así que de momento se instala compilando:
+Con una sola orden (descarga el binario de la última release y comprueba su SHA-256; si aún no hay release y tienes Go,
+lo compila):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh
+```
+
+Si tienes Go, también vale `go install github.com/Miguelas00/FusionIA/cmd/batuta@main` (queda en `~/go/bin`).
+
+Para desarrollar, desde el código:
 
 ```bash
 git clone https://github.com/Miguelas00/FusionIA.git && cd FusionIA
 mise install                                     # instala la versión de Go del proyecto (https://mise.jdx.dev)
 go build -o bin/batuta ./cmd/batuta
 ln -sfn "$PWD/bin/batuta" ~/.local/bin/batuta    # para escribir `batuta` en cualquier carpeta
-batuta providers                                 # comprueba que ve claude y agy, y sus modelos
 ```
 
-Cuando haya una release, también se podrá instalar con `install.sh` (descarga el binario y verifica su SHA-256):
-`curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh`.
+Después, `batuta providers` comprueba que ve `claude` y `agy` y sus modelos.
 
 ## Primeros pasos
 
@@ -171,6 +178,9 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 - **Nunca APIs de pago**: a las CLIs no les llega ninguna clave de API, y Claude solo se usa con la sesión de la
   suscripción (si detecta otra cosa, lo bloquea).
 - **Solo CLIs oficiales**, en tu equipo y con tu sesión: nada de tokens extraídos ni servidores intermedios.
+- **Archivos con claves**: `-f` y `/adjuntar` rechazan los que tienen pinta de secretos (`.env`, `*.pem`, `*.key`, `id_rsa`,
+  `credentials*.json`, `~/.ssh/`…), porque la IA es otro proveedor. Si de verdad quieres mandarlo: `-secretos` o
+  `/adjuntar!`. Ojo: si le pides a la IA que lea un archivo por su cuenta, eso ya depende de la CLI.
 - **Proyectos de confianza**: un repositorio puede traer `.batuta/config.yaml` (con comandos en `verificar:`) o flujos
   en `.batuta/flujos/`. Batuta **no los carga** hasta que los apruebas con `batuta confiar`, que te los enseña antes.
   Lo mismo para usar el `.venv` del proyecto o `uv` al verificar. Si `.batuta/` cambia (p.ej. tras un `git pull`), hay

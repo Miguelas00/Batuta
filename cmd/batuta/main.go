@@ -113,6 +113,7 @@ Uso:
 
 Opciones:
   -f archivo      adjuntar archivo (repetible); la IA lo lee por su cuenta
+  -secretos       permite adjuntar archivos con pinta de claves (.env, *.pem, id_rsa…); por defecto se rechazan
   -provider X     forzar proveedor (claude | agy)
   -model M        forzar modelo (junto con -provider)
   -readonly       modo plan / solo lectura (la IA no edita archivos)
@@ -169,6 +170,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 	quiet := fs.Bool("q", false, "")
 	dry := fs.Bool("dry-run", false, "")
 	timeout := fs.Duration("timeout", 10*time.Minute, "")
+	secrets := fs.Bool("secretos", false, "")
 
 	// Permitir flags antes y después del prompt: batuta "x" -f a.txt
 	var positional []string
@@ -187,6 +189,12 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 	}
 	dryRun = dryRun || *dry
 
+	if !*secrets {
+		if err := app.CheckSecrets(files); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 2
+		}
+	}
 	prompt := strings.TrimSpace(strings.Join(append([]string{*promptFlag}, positional...), " "))
 	if prompt == "" {
 		fmt.Fprintln(os.Stderr, "Falta el prompt. (Sin argumentos, batuta abre la interfaz interactiva.)")
@@ -637,6 +645,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 	yes := fs.Bool("y", false, "")
 	dry := fs.Bool("dry-run", false, "")
 	noCache := fs.Bool("sin-cache", false, "")
+	secrets := fs.Bool("secretos", false, "")
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
@@ -649,6 +658,12 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		}
 		positional = append(positional, rest[0])
 		args = rest[1:]
+	}
+	if !*secrets {
+		if err := app.CheckSecrets(files); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 2
+		}
 	}
 	a, err := app.New(ctx)
 	if err != nil {

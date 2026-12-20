@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# Instala Batuta desde la última release de GitHub (Linux/macOS).
+# Instala Batuta desde la última release de GitHub (Linux/macOS). Si aún no hay
+# ninguna release y tienes Go, lo compila con `go install` desde main.
 # Uso: curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh
 # Variables: BATUTA_VERSION=v0.3.0  BATUTA_BIN_DIR=~/.local/bin
 set -eu
@@ -11,9 +12,21 @@ case "$(uname -m)" in x86_64|amd64) arch=amd64;; aarch64|arm64) arch=arm64;;
   *) echo "Arquitectura no soportada: $(uname -m)" >&2; exit 1;; esac
 ver="${BATUTA_VERSION:-}"
 if [ -z "$ver" ]; then
-  ver=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)
+  ver=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)
 fi
-[ -n "$ver" ] || { echo "No hay ninguna release publicada todavía." >&2; exit 1; }
+if [ -z "$ver" ]; then
+  if command -v go >/dev/null 2>&1; then
+    echo "No hay ninguna release todavía: compilando desde main con go install…"
+    mkdir -p "$dir"
+    GOBIN="$dir" GOTOOLCHAIN=auto go install "github.com/$repo/cmd/batuta@main"
+    echo "✓ Instalado en $dir/batuta"
+    case ":$PATH:" in *":$dir:"*) ;; *) echo "Añade $dir a tu PATH." ;; esac
+    echo "Necesitas 'claude' y/o 'agy' instalados y con sesión iniciada."
+    exit 0
+  fi
+  echo "No hay ninguna release publicada todavía y no tienes Go para compilarlo (https://go.dev/dl)." >&2
+  exit 1
+fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 file="batuta_${ver#v}_${os}_${arch}.tar.gz"
 base="https://github.com/$repo/releases/download/$ver"
