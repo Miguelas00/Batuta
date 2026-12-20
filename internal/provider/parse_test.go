@@ -312,8 +312,12 @@ func TestAgyLimitIsNotQuota(t *testing.T) {
 	if _, err := agy.Parse(out); errors.Is(err, provider.ErrQuota) {
 		t.Fatalf("«context length limit» no es cuota: %v", err)
 	}
-	out = []byte(`{"status":"ERROR","response":"","error":"Please log in to continue"}`)
-	if _, err := agy.Parse(out); !errors.Is(err, provider.ErrAuth) && !provider.IsAuthMessage("Please log in to continue") {
-		t.Logf("aviso: el texto de prueba no es uno de los de sesión reconocidos: %v", err)
+	msg := "not logged in"
+	if !provider.IsAuthMessage(msg) {
+		t.Fatalf("el texto de prueba debe ser uno de los de sesión reconocidos: %q", msg)
+	}
+	out = []byte(`{"status":"ERROR","response":"","error":"` + msg + `"}`)
+	if _, err := agy.Parse(out); !errors.Is(err, provider.ErrAuth) {
+		t.Fatalf("«%s» en el JSON de agy debe dar ErrAuth: %v", msg, err)
 	}
 }
