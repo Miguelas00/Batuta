@@ -20,9 +20,10 @@ const maxReviewDiff = 60_000
 // reviewDiffMsg: diff listo para revisar.
 type reviewDiffMsg struct {
 	diff   string
-	source string // "la última edición" o "los cambios sin commit"
-	focus  string // en qué fijarse (opcional, lo escribe el usuario)
-	auto   bool   // lanzada sola tras una edición verificada
+	source string   // "la última edición" o "los cambios sin commit"
+	focus  string   // en qué fijarse (opcional, lo escribe el usuario)
+	auto   bool     // lanzada sola tras una edición verificada
+	hidden []string // archivos con pinta de claves que no se le enseñan a la IA
 	err    error
 }
 
@@ -50,19 +51,20 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 			src = "los cambios sin commit"
 		}
 		// Nunca mandar a la IA el contenido de archivos con claves (.env, *.pem…).
-		var secret []string
-		if cs, err := s.Changes(); err == nil {
-			var ps []string
-			for _, c := range cs {
-				ps = append(ps, c.Path)
-			}
-			secret = app.SecretPaths(s.Root, ps)
+		cs, err := s.Changes()
+		if err != nil { // sin saber qué cambió, no se puede filtrar: no se manda nada
+			return reviewDiffMsg{err: err}
 		}
+		var ps []string
+		for _, c := range cs {
+			ps = append(ps, c.Path)
+		}
+		secret := app.SecretPaths(s.Root, ps)
 		d, err := s.DiffWithout(secret)
-		if len(secret) > 0 && err == nil {
+		if len(secret) > 0 && err == nil && strings.TrimSpace(d) != "" {
 			d += "\n[Batuta no incluye los cambios de " + strings.Join(secret, ", ") + ": parecen tener claves.]\n"
 		}
-		return reviewDiffMsg{diff: d, source: src, focus: focus, auto: auto, err: err}
+		return reviewDiffMsg{diff: d, source: src, focus: focus, auto: auto, hidden: secret, err: err}
 	}
 	cmds := tea.Batch(work, m.spin.Tick)
 	if echo == "" {
@@ -77,8 +79,11 @@ func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + r.err.Error())))
 	}
-	if strings.TrimSpace(r.diff) == "" {
-		if r.auto {
+	if strings.TrimSpace(r.diff) == "" { // nada que mandar: no se gasta una llamada
+		switch {
+		case len(r.hidden) > 0:
+			return m, tea.Println(m.wrap(stWarn.Render("  ⚠ Solo cambiaron archivos con pinta de claves (" + strings.Join(r.hidden, ", ") + "): no se los enseño a la IA.")))
+		case r.auto:
 			return m, nil
 		}
 		return m, tea.Println(m.wrap(stDim.Render("  No hay cambios que revisar.")))

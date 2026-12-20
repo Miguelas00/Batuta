@@ -79,3 +79,12 @@ func TestReviewIsFresh(t *testing.T) {
 		t.Fatalf("el resultado de la revisión debe llegar como contexto: %q", ctx)
 	}
 }
+
+// Si solo cambió un archivo con claves, no se llama a la IA.
+func TestReviewOnlySecretNoCall(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	nm, _ := m.handleReviewDiff(reviewDiffMsg{diff: "", hidden: []string{".env"}})
+	if nm.(model).busy {
+		t.Fatal("no debe lanzar ninguna revisión")
+	}
+}

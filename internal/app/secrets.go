@@ -15,7 +15,11 @@ var secretNames = []string{".netrc", ".npmrc", ".pypirc", ".git-credentials", ".
 var secretGlobs = []string{"*.pem", "*.key", "*.p12", "*.p8", "*.pfx", "*.ppk", "*.kdbx", "*.keystore", "*.jks",
 	"id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*credentials*.json", "*service*account*.json", "*secret*",
 	"*.tfvars", "*.tfstate*"}
-var secretDirs = []string{".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "gcloud", "gh"}
+var secretDirs = []string{".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure"}
+
+// secretSubpaths: carpetas con credenciales que solo cuentan con su ruta completa
+// (una carpeta suelta «gh/» o «gcloud/» en un proyecto no tiene nada que ver).
+var secretSubpaths = []string{"/.config/gh/", "/.config/gcloud/"}
 
 // IsSecretFile dice si path parece un archivo con secretos (.env, claves…).
 // Mira también adónde apunta si es un enlace simbólico (notas.txt → .env).
@@ -58,6 +62,12 @@ func looksSecret(path string) bool {
 	}
 	for _, g := range secretGlobs {
 		if ok, _ := filepath.Match(g, base); ok && !strings.HasSuffix(base, ".pub") {
+			return true
+		}
+	}
+	slashDir := filepath.ToSlash(filepath.Dir(path)) + "/"
+	for _, sp := range secretSubpaths {
+		if strings.Contains(slashDir, sp) {
 			return true
 		}
 	}
