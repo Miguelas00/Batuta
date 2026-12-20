@@ -82,6 +82,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
 | Confianza en proyectos | `batuta confiar` aprueba un proyecto (con o sin `.batuta/`); se guarda el hash de `.batuta/` (o `sin-archivos`) | Un repo ajeno no ejecuta su `.venv`, `uv` ni `verificar:` sin permiso. Si `.batuta/` cambia o aparece, hay que volver a aprobar. Sin aprobar no se usa `python` global si hay `.venv`: daría fallos falsos que la IA intentaría «arreglar». |
+| Releases | Etiqueta `vX.Y.Z` → `release.yml` (tests sin permisos de escritura, luego GoReleaser con versión fija). **Nunca reutilizar un número**: siempre uno nuevo (v0.3.1, v0.3.2…) | El proxy de módulos de Go guarda cada versión para siempre: mover una etiqueta haría que `go install …@latest` diera el código viejo y errores de checksum. |
 | Seguridad de ejecución | Nunca `sh -c`; argumentos directos; límite de salida; timeouts; sin `--dangerously-skip-permissions` por defecto | Evitar inyección de comandos y procesos descontrolados. |
 
 ---
@@ -269,15 +270,16 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Primera release: v0.3.0** (2026-12-20, 6 plataformas + `checksums.txt`); `install.sh` con `curl` probado. **No crear
-  etiquetas `v*` sin que el usuario lo pida.**
+- **Release actual: v0.3.1** (2026-12-20, 6 plataformas + `checksums.txt`; la v0.3.0 se borró). `install.sh` con `curl`
+  probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
+  `v*` sin que el usuario lo pida.**
 
 **Pendiente inmediato**: nada. Las pruebas gastan la cuota real del usuario: avisar antes de las que gasten mucho de
 Gemini 4 y usar Helium para las rutinarias.
 
 **Siguiente paso**: el usuario va a usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez; Claude no
 toca LunaWindow para pruebas: usar repos de prueba en el scratchpad). Después, según lo que vea: `agy acp` (Gemini ~10×
-más rápido), primera release v0.3.0, o arreglar lo que haya apuntado. Vigilar la cuota de Neon/Carbon en la app de
+más rápido), otra release, o arreglar lo que haya apuntado. Vigilar la cuota de Neon/Carbon en la app de
 Antigravity. Más ideas en [ROADMAP.md](ROADMAP.md).
 
 **Forma de trabajar acordada con el usuario** (respetarla en los próximos chats):
@@ -340,6 +342,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
   fallido en repo sin commits no deja archivos en el índice; `/deshacer` restaura antes de mover HEAD; la caché borra lo
   caducado al abrir; `batuta uso -dias` ≥ 1; `Thousands` con negativos. Actions a Node 24 (checkout v7, setup-go v7,
   goreleaser-action v7) con SHA fijado.
+- **2026-12-20** — **Release v0.3.1** con los casos borde (#34) y el README (#33); borradas la release y la etiqueta v0.3.0
+  (el usuario pidió republicar con el mismo número; no se hizo porque el proxy de Go ya guardaba v0.3.0). Actions con
+  Node 24. Regla «Proteger main» en GitHub. Batuta instalado en `~/.local/bin` con `install.sh`.
 - **2026-12-20** — **Release v0.3.0**: mergeadas las 3 PR de la auditoría (#29-#31) y publicada la primera release con
   GoReleaser v2.20.6 (test 30 s, release 57 s). `curl … install.sh | sh` instala `batuta 0.3.0`.
 - **2026-12-20** — **Auditoría, PR 3 (fallos y release)** (`fix/auditoria-bugs`): `.venv` con ruta absoluta (monorepos);
