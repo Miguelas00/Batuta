@@ -49,7 +49,19 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 			}
 			src = "los cambios sin commit"
 		}
-		d, err := s.Diff()
+		// Nunca mandar a la IA el contenido de archivos con claves (.env, *.pem…).
+		var secret []string
+		if cs, err := s.Changes(); err == nil {
+			var ps []string
+			for _, c := range cs {
+				ps = append(ps, c.Path)
+			}
+			secret = app.SecretPaths(s.Root, ps)
+		}
+		d, err := s.DiffWithout(secret)
+		if len(secret) > 0 && err == nil {
+			d += "\n[Batuta no incluye los cambios de " + strings.Join(secret, ", ") + ": parecen tener claves.]\n"
+		}
 		return reviewDiffMsg{diff: d, source: src, focus: focus, auto: auto, err: err}
 	}
 	cmds := tea.Batch(work, m.spin.Tick)

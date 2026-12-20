@@ -186,6 +186,9 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
   comandos usaría y te pide `batuta confiar`, que te los muestra antes de aprobar. Lo mismo para `.batuta/config.yaml`
   (con comandos en `verificar:`), los flujos de `.batuta/flujos/` y el `.venv` o `uv` del proyecto. Si `.batuta/` cambia (p.ej. tras un `git pull`), hay
   que volver a aprobarlo. `batuta confiar quitar` revoca la aprobación.
+- **Las IAs no ejecutan comandos**: Claude va sin terminal y Gemini sin ningún comando permitido; los pasos que no editan
+  van en solo lectura. En un proyecto sin aprobar, Claude no carga su `.claude/settings.json` ni su `.mcp.json`.
+- `/revisar` y el commit automático nunca mandan a la IA ni commitean archivos con pinta de claves.
 - Los procesos se lanzan sin shell, con límites de tiempo y de salida.
 
 ## Más documentación

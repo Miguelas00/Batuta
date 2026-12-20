@@ -56,11 +56,11 @@ func Execute(ctx context.Context, a *app.App, p *Plan, h Hooks) (*Run, error) {
 	if _, err := p.order(); err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(a.WorkDir, ".batuta", "runs", time.Now().Format("20060102-150405")+"-"+slug(p.Goal))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := runDir(a.WorkDir, time.Now().Format("20060102-150405")+"-"+slug(p.Goal))
+	if err != nil {
 		return nil, err
 	}
-	_ = os.WriteFile(filepath.Join(dir, "plan.md"), []byte(p.Markdown()), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "plan.md"), []byte(p.Markdown()), 0o600)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -130,7 +130,8 @@ func ready(s *Step, outputs map[string]StepResult) bool {
 
 // runStep lanza un paso y guarda su salida.
 func runStep(ctx context.Context, a *app.App, p *Plan, i int, s *Step, prompt, dir string, h Hooks) StepResult {
-	task := app.Task{Prompt: s.Prompt, FullPrompt: prompt, AllowEdits: s.Edits, Light: s.Light(), Cacheable: !p.NoCache}
+	// Los pasos que no editan van en solo lectura (modo plan de cada CLI).
+	task := app.Task{Prompt: s.Prompt, FullPrompt: prompt, AllowEdits: s.Edits, ReadOnly: !s.Edits, Light: s.Light(), Cacheable: !p.NoCache}
 	if task.Light && a.Cfg.LightModeOn() {
 		// Todo lo que necesita va en el prompt: carpeta vacía (sin CLAUDE.md ni
 		// AGENTS.md del proyecto) y sin herramientas. Mucho más barato.
@@ -163,7 +164,7 @@ func runStep(ctx context.Context, a *app.App, p *Plan, i int, s *Step, prompt, d
 	r := StepResult{Step: s, Res: res, Err: err}
 	if err == nil {
 		r.File = filepath.Join(dir, fmt.Sprintf("%02d-%s.md", i+1, slug(s.ID)))
-		_ = os.WriteFile(r.File, []byte(res.Text), 0o644)
+		_ = os.WriteFile(r.File, []byte(res.Text), 0o600)
 	}
 	return r
 }
@@ -246,4 +247,26 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
+}
+
+// runDir crea .batuta/runs/<nombre> (0700) sin seguir enlaces simbólicos: un
+// repo podría traer .batuta o .batuta/runs apuntando fuera del proyecto.
+func runDir(workDir, name string) (string, error) {
+	cur := workDir
+	for _, part := range []string{".batuta", "runs"} {
+		cur = filepath.Join(cur, part)
+		st, err := os.Lstat(cur)
+		switch {
+		case os.IsNotExist(err):
+			if err := os.Mkdir(cur, 0o700); err != nil {
+				return "", err
+			}
+		case err != nil:
+			return "", err
+		case st.Mode()&os.ModeSymlink != 0 || !st.IsDir():
+			return "", fmt.Errorf("%s es un enlace simbólico o no es una carpeta: no escribo ahí", cur)
+		}
+	}
+	dir := filepath.Join(cur, name)
+	return dir, os.Mkdir(dir, 0o700)
 }

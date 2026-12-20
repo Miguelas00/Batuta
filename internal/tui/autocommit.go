@@ -77,6 +77,13 @@ func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 
 // autoCommit hace el commit de la edición (snap → after) si nadie más ha tocado esos archivos.
 func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, cs []gitsafe.Change, request string) (hash, msg string, dirty, touched []string, err error) {
+	var ps []string
+	for _, c := range cs {
+		ps = append(ps, c.Path)
+	}
+	if secret := app.SecretPaths(snap.Root, ps); len(secret) > 0 {
+		return "", "", nil, nil, fmt.Errorf("%s parece tener claves: no hago commit ni se lo enseño a la IA", strings.Join(secret, ", "))
+	}
 	if dirty, err = snap.DirtyBefore(cs); err != nil || len(dirty) > 0 {
 		return
 	}
