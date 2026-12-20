@@ -219,7 +219,11 @@ func pythonChecks(dir string, trusted bool) []Check {
 	cmd := append([]string{py}, tests...)
 	c := Check{Label: strings.Join(cmd, " "), Cmd: cmd}
 	if py != "python" { // absoluta: exec no resuelve rutas relativas contra cmd.Dir (monorepos)
-		c.Cmd = append([]string{filepath.Join(dir, py)}, tests...)
+		abs, err := filepath.Abs(filepath.Join(dir, py))
+		if err != nil {
+			abs = filepath.Join(dir, py)
+		}
+		c.Cmd = append([]string{abs}, tests...)
 	}
 	return []Check{c}
 }

@@ -187,6 +187,9 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		return nil, fmt.Errorf("no pude preparar los adjuntos: %w", err)
 	}
 	defer cleanup()
+	if prompt != req.Prompt {
+		req.CachePrompt = req.Prompt // las rutas temporales cambian cada vez: la caché usa las originales
+	}
 	req.AddDirs, req.Prompt = dirs, prompt
 	// Mapa del proyecto para agy al editar (solo si agy está en la cadena).
 	if a.Cfg.RepoMapOn() && t.AllowEdits && !t.ReadOnly && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "agy" }) {

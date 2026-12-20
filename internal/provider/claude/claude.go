@@ -46,7 +46,14 @@ func (c *Claude) checkSubscription(ctx context.Context) error {
 	}
 	// Fuera del proyecto: un .claude/settings.json de un repo ajeno no debe
 	// influir (apiKeyHelper, env…).
-	out, err := provider.Exec(ctx, os.TempDir(), "", bin, "auth", "status")
+	// Carpeta propia (0700), no /tmp compartido: otro usuario del equipo podría
+	// dejar ahí un .claude/settings.json.
+	tmp, err := os.MkdirTemp("", "batuta-check-")
+	if err != nil {
+		return fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
+	}
+	defer os.RemoveAll(tmp)
+	out, err := provider.Exec(ctx, tmp, "", bin, "auth", "status")
 	if err != nil {
 		if ctx.Err() != nil { // cancelado (Esc, tiempo): no apuntarlo, se reintenta
 			return fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
@@ -183,7 +190,12 @@ func args(req provider.Request, format string) []string {
 		// comandos y perdería turnos. Batuta verifica después (ver provider.EditRules).
 		// No se usa --allowedTools "Bash(go test:*)": el prefijo admite cualquier opción
 		// (p.ej. `go test -exec <programa>`), y eso ejecutaría lo que la IA quisiera.
-		a = append(a, "--permission-mode", "acceptEdits", "--disallowedTools", "Bash")
+		a = append(a, "--permission-mode", "acceptEdits")
+	}
+	// Nunca terminal, en ningún modo (también en `batuta "…"` sin -readonly):
+	// unos permisos «allow» globales del usuario no deben dársela.
+	if !req.Light { // en modo ligero ya va sin ninguna herramienta (--tools "")
+		a = append(a, "--disallowedTools", "Bash")
 	}
 	if req.JSONSchema != "" {
 		a = append(a, "--json-schema", req.JSONSchema)

@@ -32,7 +32,10 @@ type Request struct {
 	Light bool
 	// Cacheable: se puede reutilizar una respuesta idéntica (pasos de planes).
 	Cacheable bool
-	Files     []string // adjuntos (solo para la clave de caché; la IA los lee del disco)
+	// CachePrompt: si no está vacío, la caché usa este texto en vez de Prompt
+	// (el prompt original, antes de cambiar rutas por copias temporales).
+	CachePrompt string
+	Files       []string // adjuntos (solo para la clave de caché; la IA los lee del disco)
 	// Minimal: sin skills, comandos ni servidores MCP del usuario (solo Claude;
 	// ver claude_extras).
 	Minimal bool

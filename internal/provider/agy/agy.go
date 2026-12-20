@@ -30,7 +30,12 @@ func (a *Agy) Name() string { return "agy" }
 func (a *Agy) Available(ctx context.Context) error { return provider.LookPath(bin) }
 
 func (a *Agy) Models(ctx context.Context) ([]provider.Model, error) {
-	out, err := provider.Exec(ctx, os.TempDir(), "", bin, "models") // fuera del proyecto
+	tmp, err := os.MkdirTemp("", "batuta-check-") // fuera del proyecto y de /tmp compartido
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	out, err := provider.Exec(ctx, tmp, "", bin, "models")
 	if err != nil {
 		return nil, err
 	}

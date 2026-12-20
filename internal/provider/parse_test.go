@@ -321,3 +321,10 @@ func TestAgyLimitIsNotQuota(t *testing.T) {
 		t.Fatalf("«%s» en el JSON de agy debe dar ErrAuth: %v", msg, err)
 	}
 }
+
+func TestClaudeNeverBash(t *testing.T) {
+	a := strings.Join(claude.ArgsForTest(provider.Request{Prompt: "hola"}, "json"), " ")
+	if !strings.Contains(a, "--disallowedTools Bash") {
+		t.Fatalf("sin editar ni solo lectura, Claude tampoco debe tener terminal: %s", a)
+	}
+}

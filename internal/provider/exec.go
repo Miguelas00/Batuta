@@ -74,13 +74,10 @@ func ExecLines(ctx context.Context, dir string, stdin string, onLine func([]byte
 		_ = cmd.Process.Kill()
 	}
 	runErr := cmd.Wait()
-	if err := runError(ctx, name, runErr, errb.String(), string(last)); err != nil {
-		return err
-	}
-	if scanErr != nil { // una línea de más de 32 MiB: la respuesta llegó incompleta
+	if scanErr != nil && ctx.Err() == nil { // una línea de más de 32 MiB: este es el motivo, no el «killed»
 		return fmt.Errorf("%s: no pude leer la respuesta entera: %w", name, scanErr)
 	}
-	return nil
+	return runError(ctx, name, runErr, errb.String(), string(last))
 }
 
 // runError traduce el resultado de un proceso a los errores de Batuta.
