@@ -31,16 +31,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/modelwatch"
-	"github.com/Miguelas00/FusionIA/internal/orchestrator"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/trust"
-	"github.com/Miguelas00/FusionIA/internal/tui"
-	"github.com/Miguelas00/FusionIA/internal/usage"
-	"github.com/Miguelas00/FusionIA/internal/verify"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/modelwatch"
+	"github.com/Miguelas00/Batuta/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/trust"
+	"github.com/Miguelas00/Batuta/internal/tui"
+	"github.com/Miguelas00/Batuta/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 func main() {

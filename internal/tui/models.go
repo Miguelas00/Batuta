@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 // modelNewsMsg: novedades de modelos (comprobación en segundo plano al abrir).

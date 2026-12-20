@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 func TestClassify(t *testing.T) {

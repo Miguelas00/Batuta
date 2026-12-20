@@ -14,8 +14,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/router"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/router"
 )
 
 // MaxSteps: más pasos = más llamadas = más cuota. Se limita a propósito.

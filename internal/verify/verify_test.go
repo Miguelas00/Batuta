@@ -220,3 +220,12 @@ func TestTailBuffer(t *testing.T) {
 		t.Fatalf("%q", b.String())
 	}
 }
+
+func TestConfiguredUntrusted(t *testing.T) {
+	if cs := Configured([]string{"make"}, false); len(cs) != 1 || cs[0].Blocked == "" {
+		t.Fatalf("sin aprobar, `verificar:` también se bloquea: %+v", cs)
+	}
+	if cs := Configured([]string{"make"}, true); cs[0].Blocked != "" {
+		t.Fatal("aprobado, se ejecuta")
+	}
+}

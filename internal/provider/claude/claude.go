@@ -6,11 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 const bin = "claude"
@@ -43,7 +44,9 @@ func (c *Claude) checkSubscription(ctx context.Context) error {
 	if c.subChecked {
 		return c.subErr
 	}
-	out, err := provider.Exec(ctx, "", "", bin, "auth", "status")
+	// Fuera del proyecto: un .claude/settings.json de un repo ajeno no debe
+	// influir (apiKeyHelper, env…).
+	out, err := provider.Exec(ctx, os.TempDir(), "", bin, "auth", "status")
 	if err != nil {
 		if ctx.Err() != nil { // cancelado (Esc, tiempo): no apuntarlo, se reintenta
 			return fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
@@ -94,6 +97,9 @@ func (c *Claude) Run(ctx context.Context, req provider.Request) (*provider.Respo
 
 // RunStream es Run pero avisando de cada trozo de respuesta según llega.
 func (c *Claude) RunStream(ctx context.Context, req provider.Request, onEvent func(provider.Event)) (*provider.Response, error) {
+	if err := provider.CheckArgs(req); err != nil {
+		return nil, err
+	}
 	if err := c.Available(ctx); err != nil {
 		return nil, err
 	}

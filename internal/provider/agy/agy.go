@@ -11,11 +11,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/repomap"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/repomap"
 )
 
 const bin = "agy"
@@ -29,7 +30,7 @@ func (a *Agy) Name() string { return "agy" }
 func (a *Agy) Available(ctx context.Context) error { return provider.LookPath(bin) }
 
 func (a *Agy) Models(ctx context.Context) ([]provider.Model, error) {
-	out, err := provider.Exec(ctx, "", "", bin, "models")
+	out, err := provider.Exec(ctx, os.TempDir(), "", bin, "models") // fuera del proyecto
 	if err != nil {
 		return nil, err
 	}
@@ -37,6 +38,9 @@ func (a *Agy) Models(ctx context.Context) ([]provider.Model, error) {
 }
 
 func (a *Agy) Run(ctx context.Context, req provider.Request) (*provider.Response, error) {
+	if err := provider.CheckArgs(req); err != nil {
+		return nil, err
+	}
 	ctx, cancel := withTimeout(ctx, req.Timeout)
 	defer cancel()
 	start := time.Now()
@@ -60,6 +64,9 @@ func (a *Agy) Run(ctx context.Context, req provider.Request) (*provider.Response
 
 // RunStream es Run pero avisando de cada trozo de respuesta según llega.
 func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(provider.Event)) (*provider.Response, error) {
+	if err := provider.CheckArgs(req); err != nil {
+		return nil, err
+	}
 	ctx, cancel := withTimeout(ctx, req.Timeout)
 	defer cancel()
 	start := time.Now()
@@ -115,7 +122,8 @@ func fullPrompt(req provider.Request) string {
 
 // maxArgPrompt: Linux no admite un argumento de más de 128 KiB
 // (MAX_ARG_STRLEN); con margen, a partir de aquí el prompt va en un archivo.
-const maxArgPrompt = 100 << 10
+// En Windows la línea de órdenes entera no puede pasar de 32 KiB.
+var maxArgPrompt = map[bool]int{false: 100 << 10, true: 24 << 10}[runtime.GOOS == "windows"]
 
 // argsSpill es args, pero si el prompt no cabe en un argumento lo escribe en
 // un archivo (0600) dentro de una carpeta temporal propia (0700), que es lo
@@ -154,8 +162,9 @@ func argsWith(req provider.Request, format, prompt string) []string {
 		a = append(a, "--mode", "plan")
 	}
 	if req.AllowEdits && !req.ReadOnly {
-		a = append(a, "--mode", "accept-edits", "--settings", safeSettings)
+		a = append(a, "--mode", "accept-edits")
 	}
+	a = append(a, "--settings", safeSettings) // siempre: ningún comando de terminal, en ningún modo
 	if req.JSONSchema != "" {
 		a = append(a, "--json-schema", req.JSONSchema)
 	}

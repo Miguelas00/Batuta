@@ -14,7 +14,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/atomicfile"
+	"github.com/Miguelas00/Batuta/internal/atomicfile"
 )
 
 // Interval: como mucho una comprobación al día por proveedor.

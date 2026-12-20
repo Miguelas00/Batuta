@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 // QuotaChecker es lo que el router necesita saber de las cuotas.

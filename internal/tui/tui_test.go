@@ -8,13 +8,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/orchestrator"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/usage"
-	"github.com/Miguelas00/FusionIA/internal/verify"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 func testApp(t *testing.T) *app.App {

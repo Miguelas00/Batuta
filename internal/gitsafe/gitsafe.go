@@ -168,6 +168,16 @@ func (s Snapshot) Diff() (string, error) {
 	return git(s.Root, nil, "diff", "--no-renames", "--color=never", s.Tree, now.Tree)
 }
 
+// DiffPaths es el diff entre la foto y to, solo de las rutas de cs (lo que
+// tocó la IA). Nada de lo demás del árbol (p.ej. un .env que creó un test).
+func (s Snapshot) DiffPaths(to Snapshot, cs []Change) (string, error) {
+	if len(cs) == 0 {
+		return "", nil
+	}
+	args := append([]string{"--literal-pathspecs", "diff", "--no-renames", "--color=never", s.Tree, to.Tree, "--"}, paths(cs)...)
+	return git(s.Root, nil, args...)
+}
+
 // Restore devuelve el proyecto al estado de la foto: borra lo nuevo y
 // recupera lo modificado o borrado. Devuelve las rutas tocadas.
 func (s Snapshot) Restore() ([]string, error) {
@@ -176,18 +186,25 @@ func (s Snapshot) Restore() ([]string, error) {
 		return nil, err
 	}
 	var touched []string
+	// Dos pasadas: primero se borra lo nuevo y luego se recupera lo demás. Así,
+	// si la IA convirtió un archivo en carpeta (a → a/b), «a» se puede restaurar.
 	for _, c := range changes {
+		if c.Status != 'A' {
+			continue
+		}
 		full := filepath.Join(s.Root, c.Path)
-		switch c.Status {
-		case 'A':
-			if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
-				return touched, err
-			}
-			removeEmptyParents(s.Root, filepath.Dir(full))
-		default:
-			if _, err := git(s.Root, nil, "--literal-pathspecs", "restore", "--source="+s.Tree, "--worktree", "--", c.Path); err != nil {
-				return touched, err
-			}
+		if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
+			return touched, err
+		}
+		removeEmptyParents(s.Root, filepath.Dir(full))
+		touched = append(touched, c.Path)
+	}
+	for _, c := range changes {
+		if c.Status == 'A' {
+			continue
+		}
+		if _, err := git(s.Root, nil, "--literal-pathspecs", "restore", "--source="+s.Tree, "--worktree", "--", c.Path); err != nil {
+			return touched, err
 		}
 		touched = append(touched, c.Path)
 	}

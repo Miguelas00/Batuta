@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 // KindLabels: nombres en español de los tipos de tarea (para los informes).

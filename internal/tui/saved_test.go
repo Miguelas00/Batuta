@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 )
 
 // run ejecuta el comando en segundo plano de un tea.Cmd y devuelve el modelo actualizado.

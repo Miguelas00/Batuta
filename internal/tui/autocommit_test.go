@@ -9,8 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/verify"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {

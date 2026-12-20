@@ -9,6 +9,8 @@ package provider
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -131,3 +133,14 @@ var (
 const EditRules = "\n\n[Reglas de Batuta: edita los archivos directamente con tus herramientas de leer y editar archivos. " +
 	"NO ejecutes comandos de terminal (no tienes permiso): Batuta compilará y ejecutará los tests por ti al terminar y, " +
 	"si algo falla, te devolverá el error. Al acabar, resume en 1-2 frases qué cambiaste.]"
+
+// CheckArgs rechaza un modelo o una sesión que empiecen por «-»: irían como
+// valor de --model/--resume y la CLI podría leerlos como otra opción.
+func CheckArgs(req Request) error {
+	for _, v := range []string{req.Model, req.SessionID} {
+		if strings.HasPrefix(v, "-") {
+			return fmt.Errorf("valor no válido para la CLI: %q", v)
+		}
+	}
+	return nil
+}

@@ -53,7 +53,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 
 | Decisión | Elección | Motivo |
 |---|---|---|
-| Nombre | **Batuta** (comando `batuta`) | La batuta del director: dirige varias IAs como una orquesta. El repo sigue llamándose FusionIA (renombrarlo es cosa del dueño; GitHub redirige). |
+| Nombre | **Batuta** (comando `batuta`) | La batuta del director: dirige varias IAs como una orquesta. El repo se llama Batuta desde el 2026-12-20 (antes FusionIA; GitHub redirige los enlaces viejos). Módulo de Go: `github.com/Miguelas00/Batuta`. |
 | Forma de trabajar | **Rama + PR por fase**, demo grabada, visto bueno antes de seguir | El usuario aprueba cada fase; checkpoints visuales a mitad de las fases grandes. Ver PLAN.md. |
 | Lenguaje | **Go** | Binario único sin runtime (fácil de distribuir), rápido, concurrencia nativa (goroutines para varias IAs en paralelo), tipado y memoria segura, biblioteca estándar muy completa. |
 | TUI (fase 2) | **Bubble Tea + Lip Gloss + Bubbles + Glamour** (charmbracelet) | El estándar en Go para TUIs modernas tipo Claude Code / agy; Glamour renderiza markdown. |
@@ -336,6 +336,14 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Segunda auditoría** (`fix/auditoria-2`) y **repo renombrado a Batuta** (módulo `github.com/Miguelas00/Batuta`;
+  `/recompilar` acepta los dos nombres). Autocommit: Helium solo ve el diff de los archivos de la IA (`DiffPaths`). AutoPlan:
+  una respuesta ilegible o un plan no válido se borran de la caché y el 2.º intento pregunta de verdad. `claude auth status`
+  y `agy models` en una carpeta temporal. Sin aprobar, también se bloquea `verificar:` de la config global; `/recompilar`
+  exige proyecto aprobado y el `go.mod` de Batuta. agy siempre con `--settings` sin comandos; `/editar off` pasa solo lectura
+  de verdad (probado con Haiku en modo plan: contesta y lee igual, ~68k tokens). Adjuntos de fuera del proyecto siempre
+  copiados a una carpeta temporal. `ExecLines` avisa de líneas > 32 MiB, `Restore` en dos pasadas, `CheckArgs`, límite
+  de 24 KiB en Windows.
 - **2026-12-20** — **Casos borde de la auditoría** (`fix/casos-borde`): verify sigue con Python/Make si `package.json` no
   tiene tests y guarda solo el último MiB de salida; agy con prompts > 100 KiB los lee de un archivo 0600 en una carpeta
   temporal propia (`--add-dir` solo a ella; probado con Helium Low en modo normal y plan: OK, ~80k tokens); autocommit

@@ -8,7 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 )
 
 const (

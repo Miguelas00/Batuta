@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/provider/agy"
-	"github.com/Miguelas00/FusionIA/internal/provider/claude"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/provider/agy"
+	"github.com/Miguelas00/Batuta/internal/provider/claude"
 )
 
 // Fixtures recortados de salidas reales (2026-11-19).

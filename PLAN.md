@@ -28,7 +28,7 @@ periódicamente para cambiar cosas, y un **nombre**.
 ## Fase 0.5 — Nombre: **Batuta** (elegido)
 - Renombrar binario (`cmd/batuta`), textos, README, CONTEXT_IA, carpeta local de datos (`.batuta/`).
 - Copiar este plan de ataque al repo (`PLAN.md`, enlazado desde `CONTEXT_IA.md`) para que tu amigo lo vea.
-- El repo en GitHub y el module path (`github.com/Miguelas00/FusionIA`) solo cambian si el dueño
+- El repo en GitHub y el module path (`github.com/Miguelas00/Batuta`) solo cambian si el dueño
   (Miguelas00) renombra el repo; GitHub redirige el nombre viejo.
 
 ## Fase 1 — Núcleo: configuración, router y control manual
