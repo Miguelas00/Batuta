@@ -42,7 +42,7 @@ func loadUndo(dir string) []undoEntry {
 	}
 	var us []undoEntry
 	for _, k := range ks {
-		us = append(us, undoEntry{snap: k.Snap, label: k.Label, files: k.Files, ref: k.Name})
+		us = append(us, undoEntry{snap: k.Snap, label: k.Label, files: k.Files, ref: k.Name, commit: k.Commit})
 	}
 	return us
 }

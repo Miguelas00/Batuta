@@ -114,6 +114,9 @@ Dentro de un repositorio git, el modo editar viene activado:
 - `/revisar` manda el último cambio a Gemini Neon para que busque fallos, sin poder editar. Con
   `revisar_tras_editar: true` lo hace solo tras cada edición verificada.
 - Cada edición verificada cuenta para `batuta ranking`.
+- **Commit automático** (opcional, `autocommit: true`): tras cada edición que pasa la verificación, Batuta hace un commit
+  con solo los archivos que cambió la IA y un mensaje escrito por Gemini Helium Low. Nunca hace push, no mezcla lo que
+  tengas en el índice, no lo hace si esos archivos ya tenían cambios tuyos, y `/deshacer` quita también el commit.
 
 ## Trabajos de varios pasos
 
@@ -164,6 +167,7 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 | `autocorregir` | `2` | intentos para que la IA arregle sola un fallo de verificación |
 | `revisar_tras_editar` | `false` | revisar sola cada edición verificada |
 | `modo_ligero` | `true` | tareas de solo texto sin herramientas |
+| `autocommit` | `false` | commit automático de cada edición verificada (sin push) |
 | `mapa_repo` | `true` | pasar a Gemini el mapa del proyecto al empezar una edición |
 | `claude_extras` | `minimo` | `minimo`: Claude sin tus skills ni MCP (~12k tokens menos por llamada); `todo`: con ellos |
 | `parar_al` | `95` | % de la cuota de Claude a partir del cual deja de usarlo |

@@ -36,8 +36,10 @@ type Kept struct {
 	Name  string
 	Label string
 	Files int
-	Time  time.Time
-	Snap  Snapshot
+	// Commit: commit automático hecho tras esta edición ("" si no hubo).
+	Commit string
+	Time   time.Time
+	Snap   Snapshot
 }
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -49,6 +51,11 @@ func ValidName(name string) bool {
 
 // Keep guarda la foto s con un nombre (sobrescribe la que tuviera ese nombre).
 func Keep(s Snapshot, kind, name, label string, files int) error {
+	return KeepCommit(s, kind, name, label, files, "")
+}
+
+// KeepCommit es Keep apuntando además el commit automático de la edición.
+func KeepCommit(s Snapshot, kind, name, label string, files int, commit string) error {
 	if !ValidName(name) {
 		return fmt.Errorf("nombre no válido: %q (usa letras, números, «-», «_» o «.»)", name)
 	}
@@ -56,6 +63,9 @@ func Keep(s Snapshot, kind, name, label string, files int) error {
 		label = name
 	}
 	msg := fmt.Sprintf("%s\n\narchivos: %d\n", strings.ReplaceAll(label, "\x00", ""), files)
+	if commit != "" {
+		msg += "commit: " + commit + "\n"
+	}
 	commit, err := git(s.Root, botEnv, "commit-tree", s.Tree, "-m", msg)
 	if err != nil {
 		return err
@@ -84,7 +94,14 @@ func List(dir, kind string) ([]Kept, error) {
 		unix, _ := strconv.ParseInt(f[1], 10, 64)
 		subject, body, _ := strings.Cut(strings.TrimSpace(f[3]), "\n")
 		k := Kept{Name: f[0], Label: subject, Time: time.Unix(unix, 0), Snap: Snapshot{Root: root, Tree: f[2]}}
-		_, _ = fmt.Sscanf(strings.TrimSpace(body), "archivos: %d", &k.Files)
+		for _, l := range strings.Split(body, "\n") {
+			l = strings.TrimSpace(l)
+			if v, ok := strings.CutPrefix(l, "archivos: "); ok {
+				k.Files, _ = strconv.Atoi(v)
+			} else if v, ok := strings.CutPrefix(l, "commit: "); ok {
+				k.Commit = v
+			}
+		}
 		ks = append(ks, k)
 	}
 	sort.SliceStable(ks, func(i, j int) bool {

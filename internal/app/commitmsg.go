@@ -1,0 +1,57 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/FusionIA/internal/router"
+)
+
+// CommitRule: «regla» con la que se apuntan los mensajes de commit automático.
+const CommitRule = "autocommit"
+
+// commitDiffMax: caracteres del diff que ve la IA para escribir el mensaje.
+const commitDiffMax = 8000
+
+// CommitMessage pide a una IA barata (Gemini Helium Low por defecto) una línea
+// de mensaje de commit para el diff. Si falla, usa fallback.
+func (a *App) CommitMessage(ctx context.Context, request, diff, fallback string) string {
+	targets := a.Cfg.AutoCommitUse
+	if len(targets) == 0 {
+		targets = []config.Target{{Provider: "agy", Model: "gemini-helium-low"}}
+	}
+	if len(diff) > commitDiffMax {
+		diff = diff[:commitDiffMax] + "\n…(recortado)"
+	}
+	prompt := "Escribe el mensaje de commit para este cambio: UNA sola línea, como mucho 72 caracteres, en español, " +
+		"en imperativo (p.ej. «Corrige el redondeo de Suma»), sin comillas ni prefijos. Responde solo con esa línea. " +
+		"No uses herramientas.\n\nPetición original: " + request + "\n\nDiff:\n" + diff
+	d, err := a.Router.ForTargets(router.KindRead, CommitRule, targets)
+	if err != nil {
+		return fallback
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	res, err := a.Run(ctx, Task{Prompt: request, FullPrompt: prompt, ReadOnly: true, Fresh: true, Light: true}, d, RunOptions{Timeout: 2 * time.Minute})
+	if err != nil {
+		return fallback
+	}
+	return CleanCommitLine(res.Text, fallback)
+}
+
+// CleanCommitLine se queda con la primera línea útil, sin comillas ni markdown, máx. 72 caracteres.
+func CleanCommitLine(s, fallback string) string {
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.Trim(strings.TrimSpace(l), "`\"'«»*# ")
+		if l == "" || strings.HasPrefix(l, "```") {
+			continue
+		}
+		if r := []rune(l); len(r) > 72 {
+			l = strings.TrimSpace(string(r[:71])) + "…"
+		}
+		return l
+	}
+	return fallback
+}
