@@ -104,7 +104,6 @@ Uso:
                                      (-y sin preguntar · -dry-run solo el plan · -sin-cache rehacer todo)
   batuta providers                   CLIs instaladas y modelos disponibles
   batuta uso [-dias 7]               cuánto has gastado por IA, modelo, tipo y día
-  batuta mcp -dir <carpeta>          (interno) servidor MCP con preguntar_a_gemini; lo arranca Claude Code
   batuta quota                       cuota de Claude (5 h / semana) y destinos sin cuota
   batuta quota mark destino [5h]     avisar de que una IA está sin cuota
   batuta quota reset [clave]         borrar marca de cuota (todas o una)

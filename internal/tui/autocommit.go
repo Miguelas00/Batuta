@@ -83,6 +83,17 @@ func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, c
 	if after.Tree == "" {
 		return "", "", nil, nil, errors.New("no tengo la foto de después de la edición")
 	}
+	// ¿Tocaste esos archivos durante la verificación? Entonces ni se pide el mensaje.
+	changed := func() ([]string, error) {
+		now, err := gitsafe.Take(snap.Root)
+		if err != nil {
+			return nil, err
+		}
+		return now.ChangedSince(after, cs)
+	}
+	if touched, err = changed(); err != nil || len(touched) > 0 {
+		return
+	}
 	diff, err := snap.Diff()
 	if err != nil {
 		return
@@ -96,11 +107,7 @@ func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, c
 		return
 	}
 	// Justo antes del commit (después de esperar el mensaje): ¿alguien tocó esos archivos?
-	now, err := gitsafe.Take(snap.Root)
-	if err != nil {
-		return
-	}
-	if touched, err = now.ChangedSince(after, cs); err != nil || len(touched) > 0 {
+	if touched, err = changed(); err != nil || len(touched) > 0 {
 		return
 	}
 	hash, err = gitsafe.CommitChanges(snap.Root, cs, msg)
