@@ -269,8 +269,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- Distribución preparada (GoReleaser, `release.yml`, `install.sh`), pero **sin ninguna release**. **No crear etiquetas `v*`
-  sin que el usuario lo pida.**
+- **Primera release: v0.3.0** (2026-12-20, 6 plataformas + `checksums.txt`); `install.sh` con `curl` probado. **No crear
+  etiquetas `v*` sin que el usuario lo pida.**
 
 **Pendiente inmediato**: nada. Las pruebas gastan la cuota real del usuario: avisar antes de las que gasten mucho de
 Gemini 4 y usar Helium para las rutinarias.
@@ -334,6 +334,8 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Release v0.3.0**: mergeadas las 3 PR de la auditoría (#29-#31) y publicada la primera release con
+  GoReleaser v2.20.6 (test 30 s, release 57 s). `curl … install.sh | sh` instala `batuta 0.3.0`.
 - **2026-12-20** — **Auditoría, PR 3 (fallos y release)** (`fix/auditoria-bugs`): `.venv` con ruta absoluta (monorepos);
   mensajes de planes atados a su ejecución (uno cancelado no rompe el siguiente) y sin panic con ←→ sin opciones; sin
   guardar la sesión de un paso ligero; la suscripción de Claude no cachea cancelaciones; agy: «limit» ya no es cuota y
