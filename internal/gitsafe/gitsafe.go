@@ -108,6 +108,12 @@ func (s Snapshot) Changes() ([]Change, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.ChangesTo(now)
+}
+
+// ChangesTo es Changes contra una foto concreta (para que la lista de cambios
+// y el diff salgan del mismo momento).
+func (s Snapshot) ChangesTo(now Snapshot) ([]Change, error) {
 	if now.Tree == s.Tree {
 		return nil, nil
 	}

@@ -103,3 +103,12 @@ func TestOpenPrunesExpired(t *testing.T) {
 		t.Fatal("la vigente debe seguir")
 	}
 }
+
+func TestKeyUsesCachePrompt(t *testing.T) {
+	tg := config.Target{Provider: "agy", Model: "x"}
+	a := Key(tg, provider.Request{Prompt: "lee /tmp/batuta-adjuntos-1/0/a.txt", CachePrompt: "lee /home/x/a.txt"})
+	b := Key(tg, provider.Request{Prompt: "lee /tmp/batuta-adjuntos-2/0/a.txt", CachePrompt: "lee /home/x/a.txt"})
+	if a != b {
+		t.Fatal("las rutas temporales no deben cambiar la clave")
+	}
+}

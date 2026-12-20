@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -51,7 +52,13 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 			src = "los cambios sin commit"
 		}
 		// Nunca mandar a la IA el contenido de archivos con claves (.env, *.pem…).
-		cs, err := s.Changes()
+		// Una sola foto del momento actual: la lista que se filtra y el diff que
+		// se manda salen de ella (un .env que aparezca entre medias no se cuela).
+		now, err := gitsafe.Take(s.Root)
+		if err != nil {
+			return reviewDiffMsg{err: err}
+		}
+		cs, err := s.ChangesTo(now)
 		if err != nil { // sin saber qué cambió, no se puede filtrar: no se manda nada
 			return reviewDiffMsg{err: err}
 		}
@@ -60,7 +67,13 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 			ps = append(ps, c.Path)
 		}
 		secret := app.SecretPaths(s.Root, ps)
-		d, err := s.DiffWithout(secret)
+		var keep []gitsafe.Change
+		for _, c := range cs {
+			if !slices.Contains(secret, c.Path) {
+				keep = append(keep, c)
+			}
+		}
+		d, err := s.DiffPaths(now, keep)
 		if len(secret) > 0 && err == nil && strings.TrimSpace(d) != "" {
 			d += "\n[Batuta no incluye los cambios de " + strings.Join(secret, ", ") + ": parecen tener claves.]\n"
 		}

@@ -134,3 +134,25 @@ func TestStageOutsideProject(t *testing.T) {
 		}
 	}
 }
+
+// Un enlace dentro del repo que apunta fuera (repo/ext -> otra carpeta) no
+// cuenta como «dentro»: el adjunto se copia y no se abre la carpeta de fuera.
+func TestStageSymlinkDirOutside(t *testing.T) {
+	root := t.TempDir()
+	proj, ext := filepath.Join(root, "proyecto"), filepath.Join(root, "fuera")
+	os.MkdirAll(proj, 0o755)
+	os.MkdirAll(ext, 0o755)
+	os.WriteFile(filepath.Join(ext, "hosts"), []byte("x"), 0o644)
+	if err := os.Symlink(ext, filepath.Join(proj, "ext")); err != nil {
+		t.Skip(err)
+	}
+	f := filepath.Join(proj, "ext", "hosts")
+	dirs, _, cleanup, err := stageExposed([]string{f}, []string{filepath.Join(proj, "ext")}, "lee "+f, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if len(dirs) != 1 || strings.HasPrefix(dirs[0], proj) {
+		t.Fatalf("no debe abrirse repo/ext: %v", dirs)
+	}
+}

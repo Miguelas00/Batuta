@@ -105,6 +105,9 @@ func inside(dir, path string) bool {
 	if d, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = d
 	}
+	if p, err := filepath.EvalSymlinks(path); err == nil { // repo/ext -> /etc está fuera
+		path = p
+	}
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }

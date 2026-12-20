@@ -83,7 +83,11 @@ func Key(t config.Target, req provider.Request) string {
 			write("")
 		}
 	}
-	write(req.Prompt)
+	if req.CachePrompt != "" {
+		write(req.CachePrompt)
+	} else {
+		write(req.Prompt)
+	}
 	for _, f := range req.Files {
 		write(f)
 		if fh, err := os.Open(f); err == nil {

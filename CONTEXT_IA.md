@@ -270,7 +270,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.3.1** (2026-12-20, 6 plataformas + `checksums.txt`; la v0.3.0 se borró). `install.sh` con `curl`
+- **Release actual: v0.3.2** (2026-12-20, 6 plataformas + `checksums.txt`; v0.3.0 y v0.3.1 borradas). Repo
+  `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
   `v*` sin que el usuario lo pida.**
 
@@ -336,6 +337,12 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Tercera auditoría** (`fix/auditoria-3`): `claude auth status` y `agy models` en una carpeta propia 0700
+  (no en `/tmp` compartido); `inside()` resuelve enlaces (repo/ext → /etc ya no abre /etc); la caché usa el prompt original
+  (`CachePrompt`) cuando los adjuntos van copiados; `ExecLines` da el motivo real con líneas enormes; `/revisar` saca la
+  lista y el diff de la misma foto (`ChangesTo` + `DiffPaths`); Claude nunca con terminal (`--disallowedTools Bash` en
+  todos los modos salvo el ligero, que ya va sin herramientas); `.venv` con ruta absoluta. Borrada la release v0.3.1.
+- **2026-12-20** — **Release v0.3.2** tras la segunda auditoría y el cambio de nombre del repo.
 - **2026-12-20** — **Segunda auditoría** (`fix/auditoria-2`) y **repo renombrado a Batuta** (módulo `github.com/Miguelas00/Batuta`;
   `/recompilar` acepta los dos nombres). Autocommit: Helium solo ve el diff de los archivos de la IA (`DiffPaths`). AutoPlan:
   una respuesta ilegible o un plan no válido se borran de la caché y el 2.º intento pregunta de verdad. `claude auth status`
