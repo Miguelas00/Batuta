@@ -815,7 +815,10 @@ func relTo(base, p string) string {
 func cmdUsage(args []string) int {
 	fs := flag.NewFlagSet("uso", flag.ContinueOnError)
 	days := fs.Int("dias", 7, "")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); err != nil || *days < 1 {
+		if err == nil {
+			fmt.Fprintln(os.Stderr, "error: -dias tiene que ser 1 o más")
+		}
 		fmt.Fprintln(os.Stderr, "uso: batuta uso [-dias N]")
 		return 2
 	}

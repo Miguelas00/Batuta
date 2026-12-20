@@ -158,3 +158,11 @@ func TestQuotaGroupShared(t *testing.T) {
 		t.Error("Helium tiene su propia cuota")
 	}
 }
+
+func TestThousandsNegative(t *testing.T) {
+	for n, want := range map[int]string{-1234: "-1.234", -123: "-123", 1234567: "1.234.567", 0: "0"} {
+		if got := Thousands(n); got != want {
+			t.Errorf("Thousands(%d) = %q, quiero %q", n, got, want)
+		}
+	}
+}

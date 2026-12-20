@@ -80,7 +80,11 @@ func CommitChanges(root string, cs []Change, msg string) (string, error) {
 	args := append([]string{"--literal-pathspecs", "commit", "-q", "--only", "-m", msg, "--"}, paths(cs)...)
 	if _, err := git(root, nil, args...); err != nil {
 		if len(added) > 0 { // deja el índice como estaba
-			_, _ = git(root, nil, append([]string{"--literal-pathspecs", "reset", "-q", "--"}, added...)...)
+			if _, rerr := git(root, nil, append([]string{"--literal-pathspecs", "reset", "-q", "--"}, added...)...); rerr != nil {
+				// Sin ningún commit no hay HEAD al que volver: sacarlos del índice
+				// (el archivo del disco no se toca).
+				_, _ = git(root, nil, append([]string{"--literal-pathspecs", "rm", "-q", "--cached", "--"}, added...)...)
+			}
 		}
 		return "", err
 	}

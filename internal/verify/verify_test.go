@@ -197,3 +197,26 @@ func TestUntrustedBlocksEverything(t *testing.T) {
 		t.Fatal("se ejecutó el Makefile")
 	}
 }
+
+// Un package.json sin tests no tapa el pyproject.toml de al lado.
+func TestPackageJSONWithoutTestsFallsThrough(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"scripts":{"lint":"eslint ."}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "Makefile"), []byte("all:\n"), 0o644)
+	if cs := DetectTrusted(dir, true); len(cs) != 1 || cs[0].Label != "make" {
+		t.Fatalf("debía caer en make: %+v", cs)
+	}
+}
+
+func TestTailBuffer(t *testing.T) {
+	b := &tailBuffer{max: 5}
+	b.Write([]byte("abc"))
+	b.Write([]byte("defg"))
+	if b.String() != "cdefg" {
+		t.Fatalf("%q", b.String())
+	}
+	b.Write([]byte("0123456789"))
+	if b.String() != "56789" {
+		t.Fatalf("%q", b.String())
+	}
+}

@@ -85,3 +85,21 @@ func TestPutAfterClear(t *testing.T) {
 		t.Fatal("tras Clear se debe poder guardar")
 	}
 }
+
+func TestOpenPrunesExpired(t *testing.T) {
+	dir := t.TempDir()
+	c, _ := Open(dir, time.Hour)
+	c.Put("vieja", &provider.Response{Text: "x"})
+	c.Put("nueva", &provider.Response{Text: "y"})
+	old := time.Now().Add(-2 * time.Hour)
+	os.Chtimes(filepath.Join(dir, "cache", "vieja.json"), old, old)
+	if _, err := Open(dir, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cache", "vieja.json")); !os.IsNotExist(err) {
+		t.Fatal("la caducada debía borrarse")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cache", "nueva.json")); err != nil {
+		t.Fatal("la vigente debe seguir")
+	}
+}

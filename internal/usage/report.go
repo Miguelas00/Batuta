@@ -130,6 +130,9 @@ func padRight(s string, n int) string {
 
 // Thousands formatea 12345 → "12.345".
 func Thousands(n int) string {
+	if n < 0 {
+		return "-" + Thousands(-n)
+	}
 	s := fmt.Sprint(n)
 	var b strings.Builder
 	for i, c := range s {
