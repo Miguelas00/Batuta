@@ -645,6 +645,10 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		if st.IsDir() {
 			return out(stErr.Render("  ✗ es una carpeta: elige un archivo de dentro"))
 		}
+		if app.IsSecretFile(p) && name != "adjuntar!" {
+			return out(stWarn.Render("  ⚠ "+filepath.Base(p)+" parece tener claves o contraseñas: no lo adjunto (la IA es otro proveedor).") +
+				stDim.Render("\n  Si de verdad quieres mandárselo: /adjuntar! "+arg))
+		}
 		if !slices.Contains(m.attachments, p) {
 			m.attachments = append(m.attachments, p)
 		}

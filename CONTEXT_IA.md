@@ -334,6 +334,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Secretos e instalación** (`feat/secretos`): `-f` y `/adjuntar` rechazan archivos con pinta de claves
+  (`app.IsSecretFile`: `.env*` salvo plantillas, `*.pem`, `*.key`, `id_rsa*`, `credentials*.json`, `.netrc`, `~/.ssh/`…);
+  `-secretos` y `/adjuntar!` lo permiten. `install.sh` compila con `go install …@main` si aún no hay release (probado: 16 s).
 - **2026-12-20** — **Arreglos de una revisión externa y poda** (`fix/revision-plan2`). Fuera «pregúntale a Gemini»
   (`internal/mcpserver`, `batuta mcp`, `gemini_para_claude*`: apagado, sin probar y podía mandar `.env` a Gemini) y el
   ranking (`batuta ranking`, `/ranking`, eventos `verificacion`). Arreglos: el commit automático comprueba los archivos

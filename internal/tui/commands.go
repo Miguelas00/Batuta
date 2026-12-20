@@ -35,7 +35,7 @@ var commands = []command{
 	{[]string{"verificar", "verify", "test"}, "", "compila y pasa los tests del proyecto"},
 	{[]string{"revisar", "review"}, "[en qué fijarse]", "una IA barata revisa la última edición (o lo no commiteado) y señala problemas"},
 	{[]string{"recompilar", "rebuild"}, "", "recompila Batuta y se reinicia con la versión nueva"},
-	{[]string{"adjuntar", "attach", "add"}, "<archivo>", "adjunta un archivo a tu próximo mensaje (la IA lo lee del disco)"},
+	{[]string{"adjuntar", "attach", "add", "adjuntar!"}, "<archivo>", "adjunta un archivo a tu próximo mensaje (la IA lo lee del disco; los que tienen pinta de claves, solo con /adjuntar!)"},
 	{[]string{"quitar", "detach"}, "", "quita los archivos adjuntos pendientes"},
 	{[]string{"modelos", "models"}, "", "lista las IAs y modelos disponibles"},
 	{[]string{"ruta", "route"}, "<texto>", "qué IA elegiría para ese texto (no gasta cuota)"},
