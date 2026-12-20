@@ -60,8 +60,8 @@
 - [ ] `/deshacer` con archivos binarios grandes o submódulos: revisar.
 
 ### C. Distribución (fase 5, falta publicar)
-- [ ] Crear la primera release: `git tag v0.3.0 && git push --tags` (el workflow `release.yml` compila y publica). **Probar `install.sh` de verdad** tras la primera release.
-- [ ] Probar GoReleaser en local (`goreleaser release --snapshot --clean`) — no está instalado aquí.
+- [x] Primera release (2026-12-20): v0.3.1 publicada por `release.yml`; `install.sh` probado de verdad con `curl`.
+- [x] GoReleaser probado en local (`goreleaser release --snapshot --clean`).
 - [ ] Windows: `install.ps1` o instrucciones; macOS: notarización/Homebrew tap (opcional).
 
 ### D. Rendimiento y más IAs (futuro)
