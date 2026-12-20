@@ -75,3 +75,48 @@ func TestTrim(t *testing.T) {
 		t.Fatalf("quedan %s", got)
 	}
 }
+
+func TestAccentedPaths(t *testing.T) {
+	dir := t.TempDir()
+	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
+		t.Skip("sin git")
+	}
+	os.WriteFile(filepath.Join(dir, "práctica.md"), []byte("uno\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "*.md"), []byte("glob\n"), 0o644)
+	s, _ := Take(dir)
+	os.WriteFile(filepath.Join(dir, "práctica.md"), []byte("dos\ntres\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "*.md"), []byte("cambiado\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "año nuevo.txt"), []byte("x\n"), 0o644)
+	cs, err := s.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Change{}
+	for _, c := range cs {
+		got[c.Path] = c
+	}
+	if c := got["práctica.md"]; c.Status != 'M' || c.Added != 2 || c.Deleted != 1 {
+		t.Fatalf("práctica.md: %+v (todas: %+v)", c, cs)
+	}
+	if got["año nuevo.txt"].Status != 'A' || got["*.md"].Status != 'M' {
+		t.Fatalf("rutas: %+v", cs)
+	}
+	if _, err := s.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "práctica.md")); string(b) != "uno\n" {
+		t.Fatalf("no se restauró: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "año nuevo.txt")); !os.IsNotExist(err) {
+		t.Fatal("el archivo nuevo con ñ debería borrarse")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "*.md")); string(b) != "glob\n" {
+		t.Fatalf("*.md: %q", b)
+	}
+	if err := Keep(s, KindSaved, "x", "dos\nlíneas\x01raras", 0); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ := Find(dir, KindSaved, "x"); k.Label != "dos líneas raras" {
+		t.Fatalf("etiqueta: %q", k.Label)
+	}
+}

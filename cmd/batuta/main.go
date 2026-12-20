@@ -40,6 +40,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/trust"
 	"github.com/Miguelas00/FusionIA/internal/tui"
 	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
 func main() {
@@ -601,15 +602,21 @@ func cmdTrust(args []string) int {
 		return 1
 	}
 	files := contents.Files
+	if checks := verify.DetectTrusted(wd, true); len(checks) > 0 {
+		fmt.Println("Tras cada edición de una IA, Batuta ejecutará en este proyecto (ejecutan su código: Makefile, tests…):")
+		for _, c := range checks {
+			fmt.Println("  " + trust.SanitizeDisplay(c.Label))
+		}
+		fmt.Println()
+	}
 	if len(files) == 0 {
 		fmt.Println("Este proyecto no tiene .batuta/ (ni config.yaml ni flujos).")
-		fmt.Println("Si confías en él, Batuta podrá usar su entorno de Python (.venv/, venv/ o uv) para verificar")
-		fmt.Println("los cambios. Si más adelante aparece .batuta/, tendrás que volver a aprobarlo.")
+		fmt.Println("Si más adelante aparece .batuta/, tendrás que volver a aprobarlo.")
 	} else {
 		fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
 	}
 	for i, rel := range files {
-		fmt.Println("\n--- " + rel + " ---")
+		fmt.Println("\n--- " + trust.SanitizeDisplay(rel) + " ---")
 		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(contents.Data[i]), "\n")))
 	}
 	if !yes {

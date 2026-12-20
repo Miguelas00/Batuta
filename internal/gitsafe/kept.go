@@ -59,10 +59,17 @@ func KeepCommit(s Snapshot, kind, name, label string, files int, commit string) 
 	if !ValidName(name) {
 		return fmt.Errorf("nombre no válido: %q (usa letras, números, «-», «_» o «.»)", name)
 	}
-	if label == "" {
+	// Una sola línea y sin los separadores que usa List.
+	label = strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == 0 || r == 1 {
+			return ' '
+		}
+		return r
+	}, label)
+	if label = strings.TrimSpace(label); label == "" {
 		label = name
 	}
-	msg := fmt.Sprintf("%s\n\narchivos: %d\n", strings.ReplaceAll(label, "\x00", ""), files)
+	msg := fmt.Sprintf("%s\n\narchivos: %d\n", label, files)
 	if commit != "" {
 		msg += "commit: " + commit + "\n"
 	}
