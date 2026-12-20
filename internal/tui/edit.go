@@ -31,6 +31,7 @@ type undoEntry struct {
 	snap  gitsafe.Snapshot
 	label string
 	files int
+	ref   string // nombre de su referencia en git (refs/batuta/deshacer/…); "" = solo esta sesión
 }
 
 // fixState: autocorrección en curso (la IA arregla un fallo de verificación).
@@ -95,6 +96,7 @@ type undoDoneMsg struct {
 	files []string
 	label string
 	err   error
+	saved string // foto automática del estado de antes de deshacer
 }
 type diffMsg struct {
 	text, tree string
@@ -162,9 +164,7 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 	}
 	var b strings.Builder
 	formatChanges(&b, r.changes)
-	if n := len(m.undo); n == 0 || m.undo[n-1].snap.Tree != r.snap.Tree {
-		m.undo = append(m.undo, undoEntry{snap: r.snap, files: len(r.changes), label: m.lastPrompt})
-	}
+	m = m.pushUndo(r.snap, len(r.changes), m.lastPrompt)
 
 	next := tea.Cmd(nil)
 	switch {
@@ -270,8 +270,11 @@ func (m model) undoCmd() tea.Cmd {
 	n := len(m.undo)
 	e := m.undo[n-1]
 	return func() tea.Msg {
+		// Antes, una foto del estado actual: si después de la edición cambiaste
+		// algo a mano (o vienes de otra sesión), /volver auto-… lo recupera.
+		saved := autoSave(e.snap.Root, "antes de deshacer «"+truncate(e.label, 40)+"»")
 		files, err := e.snap.Restore()
-		return undoDoneMsg{files: files, label: e.label, err: err}
+		return undoDoneMsg{files: files, label: e.label, err: err, saved: saved}
 	}
 }
 
@@ -325,6 +328,9 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + r.err.Error())))
 	}
+	if e := m.undo[len(m.undo)-1]; e.ref != "" {
+		_ = gitsafe.Drop(e.snap.Root, gitsafe.KindUndo, e.ref)
+	}
 	m.undo = m.undo[:len(m.undo)-1]
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s %d archivo%s restaurado%s", stOK.Render("↶ Deshecho:"), len(r.files), plural(len(r.files)), plural(len(r.files)))
@@ -340,6 +346,9 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	}
 	if len(m.undo) > 0 {
 		b.WriteString("\n  " + stDim.Render(fmt.Sprintf("Quedan %d cambio%s más que se pueden deshacer.", len(m.undo), plural(len(m.undo)))))
+	}
+	if r.saved != "" && len(r.files) > 0 {
+		b.WriteString("\n  " + stDim.Render("Lo de antes de deshacer queda guardado: /volver "+r.saved+" lo recupera."))
 	}
 	return m, tea.Println(m.wrap(b.String()))
 }
