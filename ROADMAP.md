@@ -74,6 +74,7 @@
 - [ ] Revisar `docs/modelos.md` a mano de vez en cuando (Artificial Analysis no permite descargarlo con programas).
 
 ### G. Plan 2 (2026-12-19)
+- [x] Auditoría de seguridad (2026-12-20): 3 PR (críticos, seguridad, fallos y release). Pendiente conocido: el prompt de agy va en un argumento (`--print=`), visible en `/proc` para otros usuarios del equipo; agy no lee el prompt por stdin.
 - [x] Poda (2026-12-20): fuera «pregúntale a Gemini» (servidor MCP: apagado, sin probar y con riesgo de mandar secretos) y `batuta ranking` (necesitaba ≥10 ediciones por IA y regla; no iba a sugerir nada).
 - [x] Fase 1: Claude sin skills ni MCP por defecto (`claude_extras`), −12k tokens por llamada.
 - [x] Fase 2: `agy acp` medido y aparcado (1,8 s frente a 4,5 s por llamada, mismos tokens: no compensa).

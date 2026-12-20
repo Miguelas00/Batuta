@@ -265,11 +265,11 @@ func TestParallelStepsInFlowView(t *testing.T) {
 	m.flow = &flowRun{plan: p, states: make([]stepState, len(p.Steps)), lastLive: -1}
 	m.busy = true
 	for i := range p.Steps {
-		next, _ := m.Update(stepStartMsg{i: i})
+		next, _ := m.Update(stepStartMsg{i: i, run: m.flow})
 		m = next.(model)
 	}
-	next, _ := m.Update(streamMsg{step: 1, target: p.Steps[0].Target().String(), text: "notas del paso uno"})
-	next, _ = next.(model).Update(streamMsg{step: 2, target: p.Steps[1].Target().String(), activity: "buscando en internet"})
+	next, _ := m.Update(streamMsg{step: 1, target: p.Steps[0].Target().String(), text: "notas del paso uno", run: m.flow})
+	next, _ = next.(model).Update(streamMsg{step: 2, target: p.Steps[1].Target().String(), activity: "buscando en internet", run: m.flow})
 	m = next.(model)
 	v := m.View()
 	if !strings.Contains(v, "notas del paso uno") || !strings.Contains(v, "buscando en internet") || strings.Count(v, "escribiendo") != 1 {
@@ -344,6 +344,7 @@ func TestFlowDoneTracksEditSnapshot(t *testing.T) {
 	m.flow = &flowRun{plan: &orchestrator.Plan{Goal: "Arreglar bug", Source: "flujo programar"}}
 	snap := gitsafe.Snapshot{Root: a.WorkDir, Tree: "abc123"}
 	msg := flowDoneMsg{
+		fr: m.flow,
 		edit: &editReportMsg{
 			snap:    snap,
 			changes: []gitsafe.Change{{Status: 'M', Path: "a.go", Added: 2, Deleted: 1}},
@@ -377,5 +378,19 @@ func TestChecksForChangesSymlink(t *testing.T) {
 	got := checksForChanges(checks, realRoot, link, []gitsafe.Change{{Status: 'M', Path: "web/src/a.js"}})
 	if len(got) != 1 {
 		t.Fatalf("debería verificar web: %+v", got)
+	}
+}
+
+// Los mensajes de un plan ya cancelado no tocan el plan nuevo (antes: índice fuera de rango).
+func TestStaleFlowMessagesIgnored(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	old := &flowRun{states: make([]stepState, 5)}
+	m.flow = &flowRun{states: make([]stepState, 2)}
+	for _, msg := range []tea.Msg{stepStartMsg{i: 4, run: old}, streamMsg{step: 5, text: "x", run: old}, flowDoneMsg{fr: old}} {
+		next, _ := m.Update(msg)
+		m = next.(model)
+	}
+	if m.flow == nil || m.flow.states[0].status != "" {
+		t.Fatal("el plan nuevo no debe cambiar")
 	}
 }

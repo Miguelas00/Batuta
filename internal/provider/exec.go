@@ -6,11 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // maxOutput limita lo que leemos de una CLI para no agotar memoria
@@ -21,6 +21,7 @@ const maxOutput = 32 << 20
 // se pasan tal cual, así un prompt nunca puede inyectar comandos.
 func Exec(ctx context.Context, dir string, stdin string, name string, args ...string) (stdout []byte, err error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	KillGroupOnCancel(cmd)
 	cmd.Dir = dir
 	cmd.Env = SafeEnv() // REGLA Nº 1: nunca pasar claves de API de pago a las CLIs
 	if stdin != "" {
@@ -31,13 +32,20 @@ func Exec(ctx context.Context, dir string, stdin string, name string, args ...st
 	cmd.Stdout, cmd.Stderr = &out, &errb
 
 	runErr := cmd.Run()
-	return out.Bytes(), runError(ctx, name, runErr, errb.String(), out.String())
+	if err := runError(ctx, name, runErr, errb.String(), out.String()); err != nil {
+		return out.Bytes(), err
+	}
+	if out.over { // una respuesta JSON recortada no se puede leer
+		return nil, fmt.Errorf("%s: la salida pasa de %d MiB", name, maxOutput>>20)
+	}
+	return out.Bytes(), nil
 }
 
 // ExecLines es como Exec pero entrega la salida línea a línea mientras la
 // CLI trabaja (para respuestas en vivo con --output-format stream-json).
 func ExecLines(ctx context.Context, dir string, stdin string, onLine func([]byte), name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
+	KillGroupOnCancel(cmd)
 	cmd.Dir = dir
 	cmd.Env = SafeEnv() // REGLA Nº 1: nunca pasar claves de API de pago a las CLIs
 	if stdin != "" {
@@ -104,14 +112,22 @@ func LookPath(name string) error {
 	return nil
 }
 
+// limitedBuffer guarda como mucho limit bytes. Lo que sobra se descarta (sin
+// hacer fallar al proceso: un stderr ruidoso no debe romper un comando bueno) y
+// se apunta en over.
 type limitedBuffer struct {
 	bytes.Buffer
 	limit int
+	over  bool
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.limit {
-		return 0, io.ErrShortBuffer
+	if room := b.limit - b.Len(); len(p) > room {
+		b.over = true
+		if room > 0 {
+			b.Buffer.Write(p[:room])
+		}
+		return len(p), nil
 	}
 	return b.Buffer.Write(p)
 }
@@ -119,6 +135,9 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) { // sin partir un carácter
+		n--
 	}
 	return s[:n] + "…"
 }

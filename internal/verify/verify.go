@@ -16,6 +16,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/Miguelas00/FusionIA/internal/provider"
 )
 
 // Check es un comando de verificación.
@@ -195,7 +198,11 @@ func pythonChecks(dir string, trusted bool) []Check {
 		}
 	}
 	cmd := append([]string{py}, tests...)
-	return []Check{{Label: strings.Join(cmd, " "), Cmd: cmd}}
+	c := Check{Label: strings.Join(cmd, " "), Cmd: cmd}
+	if py != "python" { // absoluta: exec no resuelve rutas relativas contra cmd.Dir (monorepos)
+		c.Cmd = append([]string{filepath.Join(dir, py)}, tests...)
+	}
+	return []Check{c}
 }
 
 // usesPytest: el proyecto usa pytest (configuración propia o lo declara como dependencia).
@@ -271,6 +278,7 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 		}
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		cmd := exec.CommandContext(cctx, c.Cmd[0], c.Cmd[1:]...)
+		provider.KillGroupOnCancel(cmd)
 		cmd.Dir = filepath.Join(dir, c.Dir)
 		var buf bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &buf, &buf
@@ -300,7 +308,11 @@ func Tail(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	s = s[len(s)-max:]
+	start := len(s) - max
+	for start < len(s) && !utf8.RuneStart(s[start]) { // sin partir un carácter
+		start++
+	}
+	s = s[start:]
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s = s[i+1:]
 	}

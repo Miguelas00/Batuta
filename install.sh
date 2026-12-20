@@ -12,7 +12,14 @@ case "$(uname -m)" in x86_64|amd64) arch=amd64;; aarch64|arm64) arch=arm64;;
   *) echo "Arquitectura no soportada: $(uname -m)" >&2; exit 1;; esac
 ver="${BATUTA_VERSION:-}"
 if [ -z "$ver" ]; then
-  ver=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)
+  api="https://api.github.com/repos/$repo/releases/latest"
+  code=$(curl -sSL -o /dev/null -w '%{http_code}' "$api" 2>/dev/null || true)
+  case "$code" in
+    200) ver=$(curl -fsSL "$api" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)
+         [ -n "$ver" ] || { echo "No pude leer la última versión de GitHub." >&2; exit 1; } ;;
+    404) ver="" ;;  # aún no hay ninguna release
+    *) echo "No pude consultar GitHub (HTTP ${code:-sin respuesta}). Prueba más tarde o usa BATUTA_VERSION=vX.Y.Z." >&2; exit 1 ;;
+  esac
 fi
 if [ -z "$ver" ]; then
   if command -v go >/dev/null 2>&1; then
@@ -33,7 +40,8 @@ base="https://github.com/$repo/releases/download/$ver"
 echo "Descargando Batuta $ver ($os/$arch)…"
 curl -fsSL "$base/$file" -o "$tmp/$file"
 curl -fsSL "$base/checksums.txt" -o "$tmp/checksums.txt"
-( cd "$tmp" && grep " $file\$" checksums.txt | { sha256sum -c - 2>/dev/null || shasum -a 256 -c -; } >/dev/null ) \
+( cd "$tmp" && awk -v f="$file" '$2 == f' checksums.txt | grep -q . \
+    && awk -v f="$file" '$2 == f' checksums.txt | { sha256sum -c - 2>/dev/null || shasum -a 256 -c -; } >/dev/null ) \
   || { echo "La suma de comprobación no coincide. Abortando." >&2; exit 1; }
 tar -xzf "$tmp/$file" -C "$tmp" batuta
 mkdir -p "$dir"; install -m 755 "$tmp/batuta" "$dir/batuta"

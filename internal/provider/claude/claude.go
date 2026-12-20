@@ -16,8 +16,9 @@ import (
 const bin = "claude"
 
 type Claude struct {
-	once   sync.Once
-	subErr error
+	mu         sync.Mutex
+	subChecked bool
+	subErr     error
 }
 
 func New() *Claude { return &Claude{} }
@@ -37,14 +38,21 @@ func (c *Claude) Available(ctx context.Context) error {
 // con clave de API, Bedrock, Vertex, etc., se bloquea. Se comprueba una vez
 // por ejecución.
 func (c *Claude) checkSubscription(ctx context.Context) error {
-	c.once.Do(func() {
-		out, err := provider.Exec(ctx, "", "", bin, "auth", "status")
-		if err != nil {
-			c.subErr = fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
-			return
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.subChecked {
+		return c.subErr
+	}
+	out, err := provider.Exec(ctx, "", "", bin, "auth", "status")
+	if err != nil {
+		if ctx.Err() != nil { // cancelado (Esc, tiempo): no apuntarlo, se reintenta
+			return fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
 		}
+		c.subErr = fmt.Errorf("claude: no se pudo comprobar la sesión: %w", err)
+	} else {
 		c.subErr = ParseAuthStatus(out)
-	})
+	}
+	c.subChecked = true
 	return c.subErr
 }
 

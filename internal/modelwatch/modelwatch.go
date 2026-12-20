@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/Miguelas00/FusionIA/internal/atomicfile"
 )
 
 // Interval: como mucho una comprobación al día por proveedor.
@@ -98,9 +100,5 @@ func Save(stateDir, provider string, s State) error {
 	if err != nil {
 		return err
 	}
-	tmp := path(stateDir, provider) + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path(stateDir, provider))
+	return atomicfile.Write(path(stateDir, provider), b, 0o600)
 }

@@ -19,6 +19,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/Miguelas00/FusionIA/internal/atomicfile"
 )
 
 const storeFile = "trusted.json"
@@ -260,9 +262,5 @@ func save(stateDir string, m map[string]string) error {
 		return err
 	}
 	target := filepath.Join(stateDir, storeFile)
-	tmp := target + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, target)
+	return atomicfile.Write(target, b, 0o600)
 }

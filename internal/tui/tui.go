@@ -89,6 +89,7 @@ type fallbackMsg struct{ text string }
 
 // streamMsg: un trozo de respuesta en vivo.
 type streamMsg struct {
+	run      *flowRun // en planes: la ejecución a la que pertenece
 	target   string
 	text     string
 	activity string
@@ -232,9 +233,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case streamMsg:
-		if msg.step > 0 && m.flow != nil {
-			m.flow.onStream(msg)
-			return m, nil
+		if msg.step > 0 {
+			if m.flow != nil && msg.run == m.flow {
+				m.flow.onStream(msg)
+			}
+			return m, nil // de un plan ya cancelado: se ignora
 		}
 		if msg.target != m.busyTarget { // cambió de IA (fallback): empezar de cero
 			m.busyTarget, m.live = msg.target, ""
@@ -618,6 +621,9 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "reanudar":
 		if arg == "" {
 			return out(stDim.Render("  Escribe /reanudar y elige una conversación del menú."))
+		}
+		if m.convs == nil {
+			return out(stErr.Render("  ✗ no hay conversaciones guardadas"))
 		}
 		c, err := m.convs.Load(arg)
 		if err != nil {

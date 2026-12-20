@@ -73,3 +73,15 @@ func TestCacheableRules(t *testing.T) {
 		t.Error("ttl 0 = sin caché")
 	}
 }
+
+func TestPutAfterClear(t *testing.T) {
+	c, err := Open(t.TempDir(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Clear()
+	c.Put("k", &provider.Response{Text: "hola"})
+	if r, ok := c.Get("k"); !ok || r.Text != "hola" {
+		t.Fatal("tras Clear se debe poder guardar")
+	}
+}

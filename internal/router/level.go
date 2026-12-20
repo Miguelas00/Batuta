@@ -27,7 +27,7 @@ var (
 	hardStems = []string{"concurren", "race", "deadlock", "rendimient", "performance", "optimiz", "memoria",
 		"leak", "fuga", "segfault", "seguridad", "security", "intermitent", "flaky", "heisenbug", "async",
 		"varios", "todos", "todo", "proyecto", "completo", "entero", "toda"}
-	hugeStems = []string{"refactor", "rediseni", "rewrite", "reescrib", "reescrit", "migr",
+	hugeStems = []string{"refactor", "redisen", "rewrite", "reescrib", "reescrit", "migr",
 		"arquitectur", "architect", "desde", "cero", "scratch", "framework", "monorepo"}
 )
 
@@ -50,7 +50,7 @@ func ClassifyLevel(prompt string, inputTokens int) Level {
 	huge, hard, small := count(hugeStems), count(hardStems), count(smallStems)
 	switch {
 	// "desde cero" y "refactor/migrar/arquitectura": lo enorme.
-	case huge >= 2 || hasAny(words, "refactor", "refactoriza", "refactorizar", "arquitectura", "migrar", "migra", "rediseña", "rediseno"):
+	case huge >= 2 || hasAny(words, "refactor", "refactoriza", "refactorizar", "arquitectura", "migrar", "migra", "redisena", "rediseno"):
 		return LevelHuge
 	case inputTokens >= 60000 || hard >= 2:
 		return LevelHard

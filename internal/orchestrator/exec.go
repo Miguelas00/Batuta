@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
@@ -184,7 +185,11 @@ func (p *Plan) stepPrompt(n int, s *Step, outputs map[string]StepResult) string 
 		}
 		text := r.Res.Text
 		if len(text) > maxInlineChars {
-			text = text[:maxInlineChars] + fmt.Sprintf("\n…(recortado; el resultado completo está en %s)", r.File)
+			n := maxInlineChars
+			for n > 0 && !utf8.RuneStart(text[n]) { // sin partir un carácter
+				n--
+			}
+			text = text[:n] + fmt.Sprintf("\n…(recortado; el resultado completo está en %s)", r.File)
 		}
 		fmt.Fprintf(&b, "\n=== Resultado del paso «%s» ===\n%s\n=== Fin del paso «%s» ===\n", r.Step.Title, text, r.Step.Title)
 	}

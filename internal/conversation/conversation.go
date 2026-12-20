@@ -22,6 +22,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Miguelas00/FusionIA/internal/atomicfile"
 )
 
 // Turn es un mensaje de la conversación.
@@ -184,11 +186,7 @@ func (s *Store) Save(c *Conversation) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path(c.ID) + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path(c.ID))
+	return atomicfile.Write(s.path(c.ID), b, 0o600)
 }
 
 // Load carga una conversación por ID.
