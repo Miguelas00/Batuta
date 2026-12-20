@@ -262,8 +262,12 @@ func (m model) undoCmd() tea.Cmd {
 		// Antes, una foto del estado actual: si después de la edición cambiaste
 		// algo a mano (o vienes de otra sesión), /volver auto-… lo recupera.
 		saved := autoSave(e.snap, "antes de deshacer «"+truncate(e.label, 40)+"»")
+		files, err := e.snap.Restore()
 		var commitNote string
-		if e.commit != "" {
+		switch {
+		case e.commit != "" && err != nil: // los archivos no volvieron: no mover la rama
+			commitNote = "el commit " + short(e.commit) + " se queda: no pude restaurar los archivos"
+		case e.commit != "":
 			switch err := gitsafe.UndoCommit(e.snap.Root, e.commit); {
 			case err == nil:
 				commitNote = "quitado también el commit automático " + short(e.commit)
@@ -273,7 +277,6 @@ func (m model) undoCmd() tea.Cmd {
 				commitNote = "no pude quitar el commit " + short(e.commit) + ": " + err.Error()
 			}
 		}
-		files, err := e.snap.Restore()
 		return undoDoneMsg{files: files, label: e.label, err: err, saved: saved, commitNote: commitNote}
 	}
 }

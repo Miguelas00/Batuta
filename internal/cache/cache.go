@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Miguelas00/FusionIA/internal/config"
@@ -36,7 +37,27 @@ func Open(stateDir string, ttl time.Duration) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	return &Cache{dir: dir, ttl: ttl, now: time.Now}, nil
+	c := &Cache{dir: dir, ttl: ttl, now: time.Now}
+	c.prune()
+	return c, nil
+}
+
+// prune borra del disco las entradas caducadas y temporales viejos (antes se
+// quedaban para siempre). Se mira la fecha del archivo: es la de escritura.
+func (c *Cache) prune() {
+	es, err := os.ReadDir(c.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range es {
+		name := e.Name()
+		if e.IsDir() || !(strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".tmp")) {
+			continue
+		}
+		if info, err := e.Info(); err == nil && c.now().Sub(info.ModTime()) > c.ttl {
+			_ = os.Remove(filepath.Join(c.dir, name))
+		}
+	}
 }
 
 // Cacheable dice si una petición se puede cachear.

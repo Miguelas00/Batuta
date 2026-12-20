@@ -334,6 +334,12 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Casos borde de la auditoría** (`fix/casos-borde`): verify sigue con Python/Make si `package.json` no
+  tiene tests y guarda solo el último MiB de salida; agy con prompts > 100 KiB los lee de un archivo 0600 en una carpeta
+  temporal propia (`--add-dir` solo a ella; probado con Helium Low en modo normal y plan: OK, ~80k tokens); autocommit
+  fallido en repo sin commits no deja archivos en el índice; `/deshacer` restaura antes de mover HEAD; la caché borra lo
+  caducado al abrir; `batuta uso -dias` ≥ 1; `Thousands` con negativos. Actions a Node 24 (checkout v7, setup-go v7,
+  goreleaser-action v7) con SHA fijado.
 - **2026-12-20** — **Release v0.3.0**: mergeadas las 3 PR de la auditoría (#29-#31) y publicada la primera release con
   GoReleaser v2.20.6 (test 30 s, release 57 s). `curl … install.sh | sh` instala `batuta 0.3.0`.
 - **2026-12-20** — **Auditoría, PR 3 (fallos y release)** (`fix/auditoria-bugs`): `.venv` con ruta absoluta (monorepos);

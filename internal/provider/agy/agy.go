@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -38,7 +40,12 @@ func (a *Agy) Run(ctx context.Context, req provider.Request) (*provider.Response
 	ctx, cancel := withTimeout(ctx, req.Timeout)
 	defer cancel()
 	start := time.Now()
-	out, err := provider.Exec(ctx, req.WorkDir, "", bin, args(req, "json")...)
+	argv, cleanup, err := argsSpill(req, "json")
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	out, err := provider.Exec(ctx, req.WorkDir, "", bin, argv...)
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +63,14 @@ func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(
 	ctx, cancel := withTimeout(ctx, req.Timeout)
 	defer cancel()
 	start := time.Now()
+	argv, cleanup, err := argsSpill(req, "stream-json")
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
 	var final *provider.Response
 	var parseErr error
-	err := provider.ExecLines(ctx, req.WorkDir, "", func(line []byte) {
+	err = provider.ExecLines(ctx, req.WorkDir, "", func(line []byte) {
 		ev, resp, err := ParseStreamLine(line)
 		switch {
 		case err != nil:
@@ -68,7 +80,7 @@ func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(
 		case ev != nil:
 			onEvent(*ev)
 		}
-	}, bin, args(req, "stream-json")...)
+	}, bin, argv...)
 	if err != nil {
 		return nil, err
 	}
@@ -87,6 +99,10 @@ func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(
 // (--print=<prompt>). Al ir en un único argumento, un prompt que empiece por
 // "-" no se confunde con otro flag.
 func args(req provider.Request, format string) []string {
+	return argsWith(req, format, fullPrompt(req))
+}
+
+func fullPrompt(req provider.Request) string {
 	prompt := req.Prompt
 	if req.AllowEdits && !req.ReadOnly {
 		if req.SessionID == "" {
@@ -94,6 +110,39 @@ func args(req provider.Request, format string) []string {
 		}
 		prompt += provider.EditRules
 	}
+	return prompt
+}
+
+// maxArgPrompt: Linux no admite un argumento de más de 128 KiB
+// (MAX_ARG_STRLEN); con margen, a partir de aquí el prompt va en un archivo.
+const maxArgPrompt = 100 << 10
+
+// argsSpill es args, pero si el prompt no cabe en un argumento lo escribe en
+// un archivo (0600) dentro de una carpeta temporal propia (0700), que es lo
+// único que se le abre a agy con --add-dir. cleanup la borra.
+func argsSpill(req provider.Request, format string) ([]string, func(), error) {
+	prompt := fullPrompt(req)
+	if len(prompt) <= maxArgPrompt {
+		return argsWith(req, format, prompt), func() {}, nil
+	}
+	dir, err := os.MkdirTemp("", "batuta-prompt-")
+	if err != nil {
+		return nil, func() {}, fmt.Errorf("agy: el mensaje es demasiado largo y no pude preparar el archivo: %w", err)
+	}
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	file := filepath.Join(dir, "instrucciones.md")
+	if err := os.WriteFile(file, []byte(prompt), 0o600); err != nil {
+		cleanup()
+		return nil, func() {}, fmt.Errorf("agy: el mensaje es demasiado largo y no pude preparar el archivo: %w", err)
+	}
+	short := "Las instrucciones de esta tarea son demasiado largas para este mensaje y están en el archivo " + file +
+		". Léelo entero y síguelas como si te las hubiera escrito aquí. No respondas sobre el archivo: haz lo que pide."
+	r := req
+	r.AddDirs = append(append([]string(nil), req.AddDirs...), dir)
+	return argsWith(r, format, short), cleanup, nil
+}
+
+func argsWith(req provider.Request, format, prompt string) []string {
 	a := []string{"--print=" + prompt, "--output-format", format}
 	if req.Model != "" {
 		a = append(a, "--model", req.Model)

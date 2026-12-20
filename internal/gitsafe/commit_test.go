@@ -81,3 +81,25 @@ func TestCommitChanges(t *testing.T) {
 		t.Fatalf("debería detectar ia.txt: %v", d)
 	}
 }
+
+// Si el commit falla en un repo sin ningún commit, los archivos nuevos no se
+// quedan en el índice como «intent-to-add».
+func TestCommitFailsWithoutHEAD(t *testing.T) {
+	dir := t.TempDir()
+	run(t, dir, "init", "-q")
+	write(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(filepath.Join(dir, ".git", "hooks", "pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "nuevo.txt"), "x\n")
+	if _, err := CommitChanges(dir, []Change{{Path: "nuevo.txt", Status: 'A'}}, "msg"); err == nil {
+		t.Fatal("el commit debía fallar")
+	}
+	out, _ := exec.Command("git", "-C", dir, "ls-files").Output()
+	if strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("quedó en el índice: %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "nuevo.txt")); err != nil {
+		t.Fatal("el archivo del disco no debe tocarse")
+	}
+}

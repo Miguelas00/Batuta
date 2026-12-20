@@ -6,7 +6,6 @@
 package verify
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -140,8 +139,15 @@ func detectOne(dir string, trusted bool) []Check {
 		return Parse([]string{"go build ./...", "go vet ./...", "go test ./..."})
 	case has("Cargo.toml"):
 		return Parse([]string{"cargo check", "cargo test"})
-	case has("package.json"):
-		return nodeChecks(dir)
+	}
+	// Un package.json sin scripts de test (p.ej. solo para herramientas) no debe
+	// tapar el pyproject.toml o el Makefile de al lado.
+	if has("package.json") {
+		if cs := nodeChecks(dir); len(cs) > 0 {
+			return cs
+		}
+	}
+	switch {
 	case has("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini"):
 		return pythonChecks(dir, trusted)
 	case has("CMakeLists.txt"):
@@ -280,8 +286,8 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 		cmd := exec.CommandContext(cctx, c.Cmd[0], c.Cmd[1:]...)
 		provider.KillGroupOnCancel(cmd)
 		cmd.Dir = filepath.Join(dir, c.Dir)
-		var buf bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &buf, &buf
+		buf := &tailBuffer{max: maxOutputTail}
+		cmd.Stdout, cmd.Stderr = buf, buf
 		err := cmd.Run()
 		timedOut := cctx.Err() == context.DeadlineExceeded
 		cancel()
@@ -301,6 +307,31 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 	res.Duration = time.Since(start)
 	return res
 }
+
+// maxOutputTail: cuánto se guarda de la salida de una comprobación. Un test en
+// bucle que escribe sin parar no puede llenar la memoria.
+const maxOutputTail = 1 << 20
+
+// tailBuffer guarda solo los últimos max bytes (el error suele salir al final).
+type tailBuffer struct {
+	b   []byte
+	max int
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(p) >= t.max {
+		t.b = append(t.b[:0], p[len(p)-t.max:]...)
+		return n, nil
+	}
+	if extra := len(t.b) + len(p) - t.max; extra > 0 {
+		t.b = append(t.b[:0], t.b[extra:]...)
+	}
+	t.b = append(t.b, p...)
+	return n, nil
+}
+
+func (t *tailBuffer) String() string { return string(t.b) }
 
 // Tail se queda con el final de la salida (donde suele estar el error).
 func Tail(s string, max int) string {
