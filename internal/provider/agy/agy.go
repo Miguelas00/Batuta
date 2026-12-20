@@ -116,14 +116,12 @@ func args(req provider.Request, format string) []string {
 	return a
 }
 
-// safeSettings (solo para esta ejecución, no se guarda): comandos de solo
-// lectura permitidos por prefijo y bloqueo explícito de metacaracteres de
-// shell (`;`, `&`, `|`, backticks, `$`, `<`, `>`, saltos de línea) y de
-// opciones de git con efectos laterales (`--output`, `--ext-diff`, `--textconv`)
-// mediante `deny` (que prevalece sobre `allow` en agy). NO es --dangerously-skip-permissions.
-const safeSettings = `{"permissions":{` +
-	`"allow":["command(ls)","command(cat)","command(head)","command(tail)","command(wc)","command(pwd)","command(grep)","command(git status)","command(git diff)","command(git log)"],` +
-	`"deny":["command(regex:(?s).*[;&|` + "`" + `$<>\\r\\n].*)","command(regex:(?s).*--(?:output|ext-diff|textconv)(?:[=\\s]|$).*)"]}}`
+// safeSettings (solo para esta ejecución, no se guarda): ningún comando de
+// terminal. agy lee y edita con sus propias herramientas; con cat, grep o ls
+// permitidos, un texto malicioso en el código (prompt injection) podía hacerle
+// leer ~/.ssh o ~/.aws fuera del proyecto. Batuta compila y prueba después.
+// NO es --dangerously-skip-permissions.
+const safeSettings = `{"permissions":{"allow":[],"deny":["command(regex:(?s).*)"]}}`
 
 // SafeSettingsForTest expone la política de permisos de agy para los tests.
 func SafeSettingsForTest() string { return safeSettings }

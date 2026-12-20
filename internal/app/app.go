@@ -177,8 +177,17 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		AllowEdits: t.AllowEdits, JSONSchema: t.JSONSchema, Timeout: opts.Timeout,
 		Light:     t.Light && a.Cfg.LightModeOn(),
 		Cacheable: t.Cacheable, Files: t.Files,
-		Minimal: a.Cfg.ClaudeMinimal(),
+		Minimal:   a.Cfg.ClaudeMinimal(),
+		Untrusted: !a.ProjectTrusted,
 	}
+	// Adjuntos sueltos en tu $HOME (o en /): la IA recibe una copia en una carpeta
+	// temporal, no acceso a toda la carpeta (--add-dir).
+	dirs, prompt, cleanup, err := stageExposed(t.Files, req.AddDirs, req.Prompt)
+	if err != nil { // nunca seguir con la carpeta entera
+		return nil, fmt.Errorf("no pude preparar los adjuntos: %w", err)
+	}
+	defer cleanup()
+	req.AddDirs, req.Prompt = dirs, prompt
 	// Mapa del proyecto para agy al editar (solo si agy está en la cadena).
 	if a.Cfg.RepoMapOn() && t.AllowEdits && !t.ReadOnly && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "agy" }) {
 		req.RepoMap = repomap.Build(wd)

@@ -182,6 +182,13 @@ func args(req provider.Request, format string) []string {
 		// Mismo modelo, sin cargar las descripciones de skills y conectores MCP del
 		// usuario en cada llamada (~12k tokens menos).
 		a = append(a, "--strict-mcp-config", "--disable-slash-commands")
+	} else if req.Untrusted {
+		a = append(a, "--strict-mcp-config") // sin el .mcp.json del repo
+	}
+	if req.Untrusted {
+		// Un repo ajeno puede traer .claude/settings.json con hooks (comandos),
+		// apiKeyHelper o variables como ANTHROPIC_BASE_URL: solo tus ajustes.
+		a = append(a, "--setting-sources", "user")
 	}
 	for _, d := range req.AddDirs {
 		a = append(a, "--add-dir", d)

@@ -334,6 +334,12 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Auditoría, PR 2 (seguridad)** (`fix/auditoria-seguridad`): `/revisar` y autocommit no mandan a la IA ni
+  commitean archivos con claves (`gitsafe.DiffWithout`, `app.SecretPaths`); Claude en proyectos sin aprobar con
+  `--setting-sources user` y `--strict-mcp-config`; agy sin ningún comando permitido (probado: edita igual, 21 s); pasos de
+  flujo que no editan en solo lectura; `.batuta/runs` sin seguir enlaces y con 0700/0600; detección de secretos con ruta
+  absoluta, sin mayúsculas y más patrones; adjuntos sueltos en `$HOME` o `/` se copian a una carpeta temporal en vez de
+  `--add-dir` de todo `$HOME`. Codex: 2 de 2 puntos ciertos (fallar cerrado y nombres repetidos), arreglados.
 - **2026-12-20** — **Auditoría, PR 1 (críticos)** (`fix/auditoria-criticos`): en un proyecto sin aprobar, verify ya no
   ejecuta nada (make, npm, cargo, go test o pytest ejecutan código del repo): los comandos salen bloqueados y `batuta confiar`
   los enseña. `gitsafe.Changes` con `-z` (rutas con tildes, ñ o espacios rompían `/deshacer`, `/volver` y autocommit) y

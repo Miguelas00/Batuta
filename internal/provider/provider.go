@@ -37,7 +37,10 @@ type Request struct {
 	// RepoMap: mapa del proyecto (ver repomap) que agy recibe delante del mensaje
 	// al empezar una edición (sin sesión que reanudar). Claude lo ignora.
 	RepoMap string
-	Timeout time.Duration // 0 = sin límite propio (se respeta el ctx)
+	// Untrusted: proyecto sin aprobar (batuta confiar). Claude no carga su
+	// .claude/settings.json (hooks, apiKeyHelper, variables) ni su .mcp.json.
+	Untrusted bool
+	Timeout   time.Duration // 0 = sin límite propio (se respeta el ctx)
 }
 
 // Usage es el consumo de tokens normalizado entre proveedores.

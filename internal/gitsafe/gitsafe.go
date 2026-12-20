@@ -143,6 +143,22 @@ func (s Snapshot) Changes() ([]Change, error) {
 	return out, nil
 }
 
+// DiffWithout es Diff sin los archivos exclude (p.ej. los que tienen claves).
+func (s Snapshot) DiffWithout(exclude []string) (string, error) {
+	if len(exclude) == 0 {
+		return s.Diff()
+	}
+	now, err := Take(s.Root)
+	if err != nil {
+		return "", err
+	}
+	args := []string{"diff", "--no-renames", "--color=never", s.Tree, now.Tree, "--", "."}
+	for _, p := range exclude {
+		args = append(args, ":(exclude,literal)"+p)
+	}
+	return git(s.Root, nil, args...)
+}
+
 // Diff devuelve el diff completo (unificado) desde la foto hasta ahora.
 func (s Snapshot) Diff() (string, error) {
 	now, err := Take(s.Root)

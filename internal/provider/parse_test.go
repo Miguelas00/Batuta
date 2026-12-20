@@ -188,8 +188,8 @@ func TestAgySafeSettings(t *testing.T) {
 	if err := json.Unmarshal([]byte(agy.SafeSettingsForTest()), &cfg); err != nil {
 		t.Fatalf("safeSettings JSON inválido: %v", err)
 	}
-	if len(cfg.Permissions.Allow) == 0 || len(cfg.Permissions.Deny) == 0 {
-		t.Fatalf("debe definir allow y deny: %+v", cfg.Permissions)
+	if len(cfg.Permissions.Allow) != 0 || len(cfg.Permissions.Deny) == 0 {
+		t.Fatalf("ningún comando permitido y todos denegados: %+v", cfg.Permissions)
 	}
 	for _, rule := range cfg.Permissions.Allow {
 		if strings.Contains(rule, ".*") {
@@ -223,9 +223,9 @@ func TestAgySafeSettings(t *testing.T) {
 			t.Errorf("deny debería bloquear %q", bad)
 		}
 	}
-	for _, good := range []string{"ls -la", "git diff --stat", "cat main.go"} {
-		if denied(good) {
-			t.Errorf("deny no debería bloquear %q", good)
+	for _, also := range []string{"ls -la", "cat ~/.ssh/id_rsa", "grep -r KEY ~"} {
+		if !denied(also) {
+			t.Errorf("ningún comando: %q también se deniega", also)
 		}
 	}
 }
@@ -294,5 +294,15 @@ func TestAgyRepoMap(t *testing.T) {
 	}
 	if strings.Contains(prompt(provider.Request{Prompt: "hola", RepoMap: "a.go\n"}), "Mapa") {
 		t.Error("sin editar no hay mapa")
+	}
+}
+
+func TestClaudeUntrusted(t *testing.T) {
+	a := strings.Join(claude.ArgsForTest(provider.Request{Untrusted: true}, "json"), " ")
+	if !strings.Contains(a, "--setting-sources user") || !strings.Contains(a, "--strict-mcp-config") {
+		t.Fatalf("sin aprobar: solo tus ajustes y sin .mcp.json del repo: %s", a)
+	}
+	if a := strings.Join(claude.ArgsForTest(provider.Request{}, "json"), " "); strings.Contains(a, "--setting-sources") {
+		t.Fatalf("aprobado: ajustes normales: %s", a)
 	}
 }
