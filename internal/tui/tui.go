@@ -266,6 +266,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleUndoDone(msg)
 	case savedMsg:
 		return m.handleSaved(msg)
+	case autoCommitMsg:
+		return m.handleAutoCommit(msg)
 	case volverMsg:
 		return m.handleVolver(msg)
 	case savedListMsg:

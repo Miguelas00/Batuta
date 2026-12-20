@@ -82,7 +82,7 @@
 - [x] Fase 2: `agy acp` medido y aparcado (1,8 s frente a 4,5 s por llamada, mismos tokens: no compensa).
 - [x] Fase 3: mapa del proyecto para Gemini al editar (`mapa_repo`), −20 % de tokens y tiempo.
 - [x] Fase 4: `/guardar`, `/volver`, `/guardados` y `/deshacer` que sobrevive al cerrar Batuta.
-- [ ] Fase 5: `autocommit`.
+- [x] Fase 5: commit automático opcional (`autocommit`), sin push y deshacible.
 
 ### F. Trabajos largos (fases 3–4, ya funcionan)
 - [ ] Más flujos de ejemplo (`docs/flujos.md`): estudiar, TFG, revisión de código, documentación.

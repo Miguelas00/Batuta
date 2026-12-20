@@ -28,10 +28,11 @@ const (
 
 // undoEntry: una petición que editó archivos y se puede deshacer.
 type undoEntry struct {
-	snap  gitsafe.Snapshot
-	label string
-	files int
-	ref   string // nombre de su referencia en git (refs/batuta/deshacer/…); "" = solo esta sesión
+	snap   gitsafe.Snapshot
+	label  string
+	files  int
+	ref    string // nombre de su referencia en git (refs/batuta/deshacer/…); "" = solo esta sesión
+	commit string // commit automático hecho tras la edición ("" si no hubo)
 }
 
 // fixState: autocorrección en curso (la IA arregla un fallo de verificación).
@@ -58,6 +59,7 @@ func (m model) recordVerify(result string, fixes int) {
 // editReportMsg: lo que cambió una edición y si el proyecto sigue funcionando.
 type editReportMsg struct {
 	snap    gitsafe.Snapshot
+	after   gitsafe.Snapshot // estado justo después de la edición (para el commit automático)
 	changes []gitsafe.Change
 	checked bool
 	// outside: había comandos de verificación, pero ninguno afecta a lo cambiado
@@ -93,10 +95,11 @@ type verifyOnlyMsg struct {
 	none bool
 }
 type undoDoneMsg struct {
-	files []string
-	label string
-	err   error
-	saved string // foto automática del estado de antes de deshacer
+	files      []string
+	label      string
+	err        error
+	saved      string // foto automática del estado de antes de deshacer
+	commitNote string // qué pasó con el commit automático
 }
 type diffMsg struct {
 	text, tree string
@@ -135,6 +138,9 @@ func (m model) checkEdits(snap *gitsafe.Snapshot, printed tea.Cmd) (tea.Model, t
 	work := func() tea.Msg {
 		cs, err := s.Changes()
 		rep := editReportMsg{snap: s, changes: cs, err: err}
+		if err == nil && len(cs) > 0 {
+			rep.after, _ = gitsafe.Take(dir)
+		}
 		if err == nil && len(cs) > 0 && len(checks) > 0 {
 			if own := checksForChanges(checks, s.Root, dir, cs); len(own) > 0 {
 				rep.checked = true
@@ -171,9 +177,15 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 	case r.outside:
 		b.WriteString("  " + stDim.Render("(sin verificar: los cambios no tocan ningún subproyecto con tests)") + "\n")
 		m.fix = nil
+		if m.app.Cfg.AutoCommitOn() {
+			m, next = m.startAutoCommit(r)
+		}
 	case !r.checked:
 		b.WriteString("  " + stDim.Render("(sin verificar: no sé cómo compilar/probar este proyecto; define `verificar:` en .batuta/config.yaml)") + "\n")
 		m.fix = nil
+		if m.app.Cfg.AutoCommitOn() {
+			m, next = m.startAutoCommit(r)
+		}
 	case r.vres.Ran == 0:
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
@@ -186,7 +198,9 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		fmt.Fprintf(&b, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
-		if m.app.Cfg.ReviewAfterEditOn() {
+		if m.app.Cfg.AutoCommitOn() {
+			m, next = m.startAutoCommit(r) // la revisión, si toca, va después del commit
+		} else if m.app.Cfg.ReviewAfterEditOn() {
 			mm, cmd := m.startReview("", "", true)
 			m, next = mm.(model), cmd
 		}
@@ -273,8 +287,19 @@ func (m model) undoCmd() tea.Cmd {
 		// Antes, una foto del estado actual: si después de la edición cambiaste
 		// algo a mano (o vienes de otra sesión), /volver auto-… lo recupera.
 		saved := autoSave(e.snap.Root, "antes de deshacer «"+truncate(e.label, 40)+"»")
+		var commitNote string
+		if e.commit != "" {
+			switch err := gitsafe.UndoCommit(e.snap.Root, e.commit); {
+			case err == nil:
+				commitNote = "quitado también el commit automático " + short(e.commit)
+			case errors.Is(err, gitsafe.ErrHeadMoved):
+				commitNote = "el commit " + short(e.commit) + " se queda: hiciste otro commit después (git revert " + short(e.commit) + " lo deshace)"
+			default:
+				commitNote = "no pude quitar el commit " + short(e.commit) + ": " + err.Error()
+			}
+		}
 		files, err := e.snap.Restore()
-		return undoDoneMsg{files: files, label: e.label, err: err, saved: saved}
+		return undoDoneMsg{files: files, label: e.label, err: err, saved: saved, commitNote: commitNote}
 	}
 }
 
@@ -346,6 +371,9 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	}
 	if len(m.undo) > 0 {
 		b.WriteString("\n  " + stDim.Render(fmt.Sprintf("Quedan %d cambio%s más que se pueden deshacer.", len(m.undo), plural(len(m.undo)))))
+	}
+	if r.commitNote != "" {
+		b.WriteString("\n  " + stDim.Render(r.commitNote+"."))
 	}
 	if r.saved != "" && len(r.files) > 0 {
 		b.WriteString("\n  " + stDim.Render("Lo de antes de deshacer queda guardado: /volver "+r.saved+" lo recupera."))

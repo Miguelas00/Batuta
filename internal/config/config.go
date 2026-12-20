@@ -117,6 +117,11 @@ type Config struct {
 	// RepoMap: al empezar una edición con agy se le pasa un mapa corto del
 	// proyecto (archivos y funciones públicas). Por defecto sí (−20 % de tokens).
 	RepoMap *bool `yaml:"mapa_repo"`
+	// AutoCommit: commit automático tras cada edición que pasa la verificación
+	// (solo los archivos de la IA, nunca push). Por defecto no.
+	AutoCommit *bool `yaml:"autocommit"`
+	// AutoCommitUse: IAs que escriben el mensaje del commit (por defecto Helium Low).
+	AutoCommitUse []Target `yaml:"autocommit_usar"`
 	// GeminiForClaudeMax: consultas a Gemini por tarea de Claude (por defecto 3).
 	GeminiForClaudeMax int `yaml:"gemini_para_claude_max"`
 	// GeminiForClaudeUse: a qué IAs de agy pregunta (solo agy: Claude no puede
@@ -235,6 +240,12 @@ func Merge(base, over *Config) *Config {
 	if over.ClaudeExtras != "" {
 		out.ClaudeExtras = over.ClaudeExtras
 	}
+	if over.AutoCommit != nil {
+		out.AutoCommit = over.AutoCommit
+	}
+	if len(over.AutoCommitUse) > 0 {
+		out.AutoCommitUse = over.AutoCommitUse
+	}
 	if over.RepoMap != nil {
 		out.RepoMap = over.RepoMap
 	}
@@ -346,6 +357,9 @@ func (c *Config) EditDefault(inRepo bool) bool {
 
 // ClaudeMinimal: ¿se llama a Claude sin skills ni MCP del usuario? (por defecto sí).
 func (c *Config) ClaudeMinimal() bool { return c.ClaudeExtras != "todo" }
+
+// AutoCommitOn: ¿commit automático tras las ediciones verificadas? (por defecto no).
+func (c *Config) AutoCommitOn() bool { return c.AutoCommit != nil && *c.AutoCommit }
 
 // RepoMapOn: ¿se le pasa el mapa del proyecto a agy al editar? (por defecto sí).
 func (c *Config) RepoMapOn() bool { return c.RepoMap == nil || *c.RepoMap }

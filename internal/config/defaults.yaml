@@ -146,6 +146,14 @@ revisar_tras_editar: false
 # Code normal; ponlo en el .batuta/config.yaml de los proyectos que usan skills.
 claude_extras: minimo
 
+# Commit automático: tras cada edición de la IA que pasa la verificación (o que
+# no tiene nada que verificar), Batuta hace un commit con SOLO los archivos que
+# cambió la IA, con un mensaje escrito por Gemini Helium Low (~18k tokens).
+# Nunca hace push. Si alguno de esos archivos ya tenía cambios tuyos sin
+# commitear, no lo hace (los mezclaría). /deshacer quita también el commit.
+autocommit: false
+autocommit_usar: [agy:gemini-helium-low, agy:gemini-4-hydrogen-low]
+
 # Mapa del proyecto: al empezar una edición con Gemini (agy) se le pasa la
 # lista de archivos de código con sus funciones y tipos públicos (máx. ~3k
 # tokens), para que no tenga que explorar. Medido el 2026-12-19: −20 % de
