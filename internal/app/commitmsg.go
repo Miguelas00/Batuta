@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/router"
@@ -23,7 +24,7 @@ func (a *App) CommitMessage(ctx context.Context, request, diff, fallback string)
 		targets = []config.Target{{Provider: "agy", Model: "gemini-helium-low"}}
 	}
 	if len(diff) > commitDiffMax {
-		diff = diff[:commitDiffMax] + "\n…(recortado)"
+		diff = cutUTF8(diff, commitDiffMax) + "\n…(recortado)"
 	}
 	prompt := "Escribe el mensaje de commit para este cambio: UNA sola línea, como mucho 72 caracteres, en español, " +
 		"en imperativo (p.ej. «Corrige el redondeo de Suma»), sin comillas ni prefijos. Responde solo con esa línea. " +
@@ -54,4 +55,15 @@ func CleanCommitLine(s, fallback string) string {
 		return l
 	}
 	return fallback
+}
+
+// cutUTF8 recorta s a como mucho n bytes sin partir un carácter.
+func cutUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

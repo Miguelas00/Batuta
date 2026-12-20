@@ -110,10 +110,7 @@ type Config struct {
 	// ~12k tokens menos por llamada (34k → 22k, medido el 2026-12-19) con el mismo
 	// modelo. "todo" los carga como Claude Code normal (para proyectos que usan skills).
 	ClaudeExtras string `yaml:"claude_extras"`
-	// GeminiForClaude: da a Claude la herramienta «preguntar_a_gemini» (servidor
 	// MCP de Batuta) para que, a mitad de su tarea, le pida a Gemini que lea
-	// archivos grandes y le resuma lo importante. Por defecto no: gasta cuota.
-	GeminiForClaude *bool `yaml:"gemini_para_claude"`
 	// RepoMap: al empezar una edición con agy se le pasa un mapa corto del
 	// proyecto (archivos y funciones públicas). Por defecto sí (−20 % de tokens).
 	RepoMap *bool `yaml:"mapa_repo"`
@@ -122,12 +119,9 @@ type Config struct {
 	AutoCommit *bool `yaml:"autocommit"`
 	// AutoCommitUse: IAs que escriben el mensaje del commit (por defecto Helium Low).
 	AutoCommitUse []Target `yaml:"autocommit_usar"`
-	// GeminiForClaudeMax: consultas a Gemini por tarea de Claude (por defecto 3).
-	GeminiForClaudeMax int `yaml:"gemini_para_claude_max"`
-	// GeminiForClaudeUse: a qué IAs de agy pregunta (solo agy: Claude no puede
-	// llamarse a sí mismo a través de la herramienta).
-	GeminiForClaudeUse []Target `yaml:"gemini_para_claude_usar"`
-
+	// AutoCommitMsg: "ia" (por defecto, Gemini escribe el mensaje, ~16k tokens)
+	// o "simple" («Batuta: <petición>», sin gastar nada).
+	AutoCommitMsg string `yaml:"autocommit_mensaje"`
 	// Sources son los archivos que se han cargado (para mostrarlos).
 	Sources []string `yaml:"-"`
 	// Untrusted son archivos de proyecto (.batuta/config.yaml) ignorados porque
@@ -243,20 +237,14 @@ func Merge(base, over *Config) *Config {
 	if over.AutoCommit != nil {
 		out.AutoCommit = over.AutoCommit
 	}
+	if over.AutoCommitMsg != "" {
+		out.AutoCommitMsg = over.AutoCommitMsg
+	}
 	if len(over.AutoCommitUse) > 0 {
 		out.AutoCommitUse = over.AutoCommitUse
 	}
 	if over.RepoMap != nil {
 		out.RepoMap = over.RepoMap
-	}
-	if over.GeminiForClaude != nil {
-		out.GeminiForClaude = over.GeminiForClaude
-	}
-	if over.GeminiForClaudeMax != 0 {
-		out.GeminiForClaudeMax = over.GeminiForClaudeMax
-	}
-	if len(over.GeminiForClaudeUse) > 0 {
-		out.GeminiForClaudeUse = over.GeminiForClaudeUse
 	}
 	if len(over.Planner) > 0 {
 		out.Planner = over.Planner
@@ -294,13 +282,11 @@ func (c *Config) Validate(known []string) error {
 	if err := check("planner", c.Planner); err != nil {
 		return err
 	}
+	if c.AutoCommitMsg != "" && c.AutoCommitMsg != "ia" && c.AutoCommitMsg != "simple" {
+		return fmt.Errorf("autocommit_mensaje: %q no vale (usa ia o simple)", c.AutoCommitMsg)
+	}
 	if c.ClaudeExtras != "" && c.ClaudeExtras != "minimo" && c.ClaudeExtras != "todo" {
 		return fmt.Errorf("claude_extras: %q no vale (usa minimo o todo)", c.ClaudeExtras)
-	}
-	for _, t := range c.GeminiForClaudeUse {
-		if t.Provider != "agy" {
-			return fmt.Errorf("gemini_para_claude_usar: solo se admiten IAs de agy (no %s): Claude no puede llamarse a sí mismo", t)
-		}
 	}
 	for _, r := range c.Rules {
 		if len(r.Use) == 0 {
@@ -361,19 +347,11 @@ func (c *Config) ClaudeMinimal() bool { return c.ClaudeExtras != "todo" }
 // AutoCommitOn: ¿commit automático tras las ediciones verificadas? (por defecto no).
 func (c *Config) AutoCommitOn() bool { return c.AutoCommit != nil && *c.AutoCommit }
 
+// AutoCommitAIMessage: ¿el mensaje del commit automático lo escribe una IA? (por defecto sí).
+func (c *Config) AutoCommitAIMessage() bool { return c.AutoCommitMsg != "simple" }
+
 // RepoMapOn: ¿se le pasa el mapa del proyecto a agy al editar? (por defecto sí).
 func (c *Config) RepoMapOn() bool { return c.RepoMap == nil || *c.RepoMap }
-
-// GeminiForClaudeOn: ¿Claude tiene la herramienta «preguntar_a_gemini»? (por defecto no).
-func (c *Config) GeminiForClaudeOn() bool { return c.GeminiForClaude != nil && *c.GeminiForClaude }
-
-// GeminiForClaudeLimit: consultas a Gemini por tarea de Claude (3 por defecto; máximo 10).
-func (c *Config) GeminiForClaudeLimit() int {
-	if c.GeminiForClaudeMax <= 0 {
-		return 3
-	}
-	return min(c.GeminiForClaudeMax, 10)
-}
 
 // ReviewAfterEditOn: ¿revisar solo tras cada edición verificada? (por defecto no).
 func (c *Config) ReviewAfterEditOn() bool { return c.ReviewAfterEdit != nil && *c.ReviewAfterEdit }

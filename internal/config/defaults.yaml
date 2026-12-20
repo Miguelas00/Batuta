@@ -153,18 +153,12 @@ claude_extras: minimo
 # commitear, no lo hace (los mezclaría). /deshacer quita también el commit.
 autocommit: false
 autocommit_usar: [agy:gemini-helium-low, agy:gemini-4-hydrogen-low]
+# Mensaje del commit: "ia" (lo escribe Gemini, ~16k tokens por commit) o
+# "simple" («Batuta: <tu petición>», sin gastar nada).
+autocommit_mensaje: ia
 
 # Mapa del proyecto: al empezar una edición con Gemini (agy) se le pasa la
 # lista de archivos de código con sus funciones y tipos públicos (máx. ~3k
 # tokens), para que no tenga que explorar. Medido el 2026-12-19: −20 % de
 # tokens y −20 % de tiempo de media con Helium Medium.
 mapa_repo: true
-
-# «Pregúntale a Gemini»: Claude recibe la herramienta preguntar_a_gemini para
-# pedirle a Gemini, a mitad de su tarea, que lea archivos o carpetas grandes y
-# le resuma lo importante (Gemini, en solo lectura). Cada consulta es una
-# llamada nueva (~16k tokens de Gemini) y añade turnos a Claude, así que va
-# desactivada y con tope de consultas por tarea.
-gemini_para_claude: false
-gemini_para_claude_max: 3
-gemini_para_claude_usar: [agy:gemini-helium-high, agy:gemini-helium-medium, agy:gemini-4-hydrogen-high]

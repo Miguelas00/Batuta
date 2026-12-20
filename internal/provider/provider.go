@@ -31,13 +31,8 @@ type Request struct {
 	// Cacheable: se puede reutilizar una respuesta idéntica (pasos de planes).
 	Cacheable bool
 	Files     []string // adjuntos (solo para la clave de caché; la IA los lee del disco)
-	// MCPConfig: archivo JSON con servidores MCP extra para Claude (p.ej. el de
-	// Batuta con «preguntar_a_gemini») y MCPTools, las herramientas que puede usar
-	// sin preguntar. Se ignoran en modo ligero y en las demás IAs.
-	MCPConfig string
-	MCPTools  []string
 	// Minimal: sin skills, comandos ni servidores MCP del usuario (solo Claude;
-	// ver claude_extras). El servidor de MCPConfig se sigue cargando.
+	// ver claude_extras).
 	Minimal bool
 	// RepoMap: mapa del proyecto (ver repomap) que agy recibe delante del mensaje
 	// al empezar una edición (sin sesión que reanudar). Claude lo ignora.
@@ -133,8 +128,3 @@ var (
 const EditRules = "\n\n[Reglas de Batuta: edita los archivos directamente con tus herramientas de leer y editar archivos. " +
 	"NO ejecutes comandos de terminal (no tienes permiso): Batuta compilará y ejecutará los tests por ti al terminar y, " +
 	"si algo falla, te devolverá el error. Al acabar, resume en 1-2 frases qué cambiaste.]"
-
-// GeminiToolNote: lo que se le dice a Claude cuando tiene la herramienta de Gemini.
-const GeminiToolNote = "\n\n[Batuta] Tienes la herramienta preguntar_a_gemini: Gemini (otra IA, con contexto enorme y cuota aparte) " +
-	"lee por ti archivos o carpetas grandes y te responde solo lo que le preguntes. Úsala si leerlo tú gastaría mucho; " +
-	"no para archivos pequeños. Pocas consultas: junta en una todo lo que necesites."

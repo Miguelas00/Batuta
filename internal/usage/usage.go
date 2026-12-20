@@ -69,16 +69,10 @@ type Entry struct {
 	Cached     bool      `json:"cached,omitempty"`  // reutilizada de la caché (0 tokens)
 	Minimal    bool      `json:"minimal,omitempty"` // Claude sin skills ni MCP (claude_extras: minimo)
 	// Event distingue las entradas que no son llamadas a una IA ("" = llamada).
-	// EventVerify: resultado final de verificar una edición; Target/Rule/Kind son
-	// los de la IA que hizo la edición original, Verified "ok" o "fallo" y Fixes
-	// cuántas autocorrecciones hicieron falta.
-	Event    string `json:"event,omitempty"`
-	Verified string `json:"verified,omitempty"`
-	Fixes    int    `json:"fixes,omitempty"`
+	// Batuta ya no escribe ninguna, pero los registros antiguos tienen
+	// "verificacion" (del ranking, quitado el 2026-12-20) y no deben contar.
+	Event string `json:"event,omitempty"`
 }
-
-// EventVerify: entrada con el resultado de verificar una edición.
-const EventVerify = "verificacion"
 
 // Store gestiona usage.jsonl, quota.json y limits.json.
 type Store struct {

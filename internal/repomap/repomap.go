@@ -65,24 +65,25 @@ func Build(dir string) string {
 	if len(lines) == 0 {
 		return ""
 	}
-	body := fit(lines)
-	if len(body) > MaxChars { // demasiados archivos: solo las rutas
-		body = fit(bare)
+	body, cut := fit(lines)
+	if cut { // no caben las funciones de todos: mejor todas las rutas, sin funciones
+		body, _ = fit(bare)
 	}
 	return body
 }
 
-// fit junta las líneas sin pasar de MaxChars y dice cuántas se quedaron fuera.
-func fit(lines []string) string {
+// fit junta las líneas sin pasar de MaxChars; si no caben todas, dice cuántas
+// se quedaron fuera y devuelve cut = true.
+func fit(lines []string) (s string, cut bool) {
 	var b strings.Builder
 	for i, l := range lines {
 		if b.Len()+len(l)+1 > MaxChars-40 {
 			fmt.Fprintf(&b, "… (%d archivos más)\n", len(lines)-i)
-			break
+			return b.String(), true
 		}
 		b.WriteString(l + "\n")
 	}
-	return b.String()
+	return b.String(), false
 }
 
 // Note: el texto que se pone delante del mensaje de la IA.

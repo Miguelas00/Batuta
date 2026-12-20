@@ -14,7 +14,6 @@ import (
 
 	"github.com/Miguelas00/FusionIA/internal/cache"
 	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/mcpserver"
 	"github.com/Miguelas00/FusionIA/internal/provider"
 	"github.com/Miguelas00/FusionIA/internal/provider/agy"
 	"github.com/Miguelas00/FusionIA/internal/provider/claude"
@@ -183,14 +182,6 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 	// Mapa del proyecto para agy al editar (solo si agy está en la cadena).
 	if a.Cfg.RepoMapOn() && t.AllowEdits && !t.ReadOnly && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "agy" }) {
 		req.RepoMap = repomap.Build(wd)
-	}
-	// «Pregúntale a Gemini»: Claude recibe la herramienta (las demás IAs lo ignoran).
-	// No en modo ligero (sin herramientas) ni con salida JSON estricta.
-	if a.Cfg.GeminiForClaudeOn() && !req.Light && t.JSONSchema == "" && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "claude" }) {
-		if path, cleanup, err := geminiMCPConfig(wd, a.Cfg.GeminiForClaudeLimit()); err == nil {
-			defer cleanup()
-			req.MCPConfig, req.MCPTools = path, []string{mcpserver.AllowedTool}
-		}
 	}
 	return r.Run(ctx, d, req)
 }
