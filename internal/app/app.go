@@ -18,6 +18,7 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/provider"
 	"github.com/Miguelas00/FusionIA/internal/provider/agy"
 	"github.com/Miguelas00/FusionIA/internal/provider/claude"
+	"github.com/Miguelas00/FusionIA/internal/repomap"
 	"github.com/Miguelas00/FusionIA/internal/router"
 	"github.com/Miguelas00/FusionIA/internal/runner"
 	"github.com/Miguelas00/FusionIA/internal/trust"
@@ -178,6 +179,10 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		Light:     t.Light && a.Cfg.LightModeOn(),
 		Cacheable: t.Cacheable, Files: t.Files,
 		Minimal: a.Cfg.ClaudeMinimal(),
+	}
+	// Mapa del proyecto para agy al editar (solo si agy está en la cadena).
+	if a.Cfg.RepoMapOn() && t.AllowEdits && !t.ReadOnly && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "agy" }) {
+		req.RepoMap = repomap.Build(wd)
 	}
 	// «Pregúntale a Gemini»: Claude recibe la herramienta (las demás IAs lo ignoran).
 	// No en modo ligero (sin herramientas) ni con salida JSON estricta.

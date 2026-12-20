@@ -39,6 +39,9 @@ type Request struct {
 	// Minimal: sin skills, comandos ni servidores MCP del usuario (solo Claude;
 	// ver claude_extras). El servidor de MCPConfig se sigue cargando.
 	Minimal bool
+	// RepoMap: mapa del proyecto (ver repomap) que agy recibe delante del mensaje
+	// al empezar una edición (sin sesión que reanudar). Claude lo ignora.
+	RepoMap string
 	Timeout time.Duration // 0 = sin límite propio (se respeta el ctx)
 }
 

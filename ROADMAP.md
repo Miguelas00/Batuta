@@ -79,7 +79,9 @@
 
 ### G. Plan 2 (2026-12-19)
 - [x] Fase 1: Claude sin skills ni MCP por defecto (`claude_extras`), −12k tokens por llamada.
-- [ ] Fase 2: `agy acp` (medir con Helium primero). Fase 3: mapa del repo. Fase 4: `/guardar` y `/volver`. Fase 5: `autocommit`.
+- [x] Fase 2: `agy acp` medido y aparcado (1,8 s frente a 4,5 s por llamada, mismos tokens: no compensa).
+- [x] Fase 3: mapa del proyecto para Gemini al editar (`mapa_repo`), −20 % de tokens y tiempo.
+- [ ] Fase 4: `/guardar` y `/volver`. Fase 5: `autocommit`.
 
 ### F. Trabajos largos (fases 3–4, ya funcionan)
 - [ ] Más flujos de ejemplo (`docs/flujos.md`): estudiar, TFG, revisión de código, documentación.
