@@ -61,7 +61,7 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 
 // handleReviewDiff manda el diff a la IA de revisar (solo lectura).
 func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + r.err.Error())))
 	}

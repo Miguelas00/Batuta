@@ -83,8 +83,6 @@ type resultMsg struct {
 	res  *runner.Result
 	err  error
 	snap *gitsafe.Snapshot // foto de antes de editar (nil si no se editó o no hay git)
-	rule string            // regla del router que eligió la IA ("" si se forzó)
-	kind string
 }
 
 type fallbackMsg struct{ text string }
@@ -134,7 +132,6 @@ type model struct {
 	byTarget      map[string]int
 	calls         int
 	lastTarget    string
-	editFrom      editOrigin // IA que hizo la última edición original (para el ranking)
 
 	history []string
 	histIdx int
@@ -502,7 +499,7 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 				req.Prompt = conv.ContextFor(t.Provider) + req.Prompt
 			},
 		})
-		return resultMsg{task: task, res: res, err: err, snap: snap, rule: d.Rule, kind: string(d.Kind)}
+		return resultMsg{task: task, res: res, err: err, snap: snap}
 	}
 	if header == "" {
 		return m, tea.Batch(run, m.spin.Tick)
@@ -551,11 +548,7 @@ func (m model) confirmView(w int) string {
 }
 
 func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.live, m.activity = false, "", "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	if r.err != nil {
 		m.fix = nil
 		msg := r.err.Error()
@@ -600,9 +593,6 @@ func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	meta := stDim.Render(fmt.Sprintf("  %s tokens · %s", thousands(tokens), res.Duration.Round(100*time.Millisecond)))
 	printed := tea.Println(head + "\n" + m.markdown(res.Text) + "\n" + meta + warn)
 	if r.task.AllowEdits && r.snap != nil {
-		if m.fix == nil { // edición original (no una autocorrección): a quién apuntarle el resultado
-			m.editFrom = editOrigin{target: res.Target.String(), rule: r.rule, kind: r.kind}
-		}
 		return m.checkEdits(r.snap, printed) // qué cambió y ¿sigue funcionando?
 	}
 	m.fix = nil
@@ -727,8 +717,6 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		return out(renderDecision(d))
 	case "uso":
 		return out(m.usageText() + "\n\n" + m.historyReport())
-	case "ranking":
-		return out(m.rankingReport())
 	case "cuota":
 		var b strings.Builder
 		b.WriteString(quotaText(m.claudeLimits) + "\n")
@@ -815,32 +803,6 @@ func (m model) historyReport() string {
 		return s
 	}
 	r := usage.Report(usage.Summarize(es, since), "Últimos 7 días", style)
-	return "  " + strings.ReplaceAll(r, "\n", "\n  ")
-}
-
-// rankingReport: el ranking de los últimos 30 días (ver `batuta ranking`).
-func (m model) rankingReport() string {
-	if m.app.Store == nil {
-		return ""
-	}
-	es, err := m.app.Store.Entries(time.Now().AddDate(0, 0, -30))
-	if err != nil {
-		return stErr.Render("  ✗ " + err.Error())
-	}
-	style := func(kind, s string) string {
-		switch kind {
-		case "bold":
-			return stBold.Render(s)
-		case "dim":
-			return stDim.Render(s)
-		case "ok":
-			return stOK.Render(s)
-		case "claude", "agy":
-			return providerStyle(kind).Render(s)
-		}
-		return s
-	}
-	r := usage.RankingReport(usage.Ranking(es), m.app.FirstTargets(), "Ranking · últimos 30 días", style)
 	return "  " + strings.ReplaceAll(r, "\n", "\n  ")
 }
 

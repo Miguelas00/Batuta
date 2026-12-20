@@ -40,7 +40,6 @@ var commands = []command{
 	{[]string{"modelos", "models"}, "", "lista las IAs y modelos disponibles"},
 	{[]string{"ruta", "route"}, "<texto>", "qué IA elegiría para ese texto (no gasta cuota)"},
 	{[]string{"uso", "usage"}, "", "tokens gastados en esta sesión por IA"},
-	{[]string{"ranking"}, "", "qué IA funciona mejor en cada regla según tu uso (últimos 30 días)"},
 	{[]string{"cuota", "quota"}, "", "IAs marcadas sin cuota"},
 	{[]string{"limpiar", "clear"}, "", "limpia la pantalla y empieza una conversación nueva"},
 	{[]string{"salir", "quit", "exit"}, "", "cierra Batuta"},

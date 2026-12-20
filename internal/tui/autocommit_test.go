@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -104,5 +105,46 @@ func TestAutoCommitYDeshacer(t *testing.T) {
 	}
 	if gitOut(t, dir, "rev-parse", "HEAD") != base {
 		t.Fatal("no debía hacer commit")
+	}
+}
+
+// Si el commit no se hace, la revisión automática se lanza igual (la edición pasó los tests).
+func TestReviewEvenWithoutCommit(t *testing.T) {
+	a := testApp(t)
+	on := true
+	a.Cfg.ReviewAfterEdit = &on
+	dir := a.WorkDir
+	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
+		t.Skip("sin git")
+	}
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte("tuyo\n"), 0o644)
+	snap, _ := gitsafe.Take(dir)
+	os.WriteFile(f, []byte("IA\n"), 0o644)
+	cs, _ := snap.Changes()
+	after, _ := gitsafe.Take(dir)
+	m := newModel(a, "dark", nil, nil)
+	m, cmd := m.startAutoCommit(editReportMsg{snap: snap, after: after, changes: cs, checked: true, vres: verify.Result{OK: true, Ran: 1}})
+	for _, c := range cmd().(tea.BatchMsg) {
+		if out, ok := c().(autoCommitMsg); ok && (!out.review || len(out.dirty) != 1) {
+			t.Fatalf("sin commit (archivo sucio) pero con revisión: %+v", out)
+		}
+	}
+}
+
+func TestAutoSaveSkipsWhenNothingChanges(t *testing.T) {
+	dir := t.TempDir()
+	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
+		t.Skip("sin git")
+	}
+	os.WriteFile(filepath.Join(dir, "a"), []byte("x"), 0o644)
+	s, _ := gitsafe.Take(dir)
+	if autoSave(s, "nada") != "" {
+		t.Fatal("si ya estás en la foto, no hay nada que guardar")
+	}
+	os.WriteFile(filepath.Join(dir, "a"), []byte("y"), 0o644)
+	n1, n2 := autoSave(s, "1"), autoSave(s, "2")
+	if n1 == "" || n1 == n2 {
+		t.Fatalf("dos fotos seguidas no deben pisarse: %q %q", n1, n2)
 	}
 }

@@ -66,14 +66,16 @@ func (m model) pushUndo(snap gitsafe.Snapshot, files int, label string) model {
 	return m
 }
 
-// autoSave guarda el estado actual como «auto-<fecha>» antes de deshacer, para
-// que nada se pierda (p.ej. cambios tuyos hechos después de la edición). Devuelve el nombre.
-func autoSave(dir, label string) string {
-	cur, err := gitsafe.Take(dir)
-	if err != nil {
+// autoSave guarda el estado actual como «auto-<fecha>» antes de volver a la
+// foto to, para que nada se pierda (p.ej. cambios tuyos hechos después de la
+// edición). Si ya estás en to, no guarda nada. Devuelve el nombre.
+func autoSave(to gitsafe.Snapshot, label string) string {
+	cur, err := gitsafe.Take(to.Root)
+	if err != nil || cur.Tree == to.Tree {
 		return ""
 	}
-	name := autoPrefix + time.Now().Format("20060102-150405")
+	dir := to.Root
+	name := autoPrefix + time.Now().Format("20060102-150405.000")
 	if gitsafe.Keep(cur, gitsafe.KindSaved, name, label, 0) != nil {
 		return ""
 	}
@@ -156,7 +158,7 @@ func (m model) savedCommand(name, arg, echo string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleSaved(r savedMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude guardar: " + r.err.Error())))
 	}
@@ -165,7 +167,7 @@ func (m model) handleSaved(r savedMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleVolver(r volverMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if errors.Is(r.err, gitsafe.ErrNoSaved) {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no hay ninguna foto «" + r.name + "». /guardados las lista.")))
 	}
@@ -179,19 +181,13 @@ func (m model) handleVolver(r volverMsg) (tea.Model, tea.Cmd) {
 	m.fix = nil
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s %d archivo%s", stOK.Render("↺ Vuelto a «"+r.name+"»:"), len(r.files), plural(len(r.files)))
-	for i, f := range r.files {
-		if i == 8 {
-			b.WriteString("\n    " + stDim.Render(fmt.Sprintf("… y %d más", len(r.files)-8)))
-			break
-		}
-		b.WriteString("\n    " + f)
-	}
+	fileList(&b, r.files)
 	b.WriteString("\n  " + stDim.Render("/deshacer vuelve a como estaba."))
 	return m, tea.Println(m.wrap(b.String()))
 }
 
 func (m model) handleSavedList(r savedListMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + r.err.Error())))
 	}

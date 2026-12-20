@@ -1,6 +1,7 @@
 package repomap
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,8 +56,26 @@ func TestFitLimit(t *testing.T) {
 	for range 2000 {
 		lines = append(lines, strings.Repeat("x", 40))
 	}
-	out := fit(lines)
-	if len(out) > MaxChars || !strings.Contains(out, "archivos más") {
+	out, cut := fit(lines)
+	if len(out) > MaxChars || !cut || !strings.Contains(out, "archivos más") {
 		t.Fatalf("mapa de %d caracteres", len(out))
+	}
+}
+
+func TestBuildFallsBackToPaths(t *testing.T) {
+	dir := t.TempDir()
+	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
+		t.Skip("sin git")
+	}
+	var b strings.Builder
+	for i := range 12 {
+		fmt.Fprintf(&b, "func FuncionConNombreLargoNumero%d() {}\n", i)
+	}
+	for i := range 300 {
+		write(t, dir, fmt.Sprintf("p/f%03d.go", i), "package p\n"+b.String())
+	}
+	m := Build(dir)
+	if strings.Contains(m, "FuncionConNombre") || !strings.Contains(m, "p/f299.go") || len(m) > MaxChars {
+		t.Fatalf("si no caben las funciones, todas las rutas (%d caracteres):\n%.300s", len(m), m)
 	}
 }

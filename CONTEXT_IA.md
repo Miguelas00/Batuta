@@ -79,7 +79,6 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Mapa del proyecto | `mapa_repo: true`: al empezar una edición con agy (sin sesión), `internal/repomap` le pasa los archivos de código (`git ls-files`) con sus funciones y tipos públicos, máx. 12k caracteres; Claude no lo recibe | Medido con Helium Medium (2 tareas × 2 rondas): 44,2k → 35,2k tokens (−20 %), 16 → 12,5 s. En LunaWindow ocupa ~10,5k caracteres. |
 | ACP (`agy acp`) | **Aparcado** | Medido el 2026-12-20: 1,8 s por llamada frente a 4,5 s de `--print`, mismos tokens. En tareas reales (30 s–5 min) es un 1–10 %, y exige proceso vivo y gestionar permisos. |
 | Extras de Claude | `claude_extras: minimo` por defecto: `--disable-slash-commands --strict-mcp-config` (sin skills, comandos ni MCP del usuario; CLAUDE.md sí). `todo` para proyectos con skills | Medido con Haiku: 34.385 → 22.536 tokens por llamada (−34 %) con el mismo modelo. |
-| «Pregúntale a Gemini» | Servidor MCP propio (`batuta mcp`) que Claude recibe con `--mcp-config` temporal; desactivado por defecto, 3 consultas por tarea, solo agy, solo lectura y solo archivos del proyecto | Claude razona y Gemini lee mucho sin gastar Claude; desactivado porque cada consulta añade turnos a Claude. |
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
 | Confianza en proyectos | `batuta confiar` aprueba un proyecto (con o sin `.batuta/`); se guarda el hash de `.batuta/` (o `sin-archivos`) | Un repo ajeno no ejecuta su `.venv`, `uv` ni `verificar:` sin permiso. Si `.batuta/` cambia o aparece, hay que volver a aprobar. Sin aprobar no se usa `python` global si hay `.venv`: daría fallos falsos que la IA intentaría «arreglar». |
@@ -134,9 +133,8 @@ internal/verify/                compila y prueba tras editar; autocorrección
 internal/config/                config YAML (defaults.yaml embebido + global + proyecto)
 internal/router/                clasificador de tareas, reglas, @override, explicación
 internal/runner/                ejecuta la cadena con fallback y registra uso
-internal/usage/                 usage.jsonl + quota.json (estado global), estadísticas, ranking por uso real
+internal/usage/                 usage.jsonl + quota.json (estado global), estadísticas
 internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y de retirados
-internal/mcpserver/             servidor MCP de `batuta mcp` (herramienta preguntar_a_gemini para Claude)
 internal/repomap/              mapa del proyecto (archivos y funciones públicas) para Gemini al editar
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
@@ -236,10 +234,10 @@ CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean
 
 ### Mejoras del reparto (plan de 4 fases, 2026-12-19) ✅ (PR #15-#18)
 - [x] Avisos de modelos nuevos o retirados de agy (`internal/modelwatch`)
-- [x] `batuta ranking` / `/ranking`: ranking por uso real y sugerencias
+- [x] ~~`batuta ranking`~~ (quitado el 2026-12-20)
 - [x] `docs/modelos.md` (Artificial Analysis), menús por inteligencia, plan B de Claude = Neon High → Helium XHigh
 - [x] Cuota agotada de agy: texto real, cooldown con «Resets in…», cuota por grupo
-- [x] «Pregúntale a Gemini» (`gemini_para_claude`, `batuta mcp`) — falta repetir la prueba real con cuota
+- [x] ~~«Pregúntale a Gemini»~~ (quitado el 2026-12-20)
 
 ### Fase 5 — Más IAs
 - [ ] Gemini CLI, Codex CLI (ChatGPT), Ollama (local, gratis)
@@ -249,8 +247,8 @@ CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean
 
 ## 7. Estado actual y siguiente paso
 
-**Estado (2026-12-19)**: todo está mergeado en `main` hasta la PR #18 (`fdd3c01`), incluido el plan de 4 fases
-(avisos de modelos nuevos, `batuta ranking`, tabla de modelos de Artificial Analysis y «pregúntale a Gemini»).
+**Estado (2026-12-20)**: todo está mergeado en `main`, incluidos el plan de 4 fases y el plan 2 (Claude sin extras, mapa
+del proyecto, `/guardar`/`/volver`, commit automático). El ranking y «pregúntale a Gemini» se quitaron en la poda.
 > Para que esto no quede desfasado, aquí no se escribe «rama actual» ni «pendiente de mergear»: el estado de cada PR
 > se ve en GitHub. La historia detallada está en la bitácora (§9).
 
@@ -267,15 +265,15 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   (`--disallowedTools Bash`), `/revisar` y `revisar_tras_editar`.
 - **Seguridad**: nunca APIs de pago; `batuta confiar` (también sin `.batuta/`) para cargar config/flujos del proyecto y usar
   su `.venv`/`uv`; dependencias al día (Snyk limpio).
-- **Reparto con datos** (PR #15-#18): avisos de modelos nuevos/retirados, `batuta ranking`, `docs/modelos.md` y menús por
-  inteligencia, cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación, y
-  «pregúntale a Gemini» (`gemini_para_claude`, servidor MCP `batuta mcp`).
+- **Reparto con datos** (PR #15-#18): avisos de modelos nuevos/retirados, `docs/modelos.md` y menús por inteligencia, y
+  cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
+- **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
+  `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
 - Distribución preparada (GoReleaser, `release.yml`, `install.sh`), pero **sin ninguna release**. **No crear etiquetas `v*`
   sin que el usuario lo pida.**
 
-**Pendiente inmediato**: repetir la prueba real de «pregúntale a Gemini» (`gemini_para_claude: true`) cuando vuelva la
-cuota de Gemini (se agotó con las pruebas del 2026-12-19; vuelve hacia las 22:52). Las pruebas gastan la cuota real del
-usuario: avisar antes de las que gasten mucho de Gemini 4 y usar Helium para las rutinarias.
+**Pendiente inmediato**: nada. Las pruebas gastan la cuota real del usuario: avisar antes de las que gasten mucho de
+Gemini 4 y usar Helium para las rutinarias.
 
 **Siguiente paso**: el usuario va a usar Batuta de verdad unos días (en LunaWindow, `batuta confiar` una vez; Claude no
 toca LunaWindow para pruebas: usar repos de prueba en el scratchpad). Después, según lo que vea: `agy acp` (Gemini ~10×
@@ -336,6 +334,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Arreglos de una revisión externa y poda** (`fix/revision-plan2`). Fuera «pregúntale a Gemini»
+  (`internal/mcpserver`, `batuta mcp`, `gemini_para_claude*`: apagado, sin probar y podía mandar `.env` a Gemini) y el
+  ranking (`batuta ranking`, `/ranking`, eventos `verificacion`). Arreglos: el commit automático comprueba los archivos
+  justo antes del commit (no antes de esperar el mensaje); `/revisar` automático aunque no haya commit; diff recortado sin
+  partir UTF-8; `autocommit_mensaje: ia|simple`; el mapa del repo pasa a solo rutas si no caben las funciones (antes era
+  código muerto); fotos automáticas con milisegundos y sin foto si no hay nada que cambiar. Compactado: `idle()` y
+  `fileList()` en la TUI.
 - **2026-12-20** — **Plan 2, fase 5** (`feat/autocommit`): `autocommit`, `gitsafe.CommitChanges/UndoCommit/DirtyBefore/ChangedSince`,
   el commit se apunta en la pila de `/deshacer` (también tras reabrir). Prueba real del mensaje con Helium Low: «Corrige la
   operación de Suma para sumar en lugar de restar». **Plan 2 terminado.**

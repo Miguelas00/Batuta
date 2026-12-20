@@ -66,26 +66,3 @@ func (a *App) UsedTargets(flowTargets []config.Target) []config.Target {
 	}
 	return slices.DeleteFunc(ts, a.Cfg.IsDisabled)
 }
-
-// FirstTargets: la IA que va primero en cada regla (sin contar las
-// desactivadas). Es con la que el ranking compara a las demás.
-func (a *App) FirstTargets() map[string]string {
-	out := map[string]string{}
-	first := func(ts []config.Target) string {
-		for _, t := range ts {
-			if !a.Cfg.IsDisabled(t) {
-				return t.String()
-			}
-		}
-		return ""
-	}
-	if t := first(a.Cfg.Default); t != "" {
-		out["por defecto"] = t
-	}
-	for _, r := range a.Cfg.Rules {
-		if t := first(r.Use); t != "" {
-			out[r.Name] = t
-		}
-	}
-	return out
-}

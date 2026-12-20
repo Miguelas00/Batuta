@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Miguelas00/FusionIA/internal/app"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -16,6 +17,7 @@ type autoCommitMsg struct {
 	dirty     []string // archivos que ya tenían cambios tuyos: no se hizo commit
 	touched   []string // archivos que cambiaron después de la edición (¿a mano?): no se hizo commit
 	noUndo    bool     // el commit se hizo, pero no se pudo apuntar para /deshacer tras reabrir
+	review    bool     // la edición pasó la verificación: toca /revisar si está activo
 	err       error
 }
 
@@ -28,47 +30,21 @@ func short(h string) string {
 
 // startAutoCommit lanza el commit automático de la edición r (en segundo plano).
 func (m model) startAutoCommit(r editReportMsg) (model, tea.Cmd) {
+	review := r.checked && r.vres.OK && m.app.Cfg.ReviewAfterEditOn()
 	ctx, cancel := context.WithCancel(context.Background())
 	m = m.startBusy("commit")
 	m.cancel = cancel
 	a, snap, after, cs, request := m.app, r.snap, r.after, r.changes, m.lastPrompt
 	work := func() tea.Msg {
-		dirty, err := snap.DirtyBefore(cs)
-		if err != nil || len(dirty) > 0 {
-			return autoCommitMsg{dirty: dirty, err: err}
-		}
-		// Justo antes del commit: ¿alguien tocó esos archivos desde la edición?
-		if after.Tree == "" {
-			return autoCommitMsg{err: errors.New("no tengo la foto de después de la edición")}
-		}
-		now, err := gitsafe.Take(snap.Root)
-		if err != nil {
-			return autoCommitMsg{err: err}
-		}
-		if touched, err := now.ChangedSince(after, cs); err != nil || len(touched) > 0 {
-			return autoCommitMsg{touched: touched, err: err}
-		}
-		diff, err := snap.Diff()
-		if err != nil {
-			return autoCommitMsg{err: err}
-		}
-		fallback := "Batuta: " + truncate(strings.Join(strings.Fields(request), " "), 60)
-		msg := a.CommitMessage(ctx, request, diff, fallback)
-		if ctx.Err() != nil {
-			return autoCommitMsg{err: ctx.Err()}
-		}
-		hash, err := gitsafe.CommitChanges(snap.Root, cs, msg)
-		return autoCommitMsg{hash: hash, msg: msg, err: err}
+		msg := autoCommitMsg{review: review}
+		msg.hash, msg.msg, msg.dirty, msg.touched, msg.err = autoCommit(ctx, a, snap, after, cs, request)
+		return msg
 	}
 	return m, tea.Batch(work, m.spin.Tick)
 }
 
 func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	var line string
 	switch {
 	case len(r.dirty) > 0:
@@ -92,9 +68,41 @@ func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	print := tea.Println(m.wrap(line))
-	if r.err == nil && len(r.dirty) == 0 && len(r.touched) == 0 && m.app.Cfg.ReviewAfterEditOn() {
+	if r.review { // la edición pasó la verificación: se revisa aunque no haya commit
 		mm, cmd := m.startReview("", "", true)
 		return mm, tea.Sequence(print, cmd)
 	}
 	return m, print
+}
+
+// autoCommit hace el commit de la edición (snap → after) si nadie más ha tocado esos archivos.
+func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, cs []gitsafe.Change, request string) (hash, msg string, dirty, touched []string, err error) {
+	if dirty, err = snap.DirtyBefore(cs); err != nil || len(dirty) > 0 {
+		return
+	}
+	if after.Tree == "" {
+		return "", "", nil, nil, errors.New("no tengo la foto de después de la edición")
+	}
+	diff, err := snap.Diff()
+	if err != nil {
+		return
+	}
+	fallback := "Batuta: " + truncate(strings.Join(strings.Fields(request), " "), 60)
+	msg = fallback
+	if a.Cfg.AutoCommitAIMessage() {
+		msg = a.CommitMessage(ctx, request, diff, fallback)
+	}
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	// Justo antes del commit (después de esperar el mensaje): ¿alguien tocó esos archivos?
+	now, err := gitsafe.Take(snap.Root)
+	if err != nil {
+		return
+	}
+	if touched, err = now.ChangedSince(after, cs); err != nil || len(touched) > 0 {
+		return
+	}
+	hash, err = gitsafe.CommitChanges(snap.Root, cs, msg)
+	return
 }

@@ -99,9 +99,6 @@ func (c *Claude) RunStream(ctx context.Context, req provider.Request, onEvent fu
 	if req.AllowEdits && !req.ReadOnly {
 		prompt += provider.EditRules
 	}
-	if req.MCPConfig != "" && !req.Light {
-		prompt += provider.GeminiToolNote
-	}
 	err := provider.ExecLines(ctx, req.WorkDir, prompt, func(line []byte) {
 		if l := ParseLimits(line); l != nil {
 			limits = l
@@ -183,15 +180,8 @@ func args(req provider.Request, format string) []string {
 		a = append(a, "--tools", "", "--strict-mcp-config", "--disable-slash-commands")
 	} else if req.Minimal {
 		// Mismo modelo, sin cargar las descripciones de skills y conectores MCP del
-		// usuario en cada llamada (~12k tokens menos). Con --strict-mcp-config solo
-		// queda el servidor de --mcp-config (p.ej. preguntar_a_gemini).
+		// usuario en cada llamada (~12k tokens menos).
 		a = append(a, "--strict-mcp-config", "--disable-slash-commands")
-	}
-	if req.MCPConfig != "" && !req.Light {
-		a = append(a, "--mcp-config", req.MCPConfig)
-		for _, t := range req.MCPTools {
-			a = append(a, "--allowedTools", t)
-		}
 	}
 	for _, d := range req.AddDirs {
 		a = append(a, "--add-dir", d)

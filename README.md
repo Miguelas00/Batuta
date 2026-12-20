@@ -13,7 +13,6 @@ automática, y siempre puedes elegir tú. Está pensado sobre todo para **progra
   fallos sola y `/deshacer` vuelve atrás.
 - **Ahorra cuota**: modo ligero, caché, avisos de tareas caras y deja de usar Claude antes de llegar a su límite.
 - **Trabajos de varios pasos**: Gemini lee el material, Claude redacta, Gemini revisa.
-- **Aprende de tu uso**: `batuta ranking` dice qué IA funciona mejor en cada tipo de tarea.
 
 ## Instalación
 
@@ -74,7 +73,7 @@ Escribe `/` para ver los comandos y `@` para elegir IA. `Esc` cancela lo que est
 | `/editar on\|off` · `/diff` · `/deshacer` | modo editar · ver el último cambio · deshacerlo |
 | `/guardar [nombre]` · `/volver <nombre>` · `/guardados` | guardar el estado del proyecto · volver a él · ver los guardados |
 | `/verificar` · `/revisar [en qué fijarse]` | compilar y pasar los tests · que Gemini revise el último cambio |
-| `/uso` · `/ranking` · `/cuota` | gasto por IA · qué IA funciona mejor · estado de las cuotas |
+| `/uso` · `/cuota` | gasto por IA · estado de las cuotas |
 | `/recompilar` · `/ayuda` · `/salir` | recompilar Batuta y reiniciarlo · ayuda · salir |
 
 ### Desde la línea de comandos
@@ -84,7 +83,7 @@ batuta "Resume esto" -f informe.md             # con adjuntos (→ Gemini Helium
 batuta "@claude:haiku traduce: hola"           # eligiendo IA y modelo
 batuta route "Revisa este código"              # qué IA elegiría, sin gastar nada
 batuta providers                               # CLIs y modelos (marca los nuevos y avisa de los retirados)
-batuta uso [-dias 7] | ranking [-dias 30]      # gasto · qué IA funciona mejor
+batuta uso [-dias 7]                           # gasto por IA, modelo, tipo y día
 batuta quota [mark <ia> 5h | reset [<ia>]]     # cuotas
 batuta config [init]                           # ver las reglas que se usan · crear tu configuración
 batuta confiar [quitar]                        # aprobar un proyecto (ver «Seguridad»)
@@ -113,7 +112,6 @@ Dentro de un repositorio git, el modo editar viene activado:
 - Las IAs editan pero **no ejecutan comandos** (Claude va sin terminal): compila y prueba Batuta.
 - `/revisar` manda el último cambio a Gemini Neon para que busque fallos, sin poder editar. Con
   `revisar_tras_editar: true` lo hace solo tras cada edición verificada.
-- Cada edición verificada cuenta para `batuta ranking`.
 - **Commit automático** (opcional, `autocommit: true`): tras cada edición que pasa la verificación, Batuta hace un commit
   con solo los archivos que cambió la IA y un mensaje escrito por Gemini Helium Low. Nunca hace push, no mezcla lo que
   tengas en el índice, no lo hace si esos archivos ya tenían cambios tuyos, y `/deshacer` quita también el commit.
@@ -145,13 +143,6 @@ anterior. Puedes crear tus propios flujos: [docs/flujos.md](docs/flujos.md).
 - ⚠ Si una tarea de Claude va a gastar mucho, **pregunta antes** (o te deja hacerla con Gemini).
 - `batuta uso` enseña cuánto has gastado por IA, modelo, tipo de tarea y día.
 
-## «Pregúntale a Gemini» (opcional)
-
-Con `gemini_para_claude: true`, Claude recibe la herramienta `preguntar_a_gemini`: a mitad de su tarea puede pedirle a
-Gemini que lea archivos o carpetas grandes del proyecto (documentación, logs…) y le responda solo lo que necesita.
-Gemini va en solo lectura, solo con archivos de dentro del proyecto y como mucho 3 consultas por tarea. Viene
-desactivado porque cada consulta añade turnos a Claude (más tokens de Claude) además de la llamada a Gemini.
-
 ## Configuración
 
 `batuta config init` crea `~/.config/batuta/config.yaml`; un proyecto puede tener su propio `.batuta/config.yaml`.
@@ -168,12 +159,12 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 | `revisar_tras_editar` | `false` | revisar sola cada edición verificada |
 | `modo_ligero` | `true` | tareas de solo texto sin herramientas |
 | `autocommit` | `false` | commit automático de cada edición verificada (sin push) |
+| `autocommit_mensaje` | `ia` | `ia`: mensaje escrito por Gemini (~16k tokens); `simple`: «Batuta: <petición>», gratis |
 | `mapa_repo` | `true` | pasar a Gemini el mapa del proyecto al empezar una edición |
 | `claude_extras` | `minimo` | `minimo`: Claude sin tus skills ni MCP (~12k tokens menos por llamada); `todo`: con ellos |
 | `parar_al` | `95` | % de la cuota de Claude a partir del cual deja de usarlo |
 | `aviso_tokens` | `100000` | preguntar antes de una tarea de Claude más cara que esto |
 | `cache_horas` | `24` | cuánto se guardan los pasos de los planes |
-| `gemini_para_claude` | `false` | herramienta «pregúntale a Gemini» para Claude |
 
 ## Seguridad
 

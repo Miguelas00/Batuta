@@ -1,6 +1,10 @@
 package app
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
 
 func TestCleanCommitLine(t *testing.T) {
 	cases := map[string]string{
@@ -17,5 +21,12 @@ func TestCleanCommitLine(t *testing.T) {
 	long := CleanCommitLine(string(make([]rune, 0))+"Esta es una línea de mensaje de commit muy larga que pasa claramente de setenta y dos caracteres", "x")
 	if r := []rune(long); len(r) != 72 {
 		t.Errorf("recorte: %d", len(r))
+	}
+}
+
+func TestCommitDiffCutUTF8(t *testing.T) {
+	diff := strings.Repeat("ñ", commitDiffMax) // 2 bytes cada una: el corte cae a mitad
+	if cut := cutUTF8(diff, commitDiffMax+1); !utf8.ValidString(cut) {
+		t.Fatal("recorte no válido")
 	}
 }

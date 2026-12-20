@@ -94,3 +94,16 @@ func TestClaudeExtras(t *testing.T) {
 		t.Fatal("un valor desconocido debe dar error")
 	}
 }
+
+func TestAutoCommitMessage(t *testing.T) {
+	c, _ := Parse(DefaultsYAML())
+	if c.AutoCommitOn() || !c.AutoCommitAIMessage() {
+		t.Fatal("por defecto: sin autocommit y mensaje de IA")
+	}
+	if Merge(c, &Config{AutoCommitMsg: "simple"}).AutoCommitAIMessage() {
+		t.Fatal("simple: sin IA")
+	}
+	if err := (&Config{AutoCommitMsg: "otro"}).Validate([]string{"claude", "agy"}); err == nil {
+		t.Fatal("valor desconocido")
+	}
+}

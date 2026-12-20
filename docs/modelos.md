@@ -5,7 +5,7 @@
 > Los mismos números están en `internal/config/modelinfo.go`, que es lo que usan los menús para ordenar y mostrar
 > «IA 57 · 121 tok/s». Si los actualizas, cambia los dos sitios.
 >
-> Lo que de verdad decide el reparto es **tu uso real**: mira `batuta ranking`.
+> Lo que de verdad decide el reparto es **tu uso real**: mira `batuta uso`.
 
 ## Qué significa cada columna
 

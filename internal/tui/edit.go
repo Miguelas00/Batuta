@@ -14,7 +14,6 @@ import (
 	"github.com/Miguelas00/FusionIA/internal/app"
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/usage"
 	"github.com/Miguelas00/FusionIA/internal/verify"
 )
 
@@ -40,20 +39,6 @@ type fixState struct {
 	attempt int
 	snap    *gitsafe.Snapshot // foto de ANTES de la petición original: /deshacer lo deshace todo
 	target  config.Target
-}
-
-// editOrigin: la IA (y la regla que la eligió) que hizo una edición original.
-type editOrigin struct{ target, rule, kind string }
-
-// recordVerify apunta en el registro de uso el resultado final de verificar una
-// edición ("ok" o "fallo") y cuántas autocorrecciones hicieron falta. Lo usa
-// `batuta ranking`. Se apunta a la IA de la edición original, no a la que corrigió.
-func (m model) recordVerify(result string, fixes int) {
-	if m.app == nil || m.app.Store == nil || m.editFrom.target == "" {
-		return
-	}
-	_ = m.app.Store.Record(usage.Entry{Event: usage.EventVerify, Target: m.editFrom.target, Rule: m.editFrom.rule,
-		Kind: m.editFrom.kind, OK: result == "ok", Verified: result, Fixes: fixes})
 }
 
 // editReportMsg: lo que cambió una edición y si el proyecto sigue funcionando.
@@ -155,11 +140,7 @@ func (m model) checkEdits(snap *gitsafe.Snapshot, printed tea.Cmd) (tea.Model, t
 }
 
 func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	if r.err != nil {
 		m.fix = nil
 		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + r.err.Error())))
@@ -190,11 +171,6 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
 	case r.vres.OK:
-		fixes := 0
-		if m.fix != nil {
-			fixes = m.fix.attempt
-		}
-		m.recordVerify("ok", fixes)
 		fmt.Fprintf(&b, "  %s %s\n", stOK.Render("✓ Verificado"), stDim.Render(fmt.Sprintf("(%s · %s)", r.vres.Label, r.vres.Duration.Round(100*time.Millisecond))))
 		b.WriteString(skippedNote(r.vres))
 		m.fix = nil
@@ -214,7 +190,6 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 		if attempt <= tries && m.lastTarget != "" {
 			m, next = m.startFix(r, attempt, tries, &b)
 		} else {
-			m.recordVerify("fallo", attempt-1)
 			m.fix = nil
 			if tries > 0 {
 				b.WriteString("  " + stWarn.Render("↻ Sin más intentos automáticos.") + stDim.Render(" Pídele a otra IA que lo mire: @claude:sonnet arregla el fallo") + "\n")
@@ -286,7 +261,7 @@ func (m model) undoCmd() tea.Cmd {
 	return func() tea.Msg {
 		// Antes, una foto del estado actual: si después de la edición cambiaste
 		// algo a mano (o vienes de otra sesión), /volver auto-… lo recupera.
-		saved := autoSave(e.snap.Root, "antes de deshacer «"+truncate(e.label, 40)+"»")
+		saved := autoSave(e.snap, "antes de deshacer «"+truncate(e.label, 40)+"»")
 		var commitNote string
 		if e.commit != "" {
 			switch err := gitsafe.UndoCommit(e.snap.Root, e.commit); {
@@ -341,6 +316,27 @@ func canRebuild(dir string) bool {
 	return err == nil
 }
 
+// idle deja la TUI libre: sin tarea en marcha (y cancela su contexto si queda).
+func (m model) idle() model {
+	m.busy, m.busyTarget, m.live, m.activity = false, "", "", ""
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
+	return m
+}
+
+// fileList añade la lista de archivos (como mucho 8) a b.
+func fileList(b *strings.Builder, files []string) {
+	for i, f := range files {
+		if i == 8 {
+			b.WriteString("\n    " + stDim.Render(fmt.Sprintf("… y %d más", len(files)-8)))
+			return
+		}
+		b.WriteString("\n    " + f)
+	}
+}
+
 // startBusy marca la TUI como ocupada con una tarea que no es de una IA.
 func (m model) startBusy(what string) model {
 	m.busy, m.started = true, time.Now()
@@ -349,7 +345,7 @@ func (m model) startBusy(what string) model {
 }
 
 func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + r.err.Error())))
 	}
@@ -362,13 +358,7 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	if r.label != "" {
 		b.WriteString(stDim.Render("  («" + truncate(r.label, 60) + "»)"))
 	}
-	for i, f := range r.files {
-		if i == 8 {
-			b.WriteString("\n    " + stDim.Render(fmt.Sprintf("… y %d más", len(r.files)-8)))
-			break
-		}
-		b.WriteString("\n    " + f)
-	}
+	fileList(&b, r.files)
 	if len(m.undo) > 0 {
 		b.WriteString("\n  " + stDim.Render(fmt.Sprintf("Quedan %d cambio%s más que se pueden deshacer.", len(m.undo), plural(len(m.undo)))))
 	}
@@ -382,7 +372,7 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleDiff(r diffMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + r.err.Error())))
 	}
@@ -414,11 +404,7 @@ func (m model) handleDiff(r diffMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleVerifyOnly(r verifyOnlyMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	switch {
 	case r.none:
 		return m, tea.Println(m.wrap(stWarn.Render("  No sé cómo verificar este proyecto.") + stDim.Render(" Pon en .batuta/config.yaml:  verificar: [\"make\", \"make test\"]")))
@@ -435,7 +421,7 @@ func (m model) handleVerifyOnly(r verifyOnlyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleRebuild(r rebuildMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.activity = false, "", ""
+	m = m.idle()
 	if !r.res.OK {
 		return m, tea.Println(m.wrap(fmt.Sprintf("  %s\n%s", stErr.Render("✗ No compila"), indent(lastLines(r.res.Output, 25), "    "))))
 	}

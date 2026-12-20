@@ -128,11 +128,7 @@ func (m model) startAutoPlan(goal string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handlePlanReady(msg planReadyMsg) (tea.Model, tea.Cmd) {
-	m.busy, m.busyTarget, m.live, m.activity = false, "", "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	m.sessionTokens += msg.tokens
 	if msg.err != nil {
 		text := msg.err.Error()
@@ -358,11 +354,7 @@ func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 	fr := m.flow
 	m.flow = nil
-	m.busy, m.busyTarget, m.live, m.activity = false, "", "", ""
-	if m.cancel != nil {
-		m.cancel()
-		m.cancel = nil
-	}
+	m = m.idle()
 	if fr == nil {
 		return m, nil
 	}

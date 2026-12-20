@@ -15,7 +15,7 @@
 | 2 | TUI (Bubble Tea) estilo Claude Code, memoria de conversación por IA, menús `/` y `@` | `internal/tui`, `conversation` |
 | 3 | Orquestación: flujos YAML, `/plan` automático, aprobación, pasos en paralelo | `internal/orchestrator` |
 | 4 | Ahorro: modo ligero, cuota real de Claude, estadísticas, caché, avisos de gasto | `internal/usage`, `cache` |
-| Reparto | Avisos de modelos nuevos/retirados de agy, `batuta ranking` (uso real), tabla de Artificial Analysis y menús por inteligencia, plan B de Claude = Neon High → Helium XHigh, cuota agotada de agy por grupo con su hora de renovación, «pregúntale a Gemini» (servidor MCP) | `internal/modelwatch`, `usage/ranking.go`, `config/modelinfo.go`, `docs/modelos.md`, `internal/mcpserver` |
+| Reparto | Avisos de modelos nuevos/retirados de agy, tabla de Artificial Analysis y menús por inteligencia, plan B de Claude = Neon High → Helium XHigh, cuota agotada de agy por grupo con su hora de renovación | `internal/modelwatch`, `config/modelinfo.go`, `docs/modelos.md` |
 | 5 | **Programar**: modo editar, foto de seguridad con git (`/diff`, `/deshacer`), verificación y autocorrección, router por dificultad, `/recompilar`; distribución (GoReleaser + `install.sh`); exploración de `agy acp` | `internal/gitsafe`, `verify`, `tui/edit.go`, `router/level.go`, `.goreleaser.yaml`, `docs/acp.md` |
 
 ### Cómo funciona programar (fase 5)
@@ -70,14 +70,11 @@
       comparten cuota y es pequeña (~0,65 M tokens en un día de pruebas); Helium se agotó una hora después.
 - [ ] Nuevas IAs **solo si hay suscripción**: ❌ Codex (sin ChatGPT), ❌ Ollama (el PC no soporta modelos locales), ❌ Gemini CLI (probado, no funciona). Cada adaptador debe pasar `nopaid.go`.
 
-### E. Reparto y «pregúntale a Gemini» (2026-12-19)
-- [ ] Repetir la prueba real de `gemini_para_claude` con cuota de Gemini (la primera vez estaba agotada) y medir si de
-      verdad ahorra tokens de Claude frente a que lea él (sin Gemini, Haiku gastó 245k en un documento de 72 KB).
-- [ ] Cuando `batuta ranking` tenga datos (≥10 ediciones verificadas por IA), revisar sus sugerencias: p.ej. si Neon Medium
-      aprueba más que Helium High en `programar-normal`.
+### E. Reparto (2026-12-19)
 - [ ] Revisar `docs/modelos.md` a mano de vez en cuando (Artificial Analysis no permite descargarlo con programas).
 
 ### G. Plan 2 (2026-12-19)
+- [x] Poda (2026-12-20): fuera «pregúntale a Gemini» (servidor MCP: apagado, sin probar y con riesgo de mandar secretos) y `batuta ranking` (necesitaba ≥10 ediciones por IA y regla; no iba a sugerir nada).
 - [x] Fase 1: Claude sin skills ni MCP por defecto (`claude_extras`), −12k tokens por llamada.
 - [x] Fase 2: `agy acp` medido y aparcado (1,8 s frente a 4,5 s por llamada, mismos tokens: no compensa).
 - [x] Fase 3: mapa del proyecto para Gemini al editar (`mapa_repo`), −20 % de tokens y tiempo.
