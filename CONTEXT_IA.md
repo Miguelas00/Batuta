@@ -74,6 +74,8 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de agy | Por **grupo**: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los Claude de agy otra (supuesta). El cooldown sale del «Resets in…» del error | Visto el 2026-12-19 al agotarse Gemini 4 (Helium siguió funcionando una hora más). |
+| Mapa del proyecto | `mapa_repo: true`: al empezar una edición con agy (sin sesión), `internal/repomap` le pasa los archivos de código (`git ls-files`) con sus funciones y tipos públicos, máx. 12k caracteres; Claude no lo recibe | Medido con Helium Medium (2 tareas × 2 rondas): 44,2k → 35,2k tokens (−20 %), 16 → 12,5 s. En LunaWindow ocupa ~10,5k caracteres. |
+| ACP (`agy acp`) | **Aparcado** | Medido el 2026-12-20: 1,8 s por llamada frente a 4,5 s de `--print`, mismos tokens. En tareas reales (30 s–5 min) es un 1–10 %, y exige proceso vivo y gestionar permisos. |
 | Extras de Claude | `claude_extras: minimo` por defecto: `--disable-slash-commands --strict-mcp-config` (sin skills, comandos ni MCP del usuario; CLAUDE.md sí). `todo` para proyectos con skills | Medido con Haiku: 34.385 → 22.536 tokens por llamada (−34 %) con el mismo modelo. |
 | «Pregúntale a Gemini» | Servidor MCP propio (`batuta mcp`) que Claude recibe con `--mcp-config` temporal; desactivado por defecto, 3 consultas por tarea, solo agy, solo lectura y solo archivos del proyecto | Claude razona y Gemini lee mucho sin gastar Claude; desactivado porque cada consulta añade turnos a Claude. |
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
@@ -133,6 +135,7 @@ internal/runner/                ejecuta la cadena con fallback y registra uso
 internal/usage/                 usage.jsonl + quota.json (estado global), estadísticas, ranking por uso real
 internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y de retirados
 internal/mcpserver/             servidor MCP de `batuta mcp` (herramienta preguntar_a_gemini para Claude)
+internal/repomap/              mapa del proyecto (archivos y funciones públicas) para Gemini al editar
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
 docs/modelos.md                 inteligencia y velocidad de cada modelo (Artificial Analysis) y pruebas del reparto
@@ -238,7 +241,7 @@ CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean
 
 ### Fase 5 — Más IAs
 - [ ] Gemini CLI, Codex CLI (ChatGPT), Ollama (local, gratis)
-- [ ] Explorar ACP (`agy acp`) para sesiones persistentes sin relanzar procesos
+- [ ] ACP (`agy acp`): medido el 2026-12-20, aparcado (solo ~2,7 s por llamada)
 
 ---
 
@@ -331,6 +334,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Plan 2, fases 2 y 3**. ACP medido y aparcado (ver §2). Mapa del proyecto (`feat/mapa-repo`):
+  `internal/repomap` (Go, Python, JS/TS, Rust; sin tests ni vendor; respeta .gitignore), opción `mapa_repo`, solo agy,
+  solo al empezar una edición. Medida previa en una copia del repo: −20 % de tokens y tiempo.
 - **2026-12-19** — **Plan 2, fase 1** (`feat/claude-minimo`): `claude_extras: minimo|todo`. Medido con dos llamadas a Haiku:
   normal 34.385 tokens, sin skills ni MCP 22.536 (−11.849 por llamada). Por defecto `minimo`; el servidor de «pregúntale a
   Gemini» se sigue pasando (`--strict-mcp-config` deja solo el de `--mcp-config`). `/uso` cuenta el ahorro. El modo ligero

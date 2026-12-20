@@ -19,3 +19,9 @@ La respuesta llega en notificaciones `session/update` (`agent_message_chunk`, `u
 exige mantener un proceso vivo por conversación, gestionar permisos de herramientas (`session/request_permission`),
 cancelación y reinicios. **No se implementa en la fase 5**; queda como mejora futura de la TUI (respuestas casi instantáneas
 con Gemini). Prueba reproducible: ver el script descrito arriba (cuatro mensajes JSON-RPC).
+
+## Medida nueva (2026-12-20)
+
+Con Gemini Helium Low y «Responde solo: ok»: `agy --print` 4,5 s por llamada (18,1k tokens); `agy acp` 1,8 s por
+llamada con el proceso abierto (17–17,5k tokens) y 1,3 s de arranque. `--print` ya no tarda 25 s, así que la ganancia
+es de ~2,7 s por llamada y sin ahorro de tokens. **Aparcado**: no compensa el proceso vivo ni la gestión de permisos.

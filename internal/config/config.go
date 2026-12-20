@@ -114,6 +114,9 @@ type Config struct {
 	// MCP de Batuta) para que, a mitad de su tarea, le pida a Gemini que lea
 	// archivos grandes y le resuma lo importante. Por defecto no: gasta cuota.
 	GeminiForClaude *bool `yaml:"gemini_para_claude"`
+	// RepoMap: al empezar una edición con agy se le pasa un mapa corto del
+	// proyecto (archivos y funciones públicas). Por defecto sí (−20 % de tokens).
+	RepoMap *bool `yaml:"mapa_repo"`
 	// GeminiForClaudeMax: consultas a Gemini por tarea de Claude (por defecto 3).
 	GeminiForClaudeMax int `yaml:"gemini_para_claude_max"`
 	// GeminiForClaudeUse: a qué IAs de agy pregunta (solo agy: Claude no puede
@@ -232,6 +235,9 @@ func Merge(base, over *Config) *Config {
 	if over.ClaudeExtras != "" {
 		out.ClaudeExtras = over.ClaudeExtras
 	}
+	if over.RepoMap != nil {
+		out.RepoMap = over.RepoMap
+	}
 	if over.GeminiForClaude != nil {
 		out.GeminiForClaude = over.GeminiForClaude
 	}
@@ -340,6 +346,9 @@ func (c *Config) EditDefault(inRepo bool) bool {
 
 // ClaudeMinimal: ¿se llama a Claude sin skills ni MCP del usuario? (por defecto sí).
 func (c *Config) ClaudeMinimal() bool { return c.ClaudeExtras != "todo" }
+
+// RepoMapOn: ¿se le pasa el mapa del proyecto a agy al editar? (por defecto sí).
+func (c *Config) RepoMapOn() bool { return c.RepoMap == nil || *c.RepoMap }
 
 // GeminiForClaudeOn: ¿Claude tiene la herramienta «preguntar_a_gemini»? (por defecto no).
 func (c *Config) GeminiForClaudeOn() bool { return c.GeminiForClaude != nil && *c.GeminiForClaude }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/FusionIA/internal/repomap"
 )
 
 const bin = "agy"
@@ -88,6 +89,9 @@ func (a *Agy) RunStream(ctx context.Context, req provider.Request, onEvent func(
 func args(req provider.Request, format string) []string {
 	prompt := req.Prompt
 	if req.AllowEdits && !req.ReadOnly {
+		if req.SessionID == "" {
+			prompt = repomap.Note(req.RepoMap) + prompt
+		}
 		prompt += provider.EditRules
 	}
 	a := []string{"--print=" + prompt, "--output-format", format}
@@ -251,3 +255,6 @@ func ParseModels(out []byte) []provider.Model {
 	}
 	return models
 }
+
+// ArgsForTest expone los argumentos de agy para los tests.
+func ArgsForTest(req provider.Request) []string { return args(req, "json") }

@@ -293,3 +293,18 @@ func TestClaudeMCPArgs(t *testing.T) {
 		t.Fatalf("en modo ligero no va el servidor: %s", l)
 	}
 }
+
+func TestAgyRepoMap(t *testing.T) {
+	prompt := func(req provider.Request) string { return agy.ArgsForTest(req)[0] }
+	edit := provider.Request{Prompt: "arregla", AllowEdits: true, RepoMap: "a.go: X\n"}
+	if p := prompt(edit); !strings.HasPrefix(p, "--print=[Mapa del proyecto") || !strings.Contains(p, "a.go: X") {
+		t.Errorf("al empezar una edición va el mapa: %.80s", p)
+	}
+	edit.SessionID = "s1"
+	if strings.Contains(prompt(edit), "Mapa") {
+		t.Error("al reanudar la sesión no se repite el mapa")
+	}
+	if strings.Contains(prompt(provider.Request{Prompt: "hola", RepoMap: "a.go\n"}), "Mapa") {
+		t.Error("sin editar no hay mapa")
+	}
+}
