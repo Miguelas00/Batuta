@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/runner"
 )
 
 // planSchema obliga al planificador a responder con pasos bien formados.
@@ -111,6 +111,10 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 		if steps, err = ParsePlannedSteps(r.Text); err == nil {
 			break
 		}
+		// Una respuesta que no se puede leer no se queda en la caché, y el
+		// segundo intento pregunta de verdad (no relee la misma respuesta).
+		a.Cache.Drop(r.CacheKey)
+		task.Cacheable = false
 		if attempt == 2 {
 			return nil, res, err
 		}
@@ -123,6 +127,7 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 		})
 	}
 	if err := p.Validate(); err != nil {
+		a.Cache.Drop(res.CacheKey)
 		return nil, res, fmt.Errorf("el planificador devolvió un plan no válido: %w", err)
 	}
 	return p, res, nil

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Miguelas00/FusionIA/internal/app"
+	"github.com/Miguelas00/Batuta/internal/app"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 )
 
 type autoCommitMsg struct {
@@ -101,7 +101,7 @@ func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, c
 	if touched, err = changed(); err != nil || len(touched) > 0 {
 		return
 	}
-	diff, err := snap.Diff()
+	diff, err := snap.DiffPaths(after, cs) // solo lo que tocó la IA
 	if err != nil {
 		return
 	}

@@ -23,7 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Miguelas00/FusionIA/internal/atomicfile"
+	"github.com/Miguelas00/Batuta/internal/atomicfile"
 )
 
 // Turn es un mensaje de la conversación.

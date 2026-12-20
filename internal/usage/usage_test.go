@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 func TestQuotaKey(t *testing.T) {

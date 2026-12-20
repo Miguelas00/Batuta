@@ -1,4 +1,4 @@
-module github.com/Miguelas00/FusionIA
+module github.com/Miguelas00/Batuta
 
 go 1.27.5
 

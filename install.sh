@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
 # Instala Batuta desde la última release de GitHub (Linux/macOS). Si aún no hay
 # ninguna release y tienes Go, lo compila con `go install` desde main.
-# Uso: curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh
+# Uso: curl -fsSL https://raw.githubusercontent.com/Miguelas00/Batuta/main/install.sh | sh
 # Variables: BATUTA_VERSION=v0.3.0  BATUTA_BIN_DIR=~/.local/bin
 set -eu
-repo="Miguelas00/FusionIA"
+repo="Miguelas00/Batuta"
 dir="${BATUTA_BIN_DIR:-$HOME/.local/bin}"
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 case "$os" in linux|darwin) ;; *) echo "Sistema no soportado: $os" >&2; exit 1;; esac

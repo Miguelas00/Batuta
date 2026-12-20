@@ -11,13 +11,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/orchestrator"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/usage"
-	"github.com/Miguelas00/FusionIA/internal/verify"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 // --- mensajes del orquestador ---
@@ -302,7 +302,7 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 			if err == nil && chErr == nil && ctx.Err() == nil && len(cs) > 0 {
 				var checks []verify.Check
 				if len(verifyCfg) > 0 {
-					checks = verify.Parse(verifyCfg)
+					checks = verify.Configured(verifyCfg, trusted)
 				} else {
 					checks = verify.DetectTrusted(a.WorkDir, trusted)
 				}

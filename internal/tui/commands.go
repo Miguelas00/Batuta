@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 // command es un comando con barra (/usar, /auto...). Nombres en español

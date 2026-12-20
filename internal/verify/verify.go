@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 // Check es un comando de verificación.
@@ -69,6 +69,19 @@ func DetectTrusted(dir string, trusted bool) []Check {
 			if cs[i].Blocked == "" {
 				cs[i].Blocked = cs[i].Label + " (" + Untrusted + ")"
 			}
+		}
+	}
+	return cs
+}
+
+// Configured son los comandos de `verificar:` de la config. En un proyecto sin
+// aprobar también se bloquean: aunque vengan de tu config global, `make` o
+// `npm test` ejecutarían el código del repo.
+func Configured(cmds []string, trusted bool) []Check {
+	cs := Parse(cmds)
+	if !trusted {
+		for i := range cs {
+			cs[i].Blocked = cs[i].Label + " (" + Untrusted + ")"
 		}
 	}
 	return cs

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
+	"github.com/Miguelas00/Batuta/internal/app"
 )
 
 func TestModelNewsText(t *testing.T) {

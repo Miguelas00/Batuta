@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/conversation"
-	"github.com/Miguelas00/FusionIA/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/conversation"
+	"github.com/Miguelas00/Batuta/internal/orchestrator"
 )
 
 // suggestion es una fila del menú que aparece al escribir "/" o "@".

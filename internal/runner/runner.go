@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/cache"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/cache"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
 // Runner ejecuta tareas con fallback.
@@ -38,7 +38,8 @@ type Result struct {
 	*provider.Response
 	Target   config.Target
 	Attempts int
-	Cached   bool // reutilizada de la caché: no gastó nada
+	Cached   bool   // reutilizada de la caché: no gastó nada
+	CacheKey string // clave con la que se guardó (o leyó) en la caché
 }
 
 // Run ejecuta la tarea siguiendo la cadena de la decisión.
@@ -64,7 +65,7 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 				if r.Store != nil {
 					_ = r.Store.Record(usage.Entry{Target: t.String(), Kind: string(d.Kind), Rule: d.Rule, OK: true, Cached: true})
 				}
-				return &Result{Response: &cached, Target: t, Attempts: i + 1, Cached: true}, nil
+				return &Result{Response: &cached, Target: t, Attempts: i + 1, Cached: true, CacheKey: key}, nil
 			}
 		}
 		var resp *provider.Response
@@ -89,7 +90,7 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 			if key != "" {
 				r.Cache.Put(key, resp)
 			}
-			return &Result{Response: resp, Target: t, Attempts: i + 1}, nil
+			return &Result{Response: resp, Target: t, Attempts: i + 1, CacheKey: key}, nil
 		}
 		if ctx.Err() != nil {
 			return nil, err

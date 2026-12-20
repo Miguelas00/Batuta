@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/cache"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/cache"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
 type fake struct {

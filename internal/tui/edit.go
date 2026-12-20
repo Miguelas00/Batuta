@@ -11,10 +11,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/verify"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 // ErrRestart: /recompilar terminó bien y Batuta debe relanzarse con la versión nueva.
@@ -108,7 +108,7 @@ func (m model) editBadge() string {
 // checksFor: comandos de verificación (config o detectados).
 func (m model) checksFor() []verify.Check {
 	if len(m.app.Cfg.Verify) > 0 {
-		return verify.Parse(m.app.Cfg.Verify)
+		return verify.Configured(m.app.Cfg.Verify, m.app.ProjectTrusted)
 	}
 	return verify.DetectTrusted(m.app.WorkDir, m.app.ProjectTrusted)
 }
@@ -314,9 +314,25 @@ func (m model) rebuildCmd() tea.Cmd {
 	}
 }
 
-func canRebuild(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "cmd", "batuta", "main.go"))
-	return err == nil
+// canRebuild: solo el propio Batuta (por su go.mod, no por tener un
+// cmd/batuta/main.go, que cualquier repo puede imitar) y aprobado.
+func canRebuild(dir string, trusted bool) bool {
+	if !trusted {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cmd", "batuta", "main.go")); err != nil {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "module" {
+			return f[1] == "github.com/Miguelas00/Batuta" || f[1] == "github.com/Miguelas00/FusionIA" // nombre antiguo
+		}
+	}
+	return false
 }
 
 // idle deja la TUI libre: sin tarea en marcha (y cancela su contexto si queda).

@@ -21,3 +21,12 @@ func TestExecNoisyStderrOK(t *testing.T) {
 		t.Fatalf("stderr ruidoso: %v", err)
 	}
 }
+
+func TestCheckArgs(t *testing.T) {
+	if CheckArgs(Request{Model: "--dangerously-skip-permissions"}) == nil || CheckArgs(Request{SessionID: "-x"}) == nil {
+		t.Fatal("un valor que empieza por - debe rechazarse")
+	}
+	if CheckArgs(Request{Model: "gemini-helium-low", SessionID: "abc"}) != nil {
+		t.Fatal("valores normales sí")
+	}
+}

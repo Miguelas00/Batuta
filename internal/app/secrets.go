@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -96,24 +97,35 @@ func CheckSecrets(files []string) error {
 		strings.Join(bad, ", "), map[bool]string{true: "n", false: ""}[len(bad) > 1], map[bool]string{true: "n", false: ""}[len(bad) > 1])
 }
 
-// exposedDir: carpetas que no se le dan enteras a una IA con --add-dir.
-func exposedDir(d string) bool {
-	home, _ := os.UserHomeDir()
-	return d == "/" || (home != "" && filepath.Clean(d) == filepath.Clean(home))
+// inside dice si path (ya resuelto) está dentro de dir.
+func inside(dir, path string) bool {
+	if dir == "" {
+		return false
+	}
+	if d, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = d
+	}
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
-// stageExposed copia a una carpeta temporal (0700) los adjuntos que están
-// directamente en $HOME o en /, y cambia sus rutas en el prompt y en las
-// carpetas permitidas. Así adjuntar ~/notas.txt no da acceso a todo $HOME.
-func stageExposed(files, dirs []string, prompt string) ([]string, string, func(), error) {
+// stageExposed copia a una carpeta temporal (0700) los adjuntos que están fuera
+// de la carpeta de trabajo, y cambia sus rutas en el prompt y en las carpetas
+// permitidas. Así adjuntar ~/notas.txt, ~/.config/algo.toml o /etc/hosts no da
+// acceso (--add-dir) a toda esa carpeta. Los enlaces se resuelven antes.
+func stageExposed(files, dirs []string, prompt, workDir string) ([]string, string, func(), error) {
 	nothing := func() {}
-	var exposed []string
+	var outside []string
 	for _, f := range files {
-		if exposedDir(filepath.Dir(f)) {
-			exposed = append(exposed, f)
+		real, err := filepath.EvalSymlinks(f)
+		if err != nil {
+			real = f
+		}
+		if !inside(workDir, real) {
+			outside = append(outside, f)
 		}
 	}
-	if len(exposed) == 0 {
+	if len(outside) == 0 {
 		return dirs, prompt, nothing, nil
 	}
 	tmp, err := os.MkdirTemp("", "batuta-adjuntos-")
@@ -121,7 +133,8 @@ func stageExposed(files, dirs []string, prompt string) ([]string, string, func()
 		return dirs, prompt, nothing, err
 	}
 	cleanup := func() { _ = os.RemoveAll(tmp) }
-	for i, f := range exposed {
+	repl := map[string]string{}
+	for i, f := range outside {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			cleanup()
@@ -137,11 +150,20 @@ func stageExposed(files, dirs []string, prompt string) ([]string, string, func()
 			cleanup()
 			return dirs, prompt, nothing, err
 		}
-		prompt = strings.ReplaceAll(prompt, f, dst)
+		repl[f] = dst
+	}
+	// De la ruta más larga a la más corta: ~/a no estropea ~/a.txt.
+	keys := make([]string, 0, len(repl))
+	for k := range repl {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
+	for _, k := range keys {
+		prompt = strings.ReplaceAll(prompt, k, repl[k])
 	}
 	var out []string
 	for _, d := range dirs {
-		if !exposedDir(d) {
+		if inside(workDir, d) { // las de fuera ya no hacen falta: sus archivos van copiados
 			out = append(out, d)
 		}
 	}

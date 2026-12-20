@@ -1,14 +1,16 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/runner"
 )
 
 func TestReviewPrompt(t *testing.T) {
@@ -86,5 +88,19 @@ func TestReviewOnlySecretNoCall(t *testing.T) {
 	nm, _ := m.handleReviewDiff(reviewDiffMsg{diff: "", hidden: []string{".env"}})
 	if nm.(model).busy {
 		t.Fatal("no debe lanzar ninguna revisión")
+	}
+}
+
+func TestCanRebuild(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "cmd", "batuta"), 0o755)
+	os.WriteFile(filepath.Join(dir, "cmd", "batuta", "main.go"), []byte("package main"), 0o644)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/imitador\n"), 0o644)
+	if canRebuild(dir, true) {
+		t.Fatal("otro módulo con cmd/batuta no es Batuta")
+	}
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/Miguelas00/Batuta\n\ngo 1.27.5\n"), 0o644)
+	if canRebuild(dir, false) || !canRebuild(dir, true) {
+		t.Fatal("solo Batuta y aprobado")
 	}
 }

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 // Cache guarda respuestas en <estado>/cache/<clave>.json.
@@ -113,6 +113,14 @@ func (c *Cache) Get(key string) (*provider.Response, bool) {
 		return nil, false
 	}
 	return e.Response, true
+}
+
+// Drop borra una entrada (p.ej. una respuesta que resultó no servir).
+func (c *Cache) Drop(key string) {
+	if c == nil || key == "" {
+		return
+	}
+	_ = os.Remove(filepath.Join(c.dir, key+".json"))
 }
 
 // Put guarda una respuesta.

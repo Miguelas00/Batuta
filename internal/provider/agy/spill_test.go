@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 func TestArgsSpill(t *testing.T) {

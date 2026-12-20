@@ -20,15 +20,15 @@ import (
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/Miguelas00/FusionIA/internal/app"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/conversation"
-	"github.com/Miguelas00/FusionIA/internal/gitsafe"
-	"github.com/Miguelas00/FusionIA/internal/orchestrator"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/runner"
-	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/app"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/conversation"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
 // taskTimeout: tiempo máximo por intento dentro de la TUI.
@@ -427,6 +427,7 @@ func (m model) submit(text string) (tea.Model, tea.Cmd) {
 	}
 	m.attachments = nil // van con este mensaje; la IA los recuerda en su sesión
 	task.AllowEdits = m.edit
+	task.ReadOnly = !m.edit // «solo lectura» de verdad: Claude en modo plan y agy con --mode plan
 	m.lastPrompt = task.Prompt
 	if last := m.conv.LastTarget(); last != "" {
 		if t, err := config.ParseTarget(last); err == nil {
@@ -696,8 +697,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "revisar":
 		return m.startReview(echo, strings.TrimSpace(arg), false)
 	case "recompilar":
-		if !canRebuild(m.app.WorkDir) {
-			return out(stDim.Render("  /recompilar sirve para el propio Batuta (cmd/batuta/main.go). Para otros proyectos usa /verificar."))
+		if !canRebuild(m.app.WorkDir, m.app.ProjectTrusted) {
+			return out(stDim.Render("  /recompilar sirve para el propio Batuta, aprobado con `batuta confiar`. Para otros proyectos usa /verificar."))
 		}
 		m = m.startBusy("compilando")
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.rebuildCmd(), m.spin.Tick))
@@ -731,7 +732,11 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		var b strings.Builder
 		b.WriteString(quotaText(m.claudeLimits) + "\n")
 		b.WriteString("  " + providerStyle("agy").Render("Gemini/agy") + stDim.Render(" (su CLI no informa de la cuota; mírala en la app de Antigravity)") + "\n")
-		st, err := m.app.Store.Exhausted()
+		var st []usage.QuotaStatus
+		var err error
+		if m.app.Store != nil {
+			st, err = m.app.Store.Exhausted()
+		}
 		if err == nil && len(st) > 0 {
 			b.WriteString("\n  Marcadas sin cuota:\n")
 			for _, s := range st {

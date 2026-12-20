@@ -173,3 +173,20 @@ func TestHeadSnapshotDiff(t *testing.T) {
 		t.Fatalf("sin commits: %v\n%s", err, d)
 	}
 }
+
+// La IA convirtió un archivo en carpeta (a.txt → a.txt/x): /deshacer lo recupera.
+func TestRestoreFileBecameDir(t *testing.T) {
+	dir := repo(t)
+	snap, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(dir, "a.txt"))
+	write(t, filepath.Join(dir, "a.txt", "x"), "nuevo\n")
+	if _, err := snap.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "uno\ndos\n" {
+		t.Fatalf("a.txt = %q", b)
+	}
+}

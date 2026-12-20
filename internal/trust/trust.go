@@ -20,7 +20,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Miguelas00/FusionIA/internal/atomicfile"
+	"github.com/Miguelas00/Batuta/internal/atomicfile"
 )
 
 const storeFile = "trusted.json"

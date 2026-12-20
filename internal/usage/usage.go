@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/atomicfile"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/atomicfile"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 // accountWide: proveedores cuya cuota es de toda la cuenta (si se agota,

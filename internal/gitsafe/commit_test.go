@@ -103,3 +103,15 @@ func TestCommitFailsWithoutHEAD(t *testing.T) {
 		t.Fatal("el archivo del disco no debe tocarse")
 	}
 }
+
+func TestDiffPathsOnlyThose(t *testing.T) {
+	dir := repo(t)
+	snap, _ := Take(dir)
+	write(t, filepath.Join(dir, "a.txt"), "cambiado\n")
+	write(t, filepath.Join(dir, ".env"), "CLAVE=secreta\n")
+	after, _ := Take(dir)
+	d, err := snap.DiffPaths(after, []Change{{Path: "a.txt", Status: 'M'}})
+	if err != nil || !strings.Contains(d, "cambiado") || strings.Contains(d, "secreta") {
+		t.Fatalf("diff: %v\n%s", err, d)
+	}
+}

@@ -41,10 +41,10 @@
 - [ ] **Bucle plan → implementar → verificar → revisar** como flujo `programar` mejorado (Gemini revisa el diff para gastar menos Claude). Hoy `programar` es el flujo antiguo.
 - [x] **Revisión del diff** (`/revisar [foco]`, 2026-12-19): Gemini Neon revisa en solo lectura la última edición (o lo no commiteado);
       `revisar_tras_editar: true` la lanza sola tras cada edición verificada. Probado en real: encontró 3 problemas ciertos.
-- [ ] **Contexto de proyecto automático**: mapa del repo (árbol + archivos clave) para que Gemini no explore a ciegas (ahorra tokens). Hoy se apoya en `CLAUDE.md`/`AGENTS.md`.
+- [x] **Contexto de proyecto automático**: mapa del repo para Gemini al editar (`mapa_repo`, plan 2).
 - [ ] **Vista de diff mejor** (por archivo, colapsable) y **aprobar/rechazar por archivo** (`/deshacer archivo`).
-- [ ] **Checkpoints con nombre** (`/guardar`, `/volver`) y pila de deshacer persistente entre sesiones (hoy solo en memoria).
-- [ ] **Autocommit opcional** tras verificar con éxito (`autocommit: true`), mensaje generado por la IA.
+- [x] **Checkpoints con nombre** (`/guardar`, `/volver`) y pila de deshacer persistente (plan 2).
+- [x] **Autocommit opcional** tras verificar con éxito (`autocommit: true`), mensaje generado por la IA (plan 2).
 - [ ] **Escalado inteligente**: si Gemini falla verificaciones repetidas en la misma sesión, subir la dificultad de las siguientes tareas.
 - [ ] Estimador de gasto también para el bucle de autocorrección (ahora solo se limita por intentos).
 - [x] Verificación de **monorepos** (2026-12-18): LunaWindow **no es C++/Qt** sino Python (`uv`) + Node en subcarpetas. Batuta
@@ -52,6 +52,7 @@
 - [ ] C++/Qt (CMake, qmake): sigue sin autodetectarse; definir `verificar:` si algún proyecto lo necesita.
 
 ### B. Calidad y robustez
+- [ ] Endurecer más frente a repos ajenos (segunda auditoría, fuera de v0.3.2): leer `.batuta/` una sola vez tras aprobarlo y escribir `.batuta/runs` con `os.OpenRoot` (TOCTOU); bloqueo entre dos terminales en `quota.json`/`trusted.json` (`flock`); enseñar el prompt de los pasos que editan antes de aprobar un plan.
 - [ ] Tests de la TUI para el flujo editar → informe → autocorrección (hoy cubiertos gitsafe/verify/router/config; la parte de TUI se probó a mano con tmux).
 - [ ] Tests de integración con una CLI falsa (`claude`/`agy` simulados) para el bucle de autocorrección.
 - [x] Texto real de «cuota agotada» de agy (2026-12-19: código 3, «Individual quota reached… Resets in 9h36m»): salta a la siguiente IA y usa esa hora.
@@ -65,7 +66,7 @@
 - [ ] Windows: `install.ps1` o instrucciones; macOS: notarización/Homebrew tap (opcional).
 
 ### D. Rendimiento y más IAs (futuro)
-- [ ] **`agy acp`**: respuestas ~10× más rápidas con Gemini (3 s frente a 25 s) con un proceso persistente. Ver `docs/acp.md` (medido, no implementado).
+- [ ] **`agy acp`**: medido el 2026-12-20, 1,8 s por llamada frente a 4,5 s de `--print`, mismos tokens. Aparcado: en tareas reales es un 1–10 %. Ver `docs/acp.md`.
 - [ ] Cuota de agy: su CLI no da el % (solo la app); Batuta solo sabe que se agotó y cuándo vuelve. Neon, Carbon e Hydrogen
       comparten cuota y es pequeña (~0,65 M tokens en un día de pruebas); Helium se agotó una hora después.
 - [ ] Nuevas IAs **solo si hay suscripción**: ❌ Codex (sin ChatGPT), ❌ Ollama (el PC no soporta modelos locales), ❌ Gemini CLI (probado, no funciona). Cada adaptador debe pasar `nopaid.go`.

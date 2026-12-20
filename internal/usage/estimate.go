@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/config"
+	"github.com/Miguelas00/Batuta/internal/config"
 )
 
 // Coste fijo aproximado por llamada cuando aún no hay historial (medido).

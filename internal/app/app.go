@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Miguelas00/FusionIA/internal/cache"
-	"github.com/Miguelas00/FusionIA/internal/config"
-	"github.com/Miguelas00/FusionIA/internal/provider"
-	"github.com/Miguelas00/FusionIA/internal/provider/agy"
-	"github.com/Miguelas00/FusionIA/internal/provider/claude"
-	"github.com/Miguelas00/FusionIA/internal/repomap"
-	"github.com/Miguelas00/FusionIA/internal/router"
-	"github.com/Miguelas00/FusionIA/internal/runner"
-	"github.com/Miguelas00/FusionIA/internal/trust"
-	"github.com/Miguelas00/FusionIA/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/cache"
+	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/provider/agy"
+	"github.com/Miguelas00/Batuta/internal/provider/claude"
+	"github.com/Miguelas00/Batuta/internal/repomap"
+	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/trust"
+	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
 // Version de Batuta.
@@ -180,9 +180,9 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		Minimal:   a.Cfg.ClaudeMinimal(),
 		Untrusted: !a.ProjectTrusted,
 	}
-	// Adjuntos sueltos en tu $HOME (o en /): la IA recibe una copia en una carpeta
-	// temporal, no acceso a toda la carpeta (--add-dir).
-	dirs, prompt, cleanup, err := stageExposed(t.Files, req.AddDirs, req.Prompt)
+	// Adjuntos de fuera del proyecto: la IA recibe una copia en una carpeta
+	// temporal, no acceso a toda su carpeta (--add-dir).
+	dirs, prompt, cleanup, err := stageExposed(t.Files, req.AddDirs, req.Prompt, wd)
 	if err != nil { // nunca seguir con la carpeta entera
 		return nil, fmt.Errorf("no pude preparar los adjuntos: %w", err)
 	}

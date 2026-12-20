@@ -60,7 +60,7 @@ func TestStageExposed(t *testing.T) {
 	note := filepath.Join(home, "notas.txt")
 	os.WriteFile(note, []byte("hola"), 0o644)
 	proj := filepath.Join(home, "proyecto")
-	dirs, prompt, cleanup, err := stageExposed([]string{note}, []string{home, proj}, "lee "+note)
+	dirs, prompt, cleanup, err := stageExposed([]string{note}, []string{home, proj}, "lee "+note, proj)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestStageExposedFailsClosed(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	gone := filepath.Join(home, "borrado.txt")
-	if _, _, _, err := stageExposed([]string{gone}, []string{home}, "x"); err == nil {
+	if _, _, _, err := stageExposed([]string{gone}, []string{home}, "x", filepath.Join(home, "proyecto")); err == nil {
 		t.Fatal("si no se puede copiar, error (no seguir con todo $HOME)")
 	}
 }
@@ -96,6 +96,41 @@ func TestGhFolderNotSecret(t *testing.T) {
 	for _, p := range []string{"/home/x/.config/gh/hosts.yml", "/home/x/.config/gcloud/credentials.db"} {
 		if !IsSecretFile(p) {
 			t.Errorf("%s sí", p)
+		}
+	}
+}
+
+// Cualquier adjunto de fuera del proyecto se copia (no solo los de $HOME o /),
+// y las rutas se cambian sin estropear otra que empiece igual.
+func TestStageOutsideProject(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proyecto")
+	cfg := filepath.Join(root, ".config")
+	os.MkdirAll(proj, 0o755)
+	os.MkdirAll(cfg, 0o755)
+	a, atxt := filepath.Join(cfg, "a"), filepath.Join(cfg, "a.txt")
+	in := filepath.Join(proj, "main.go")
+	for _, f := range []string{a, atxt, in} {
+		os.WriteFile(f, []byte(filepath.Base(f)), 0o644)
+	}
+	dirs, prompt, cleanup, err := stageExposed([]string{a, atxt, in}, []string{cfg, proj}, "lee "+a+" y "+atxt+" y "+in, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if len(dirs) != 2 || dirs[0] != proj {
+		t.Fatalf("~/.config no debe abrirse entera: %v", dirs)
+	}
+	if strings.Contains(prompt, cfg) || !strings.Contains(prompt, in) {
+		t.Fatalf("prompt: %q", prompt)
+	}
+	for _, w := range strings.Fields(prompt)[1:] {
+		if w == "y" {
+			continue
+		}
+		b, err := os.ReadFile(w)
+		if err != nil || filepath.Base(w) != string(b) {
+			t.Fatalf("ruta estropeada %q: %v %q", w, err, b)
 		}
 	}
 }
