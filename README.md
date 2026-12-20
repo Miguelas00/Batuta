@@ -1,5 +1,7 @@
 # Batuta
 
+[![Release](https://img.shields.io/github/v/release/Miguelas00/FusionIA)](https://github.com/Miguelas00/FusionIA/releases/latest)
+
 **⛔ REGLA Nº 1: NUNCA usar APIs de pago.** Solo las suscripciones que tenemos, vía sus CLIs oficiales. Ver
 [CONTEXT_IA.md](CONTEXT_IA.md).
 
@@ -18,14 +20,15 @@ automática, y siempre puedes elegir tú. Está pensado sobre todo para **progra
 
 Necesitas `claude` (Claude Code) y/o `agy` (Antigravity) instalados y con sesión iniciada.
 
-Con una sola orden (descarga el binario de la última release y comprueba su SHA-256; si aún no hay release y tienes Go,
-lo compila):
+Con una sola orden (descarga el binario de la [última release](https://github.com/Miguelas00/FusionIA/releases/latest)
+para Linux, macOS o Windows y comprueba su SHA-256):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Miguelas00/FusionIA/main/install.sh | sh
 ```
 
-Si tienes Go, también vale `go install github.com/Miguelas00/FusionIA/cmd/batuta@main` (queda en `~/go/bin`).
+Si tienes Go, también vale `go install github.com/Miguelas00/FusionIA/cmd/batuta@latest` (queda en `~/go/bin`). Para
+actualizar, repite la misma orden.
 
 Para desarrollar, desde el código:
 
