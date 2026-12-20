@@ -334,6 +334,10 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Auditoría, PR 1 (críticos)** (`fix/auditoria-criticos`): en un proyecto sin aprobar, verify ya no
+  ejecuta nada (make, npm, cargo, go test o pytest ejecutan código del repo): los comandos salen bloqueados y `batuta confiar`
+  los enseña. `gitsafe.Changes` con `-z` (rutas con tildes, ñ o espacios rompían `/deshacer`, `/volver` y autocommit) y
+  `--literal-pathspecs` en `git restore`. Etiquetas de fotos en una línea; nombres saneados en `batuta confiar`.
 - **2026-12-20** — **Secretos e instalación** (`feat/secretos`): `-f` y `/adjuntar` rechazan archivos con pinta de claves
   (`app.IsSecretFile`: `.env*` salvo plantillas, `*.pem`, `*.key`, `id_rsa*`, `credentials*.json`, `.netrc`, `~/.ssh/`…);
   `-secretos` y `/adjuntar!` lo permiten. `install.sh` compila con `go install …@main` si aún no hay release (probado: 16 s).

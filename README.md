@@ -46,8 +46,8 @@ batuta                       # abre la interfaz (estilo Claude Code); `batuta -c
 ```
 
 Escribe lo que necesites y Batuta elige la IA. Dentro de un repositorio git puede editar tu código (ver
-[Programar](#programar)). Si el proyecto trae su propia configuración de Batuta, apruébalo antes con `batuta confiar`
-(ver [Seguridad](#seguridad)).
+[Programar](#programar)). En cada proyecto tuyo, ejecuta una vez `batuta confiar`: sin aprobarlo, Batuta no compila
+ni pasa los tests tras editar (ver [Seguridad](#seguridad)).
 
 ## Quién hace qué
 
@@ -181,9 +181,10 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 - **Archivos con claves**: `-f` y `/adjuntar` rechazan los que tienen pinta de secretos (`.env`, `*.pem`, `*.key`, `id_rsa`,
   `credentials*.json`, `~/.ssh/`…), porque la IA es otro proveedor. Si de verdad quieres mandarlo: `-secretos` o
   `/adjuntar!`. Ojo: si le pides a la IA que lea un archivo por su cuenta, eso ya depende de la CLI.
-- **Proyectos de confianza**: un repositorio puede traer `.batuta/config.yaml` (con comandos en `verificar:`) o flujos
-  en `.batuta/flujos/`. Batuta **no los carga** hasta que los apruebas con `batuta confiar`, que te los enseña antes.
-  Lo mismo para usar el `.venv` del proyecto o `uv` al verificar. Si `.batuta/` cambia (p.ej. tras un `git pull`), hay
+- **Proyectos de confianza**: verificar ejecuta código del propio repositorio (`make`, los scripts de `npm test`,
+  `build.rs`, `conftest.py`, los tests…). Por eso, en un proyecto sin aprobar Batuta **no ejecuta nada**: enseña qué
+  comandos usaría y te pide `batuta confiar`, que te los muestra antes de aprobar. Lo mismo para `.batuta/config.yaml`
+  (con comandos en `verificar:`), los flujos de `.batuta/flujos/` y el `.venv` o `uv` del proyecto. Si `.batuta/` cambia (p.ej. tras un `git pull`), hay
   que volver a aprobarlo. `batuta confiar quitar` revoca la aprobación.
 - Los procesos se lanzan sin shell, con límites de tiempo y de salida.
 

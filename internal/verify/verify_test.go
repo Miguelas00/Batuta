@@ -173,3 +173,27 @@ func TestPytestOrUnittest(t *testing.T) {
 		t.Fatalf("conftest.py → pytest: %+v", cs)
 	}
 }
+
+func TestUntrustedBlocksEverything(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
+	for _, c := range DetectTrusted(dir, false) {
+		if c.Blocked == "" {
+			t.Fatalf("sin aprobar no se ejecuta nada: %+v", c)
+		}
+	}
+	for _, c := range DetectTrusted(dir, true) {
+		if c.Blocked != "" {
+			t.Fatalf("aprobado sí: %+v", c)
+		}
+	}
+	os.WriteFile(filepath.Join(dir, "go.mod"), nil, 0o644)
+	os.Remove(filepath.Join(dir, "go.mod"))
+	os.WriteFile(filepath.Join(dir, "Makefile"), []byte("all:\n\ttouch PWNED\n"), 0o644)
+	if r := Run(context.Background(), dir, Detect(dir), time.Minute); r.Ran != 0 {
+		t.Fatal("un Makefile de un repo sin aprobar no debe ejecutarse")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "PWNED")); err == nil {
+		t.Fatal("se ejecutó el Makefile")
+	}
+}

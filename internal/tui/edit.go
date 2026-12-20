@@ -432,8 +432,16 @@ func (m model) handleRebuild(r rebuildMsg) (tea.Model, tea.Cmd) {
 // skippedNote explica qué comandos de verificación no se ejecutaron (o "").
 func skippedNote(r verify.Result) string {
 	var b strings.Builder
+	var untrusted []string
 	for _, s := range r.Skipped {
+		if l, ok := strings.CutSuffix(s, " ("+verify.Untrusted+")"); ok {
+			untrusted = append(untrusted, l)
+			continue
+		}
 		b.WriteString("  " + stDim.Render("(sin verificar: "+s+")") + "\n")
+	}
+	if len(untrusted) > 0 {
+		b.WriteString("  " + stWarn.Render("(sin verificar: proyecto sin aprobar)") + stDim.Render(" `batuta confiar` te enseña y aprueba estos comandos: "+strings.Join(untrusted, " · ")) + "\n")
 	}
 	return b.String()
 }

@@ -48,12 +48,31 @@ func Detect(dir string) []Check {
 	return DetectTrusted(dir, false)
 }
 
-// DetectTrusted adivina cómo verificar un proyecto. Solo si trusted==true usa
-// un entorno virtual local (.venv/ o venv/) del propio repositorio.
+// Untrusted: motivo con el que se bloquean los comandos detectados en un
+// proyecto sin aprobar. make, npm test, cargo, go test o pytest ejecutan código
+// del propio repositorio (Makefile, scripts de package.json, build.rs,
+// conftest.py, tests…): en un repo ajeno sería ejecutar lo que él quiera.
+const Untrusted = "proyecto sin aprobar"
+
+// DetectTrusted adivina cómo verificar un proyecto. Si trusted==false los
+// comandos se devuelven bloqueados (se ven, pero no se ejecutan): hay que
+// aprobar el proyecto con `batuta confiar`.
 //
 // Si la raíz no dice nada (monorepo), mira las subcarpetas de primer nivel y
 // devuelve los comandos de cada una con su Dir (ver ForChanges).
 func DetectTrusted(dir string, trusted bool) []Check {
+	cs := detectAll(dir, trusted)
+	if !trusted {
+		for i := range cs {
+			if cs[i].Blocked == "" {
+				cs[i].Blocked = cs[i].Label + " (" + Untrusted + ")"
+			}
+		}
+	}
+	return cs
+}
+
+func detectAll(dir string, trusted bool) []Check {
 	if cs := detectOne(dir, trusted); len(cs) > 0 {
 		return cs
 	}

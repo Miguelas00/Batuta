@@ -111,24 +111,26 @@ func (s Snapshot) Changes() ([]Change, error) {
 	if now.Tree == s.Tree {
 		return nil, nil
 	}
-	names, err := git(s.Root, nil, "diff", "--no-renames", "--name-status", s.Tree, now.Tree)
+	// -z: rutas tal cual, sin comillas ni escapes octales (práctica.md, "a b").
+	names, err := git(s.Root, nil, "diff", "--no-renames", "--name-status", "-z", s.Tree, now.Tree)
 	if err != nil {
 		return nil, err
 	}
 	var out []Change
 	idx := map[string]int{}
-	for _, l := range strings.Split(strings.TrimSpace(names), "\n") {
-		st, p, ok := strings.Cut(l, "\t")
-		if !ok || st == "" {
+	f := strings.Split(names, "\x00")
+	for i := 0; i+1 < len(f); i += 2 { // estado, ruta, estado, ruta…
+		st, p := f[i], f[i+1]
+		if st == "" {
 			continue
 		}
 		idx[p] = len(out)
 		out = append(out, Change{Status: st[0], Path: p})
 	}
-	nums, err := git(s.Root, nil, "diff", "--no-renames", "--numstat", s.Tree, now.Tree)
+	nums, err := git(s.Root, nil, "diff", "--no-renames", "--numstat", "-z", s.Tree, now.Tree)
 	if err == nil {
-		for _, l := range strings.Split(strings.TrimSpace(nums), "\n") {
-			f := strings.SplitN(l, "\t", 3)
+		for _, l := range strings.Split(nums, "\x00") {
+			f := strings.SplitN(strings.TrimLeft(l, "\n"), "\t", 3)
 			if len(f) != 3 {
 				continue
 			}
@@ -167,7 +169,7 @@ func (s Snapshot) Restore() ([]string, error) {
 			}
 			removeEmptyParents(s.Root, filepath.Dir(full))
 		default:
-			if _, err := git(s.Root, nil, "restore", "--source="+s.Tree, "--worktree", "--", c.Path); err != nil {
+			if _, err := git(s.Root, nil, "--literal-pathspecs", "restore", "--source="+s.Tree, "--worktree", "--", c.Path); err != nil {
 				return touched, err
 			}
 		}
