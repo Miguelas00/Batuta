@@ -72,6 +72,7 @@ Escribe `/` para ver los comandos y `@` para elegir IA. `Esc` cancela lo que est
 | `/adjuntar <archivo>` · `/quitar` | adjuntar archivos al próximo mensaje (la IA los lee del disco) |
 | `/plan <tarea>` · `/flujo <nombre> <tarea>` | trabajos de varios pasos |
 | `/editar on\|off` · `/diff` · `/deshacer` | modo editar · ver el último cambio · deshacerlo |
+| `/guardar [nombre]` · `/volver <nombre>` · `/guardados` | guardar el estado del proyecto · volver a él · ver los guardados |
 | `/verificar` · `/revisar [en qué fijarse]` | compilar y pasar los tests · que Gemini revise el último cambio |
 | `/uso` · `/ranking` · `/cuota` | gasto por IA · qué IA funciona mejor · estado de las cuotas |
 | `/recompilar` · `/ayuda` · `/salir` | recompilar Batuta y reiniciarlo · ayuda · salir |
@@ -101,7 +102,11 @@ Dentro de un repositorio git, el modo editar viene activado:
 ```
 
 - Antes de cada edición se guarda una **foto** con git (sin tocar tus ramas ni tu índice): `/diff` enseña el cambio y
-  `/deshacer` vuelve atrás.
+  `/deshacer` vuelve atrás, también después de cerrar y abrir Batuta (las últimas 20 ediciones). Antes de deshacer se
+  guarda el estado actual, por si habías cambiado algo a mano.
+- `/guardar [nombre]` guarda el proyecto tal como está, sin hacer commit, y `/volver <nombre>` lo recupera cuando
+  quieras (`/deshacer` lo revierte). Las fotos van en referencias propias de git (`refs/batuta/`): no son ramas, no salen
+  en `git branch` ni se suben con `git push`.
 - Después, Batuta **verifica**: `go build/vet/test`, `npm test`, `cargo test`, `pytest` o `unittest` (con `uv` si hay
   `uv.lock`), `make`… En **monorepos** (p.ej. `backend/` en Python y `web/` en Node) verifica solo los subproyectos que
   tocó la IA. Si falla, la IA recibe el error y lo arregla sola (hasta 2 veces; el último intento sube a Claude Sonnet).

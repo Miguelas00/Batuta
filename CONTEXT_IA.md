@@ -74,6 +74,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de agy | Por **grupo**: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los Claude de agy otra (supuesta). El cooldown sale del «Resets in…» del error | Visto el 2026-12-19 al agotarse Gemini 4 (Helium siguió funcionando una hora más). |
+| Fotos guardadas | `/guardar`, `/volver`, `/guardados` y la pila de `/deshacer` (máx. 20) se guardan como commits sueltos apuntados por `refs/batuta/guardados/*` y `refs/batuta/deshacer/*` | Sobreviven al cerrar Batuta y a `git gc`, sin ramas ni historial nuevo y sin subirse con `git push`. Antes de deshacer se guarda el estado actual como `auto-<fecha>` (máx. 5). |
 | Mapa del proyecto | `mapa_repo: true`: al empezar una edición con agy (sin sesión), `internal/repomap` le pasa los archivos de código (`git ls-files`) con sus funciones y tipos públicos, máx. 12k caracteres; Claude no lo recibe | Medido con Helium Medium (2 tareas × 2 rondas): 44,2k → 35,2k tokens (−20 %), 16 → 12,5 s. En LunaWindow ocupa ~10,5k caracteres. |
 | ACP (`agy acp`) | **Aparcado** | Medido el 2026-12-20: 1,8 s por llamada frente a 4,5 s de `--print`, mismos tokens. En tareas reales (30 s–5 min) es un 1–10 %, y exige proceso vivo y gestionar permisos. |
 | Extras de Claude | `claude_extras: minimo` por defecto: `--disable-slash-commands --strict-mcp-config` (sin skills, comandos ni MCP del usuario; CLAUDE.md sí). `todo` para proyectos con skills | Medido con Haiku: 34.385 → 22.536 tokens por llamada (−34 %) con el mismo modelo. |
@@ -334,6 +335,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Plan 2, fase 4** (`feat/guardar-volver`): `gitsafe.Keep/List/Find/Drop/Trim` y comandos `/guardar`,
+  `/volver`, `/guardados [borrar <nombre>]`. `/deshacer` funciona con ediciones de sesiones anteriores. Test de la TUI de
+  principio a fin (guardar → romper → volver → reabrir → deshacer → volver a la foto automática).
 - **2026-12-20** — **Plan 2, fases 2 y 3**. ACP medido y aparcado (ver §2). Mapa del proyecto (`feat/mapa-repo`):
   `internal/repomap` (Go, Python, JS/TS, Rust; sin tests ni vendor; respeta .gitignore), opción `mapa_repo`, solo agy,
   solo al empezar una edición. Medida previa en una copia del repo: −20 % de tokens y tiempo.

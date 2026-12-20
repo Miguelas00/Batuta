@@ -183,7 +183,12 @@ func newModel(a *app.App, mdStyle string, b *bridge, convs *conversation.Store) 
 		}
 	}
 	inRepo := gitsafe.IsRepo(a.WorkDir)
+	var undo []undoEntry
+	if inRepo {
+		undo = loadUndo(a.WorkDir) // /deshacer también sirve para ediciones de sesiones anteriores
+	}
 	return model{
+		undo: undo,
 		edit: a.Cfg.EditDefault(inRepo), inRepo: inRepo,
 		claudeLimits: limits,
 		app:          a, bridge: b, input: ta, spin: sp, mdStyle: mdStyle, convs: convs,
@@ -259,6 +264,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleEditReport(msg)
 	case undoDoneMsg:
 		return m.handleUndoDone(msg)
+	case savedMsg:
+		return m.handleSaved(msg)
+	case volverMsg:
+		return m.handleVolver(msg)
+	case savedListMsg:
+		return m.handleSavedList(msg)
 	case diffMsg:
 		return m.handleDiff(msg)
 	case modelNewsMsg:
@@ -666,7 +677,7 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		return out(m.editStateText())
 	case "deshacer":
 		if len(m.undo) == 0 {
-			return out(stDim.Render("  No hay ediciones que deshacer en esta sesión."))
+			return out(stDim.Render("  No hay ediciones que deshacer."))
 		}
 		m = m.startBusy("deshaciendo")
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoCmd(), m.spin.Tick))
@@ -676,6 +687,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		}
 		m = m.startBusy("calculando diff")
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.diffCmd(), m.spin.Tick))
+	case "guardar", "volver", "guardados":
+		return m.savedCommand(canonical(name), arg, echo)
 	case "verificar":
 		return m.startVerify(echo)
 	case "revisar":

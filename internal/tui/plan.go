@@ -404,9 +404,7 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 		case len(r.changes) > 0:
 			out.WriteString("\n")
 			formatChanges(&out, r.changes)
-			if n := len(m.undo); n == 0 || m.undo[n-1].snap.Tree != r.snap.Tree {
-				m.undo = append(m.undo, undoEntry{snap: r.snap, files: len(r.changes), label: fr.plan.Goal})
-			}
+			m = m.pushUndo(r.snap, len(r.changes), fr.plan.Goal)
 			m.fix = nil // un fallo anterior del chat ya no corresponde a este estado
 			switch {
 			case r.outside:

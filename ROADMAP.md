@@ -81,7 +81,8 @@
 - [x] Fase 1: Claude sin skills ni MCP por defecto (`claude_extras`), −12k tokens por llamada.
 - [x] Fase 2: `agy acp` medido y aparcado (1,8 s frente a 4,5 s por llamada, mismos tokens: no compensa).
 - [x] Fase 3: mapa del proyecto para Gemini al editar (`mapa_repo`), −20 % de tokens y tiempo.
-- [ ] Fase 4: `/guardar` y `/volver`. Fase 5: `autocommit`.
+- [x] Fase 4: `/guardar`, `/volver`, `/guardados` y `/deshacer` que sobrevive al cerrar Batuta.
+- [ ] Fase 5: `autocommit`.
 
 ### F. Trabajos largos (fases 3–4, ya funcionan)
 - [ ] Más flujos de ejemplo (`docs/flujos.md`): estudiar, TFG, revisión de código, documentación.
