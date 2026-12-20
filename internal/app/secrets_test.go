@@ -86,3 +86,16 @@ func TestStageExposedFailsClosed(t *testing.T) {
 		t.Fatal("si no se puede copiar, error (no seguir con todo $HOME)")
 	}
 }
+
+func TestGhFolderNotSecret(t *testing.T) {
+	for _, p := range []string{"/repo/internal/gh/client.go", "/home/x/gh/proyecto/main.go", "/repo/gcloud/deploy.go"} {
+		if IsSecretFile(p) {
+			t.Errorf("%s no es un secreto", p)
+		}
+	}
+	for _, p := range []string{"/home/x/.config/gh/hosts.yml", "/home/x/.config/gcloud/credentials.db"} {
+		if !IsSecretFile(p) {
+			t.Errorf("%s sí", p)
+		}
+	}
+}
