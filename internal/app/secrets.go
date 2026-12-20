@@ -16,7 +16,16 @@ var secretGlobs = []string{"*.pem", "*.key", "*.p12", "*.pfx", "*.kdbx", "*.keys
 var secretDirs = []string{".ssh", ".aws", ".gnupg", ".kube", ".docker"}
 
 // IsSecretFile dice si path parece un archivo con secretos (.env, claves…).
+// Mira también adónde apunta si es un enlace simbólico (notas.txt → .env).
 func IsSecretFile(path string) bool {
+	if looksSecret(path) {
+		return true
+	}
+	real, err := filepath.EvalSymlinks(path)
+	return err == nil && real != path && looksSecret(real)
+}
+
+func looksSecret(path string) bool {
 	base := strings.ToLower(filepath.Base(path))
 	if base == ".env" || strings.HasPrefix(base, ".env.") || strings.HasSuffix(base, ".env") {
 		switch base { // plantillas sin valores reales

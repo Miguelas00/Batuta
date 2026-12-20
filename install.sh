@@ -12,7 +12,7 @@ case "$(uname -m)" in x86_64|amd64) arch=amd64;; aarch64|arm64) arch=arm64;;
   *) echo "Arquitectura no soportada: $(uname -m)" >&2; exit 1;; esac
 ver="${BATUTA_VERSION:-}"
 if [ -z "$ver" ]; then
-  ver=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)
+  ver=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)
 fi
 if [ -z "$ver" ]; then
   if command -v go >/dev/null 2>&1; then
