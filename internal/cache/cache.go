@@ -103,9 +103,20 @@ func (c *Cache) Put(key string, resp *provider.Response) {
 	if err != nil {
 		return
 	}
-	tmp := filepath.Join(c.dir, key+".tmp")
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, filepath.Join(c.dir, key+".json"))
+	if os.MkdirAll(c.dir, 0o700) != nil { // por si se borró con Clear
+		return
+	}
+	f, err := os.CreateTemp(c.dir, key+"-*.tmp") // único: dos escrituras a la vez no se pisan
+	if err != nil {
+		return
+	}
+	_, werr := f.Write(b)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		_ = os.Remove(f.Name())
+		return
+	}
+	if os.Rename(f.Name(), filepath.Join(c.dir, key+".json")) != nil {
+		_ = os.Remove(f.Name())
 	}
 }
 

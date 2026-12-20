@@ -306,3 +306,18 @@ func TestClaudeUntrusted(t *testing.T) {
 		t.Fatalf("aprobado: ajustes normales: %s", a)
 	}
 }
+
+func TestAgyLimitIsNotQuota(t *testing.T) {
+	out := []byte(`{"status":"ERROR","response":"","error":"request exceeds the context length limit"}`)
+	if _, err := agy.Parse(out); errors.Is(err, provider.ErrQuota) {
+		t.Fatalf("«context length limit» no es cuota: %v", err)
+	}
+	msg := "not logged in"
+	if !provider.IsAuthMessage(msg) {
+		t.Fatalf("el texto de prueba debe ser uno de los de sesión reconocidos: %q", msg)
+	}
+	out = []byte(`{"status":"ERROR","response":"","error":"` + msg + `"}`)
+	if _, err := agy.Parse(out); !errors.Is(err, provider.ErrAuth) {
+		t.Fatalf("«%s» en el JSON de agy debe dar ErrAuth: %v", msg, err)
+	}
+}

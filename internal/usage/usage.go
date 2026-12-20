@@ -8,6 +8,7 @@ package usage
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Miguelas00/FusionIA/internal/atomicfile"
 	"github.com/Miguelas00/FusionIA/internal/config"
 	"github.com/Miguelas00/FusionIA/internal/provider"
 )
@@ -94,7 +96,9 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return filepath.Join(os.TempDir(), "batuta-state")
+		// Sin $HOME: carpeta propia del usuario (no un nombre fijo en /tmp que
+		// otro usuario del equipo podría crear antes).
+		return filepath.Join(os.TempDir(), fmt.Sprintf("batuta-state-%d", os.Getuid()))
 	}
 	return filepath.Join(home, ".local", "state", "batuta")
 }
@@ -150,11 +154,7 @@ func (s *Store) loadQuota() (map[string]time.Time, error) {
 
 func (s *Store) saveQuota(m map[string]time.Time) error {
 	b, _ := json.MarshalIndent(m, "", "  ")
-	tmp := s.quotaPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.quotaPath()) // escritura atómica
+	return atomicfile.Write(s.quotaPath(), b, 0o600)
 }
 
 // MarkExhausted marca un destino sin cuota durante `cooldown`.
@@ -228,11 +228,7 @@ func (s *Store) SaveLimits(prov string, l provider.Limits) error {
 	}
 	m[prov] = l
 	b, _ := json.MarshalIndent(m, "", "  ")
-	tmp := s.limitsPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.limitsPath())
+	return atomicfile.Write(s.limitsPath(), b, 0o600)
 }
 
 // Limits devuelve la última cuota conocida de un proveedor.

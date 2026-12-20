@@ -57,7 +57,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Forma de trabajar | **Rama + PR por fase**, demo grabada, visto bueno antes de seguir | El usuario aprueba cada fase; checkpoints visuales a mitad de las fases grandes. Ver PLAN.md. |
 | Lenguaje | **Go** | Binario único sin runtime (fácil de distribuir), rápido, concurrencia nativa (goroutines para varias IAs en paralelo), tipado y memoria segura, biblioteca estándar muy completa. |
 | TUI (fase 2) | **Bubble Tea + Lip Gloss + Bubbles + Glamour** (charmbracelet) | El estándar en Go para TUIs modernas tipo Claude Code / agy; Glamour renderiza markdown. |
-| Versión de Go | Fijada en `mise.toml` (1.27.4) | Mismo toolchain para los dos. |
+| Versión de Go | Fijada en `mise.toml` (1.27.5) | Mismo toolchain para los dos. |
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
@@ -334,6 +334,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-20** — **Auditoría, PR 3 (fallos y release)** (`fix/auditoria-bugs`): `.venv` con ruta absoluta (monorepos);
+  mensajes de planes atados a su ejecución (uno cancelado no rompe el siguiente) y sin panic con ←→ sin opciones; sin
+  guardar la sesión de un paso ligero; la suscripción de Claude no cachea cancelaciones; agy: «limit» ya no es cuota y
+  detecta «inicia sesión»; caché y estado con escritura atómica única (`internal/atomicfile`); stderr ruidoso no hace fallar;
+  grupo de procesos al cancelar (sin huérfanos); «rediseña»; recortes UTF-8. **Go 1.27.5** (govulncheck: GO-2026-7038 en
+  `encoding/json`). CI nueva (`ci.yml`: vet, test -race, govulncheck, gitleaks); release con permisos mínimos y GoReleaser
+  fijo (v2.20.6); `install.sh` solo compila desde main si GitHub dice que no hay release y comprueba la suma exacta.
 - **2026-12-20** — **Auditoría, PR 2 (seguridad)** (`fix/auditoria-seguridad`): `/revisar` y autocommit no mandan a la IA ni
   commitean archivos con claves (`gitsafe.DiffWithout`, `app.SecretPaths`); Claude en proyectos sin aprobar con
   `--setting-sources user` y `--strict-mcp-config`; agy sin ningún comando permitido (probado: edita igual, 21 s); pasos de

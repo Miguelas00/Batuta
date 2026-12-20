@@ -25,3 +25,9 @@ func TestClassifyLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestRedisena(t *testing.T) {
+	if ClassifyLevel("rediseña la interfaz de login", 0) != LevelHuge {
+		t.Fatal("«rediseña» es una tarea enorme")
+	}
+}

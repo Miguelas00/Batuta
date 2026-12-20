@@ -216,7 +216,12 @@ func Parse(out []byte) (*provider.Response, error) {
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrModel, first)
 		}
 		low := strings.ToLower(msg + " " + r.Status)
-		if provider.IsQuotaMessage(low) || strings.Contains(low, "quota") || strings.Contains(low, "limit") {
+		if provider.IsAuthMessage(msg) {
+			return nil, fmt.Errorf("agy: %w (abre `agy` en una terminal e inicia sesión)", provider.ErrAuth)
+		}
+		// Solo el texto real de cuota: «context length limit» u otros «limit» no
+		// deben dejar todo el grupo sin usar durante horas.
+		if provider.IsQuotaMessage(low) || strings.Contains(low, "quota") || strings.Contains(low, "rate limit") {
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrQuota, msg)
 		}
 		return nil, fmt.Errorf("agy: estado %q: %s", r.Status, msg)

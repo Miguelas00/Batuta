@@ -42,7 +42,7 @@ func TestDetect(t *testing.T) {
 	if cs := Detect(py); len(cs) != 1 || cs[0].Cmd[0] != "python" {
 		t.Fatalf("sin confiar no debe ejecutar .venv del repo: %+v", cs)
 	}
-	if cs := DetectTrusted(py, true); len(cs) != 1 || cs[0].Cmd[0] != filepath.Join(".venv", "bin", "python") {
+	if cs := DetectTrusted(py, true); len(cs) != 1 || cs[0].Cmd[0] != filepath.Join(py, ".venv", "bin", "python") {
 		t.Fatalf("confiando en el repo debe usar .venv: %+v", cs)
 	}
 }

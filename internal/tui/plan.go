@@ -28,14 +28,19 @@ type planReadyMsg struct {
 	err    error
 }
 
-type stepStartMsg struct{ i int }
+type stepStartMsg struct {
+	i   int
+	run *flowRun // ejecución a la que pertenece (uno cancelado no ensucia el siguiente)
+}
 
 type stepDoneMsg struct {
-	i int
-	r orchestrator.StepResult
+	run *flowRun
+	i   int
+	r   orchestrator.StepResult
 }
 
 type flowDoneMsg struct {
+	fr   *flowRun
 	run  *orchestrator.Run
 	err  error
 	edit *editReportMsg // si algún paso podía editar en un repo git
@@ -60,6 +65,9 @@ type flowRun struct {
 }
 
 func (fr *flowRun) onStream(msg streamMsg) {
+	if msg.step < 1 || msg.step > len(fr.states) {
+		return
+	}
 	st := &fr.states[msg.step-1]
 	if msg.target != st.target { // fallback a otra IA: empezar de cero
 		st.target, st.live = msg.target, ""
@@ -157,6 +165,9 @@ func (m model) handleReviewKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		s := p.Steps[m.reviewIdx]
 		opts := m.rankedTargets()
+		if len(opts) == 0 {
+			break
+		}
 		cur := slices.Index(opts, s.Target())
 		if cur < 0 {
 			cur = 0
@@ -270,19 +281,19 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 		if wantSnap {
 			s, err := gitsafe.Take(a.WorkDir)
 			if err != nil {
-				return flowDoneMsg{err: fmt.Errorf("no pude guardar la foto de seguridad (git) antes de editar: %w", err)}
+				return flowDoneMsg{fr: fr, err: fmt.Errorf("no pude guardar la foto de seguridad (git) antes de editar: %w", err)}
 			}
 			snap = &s
 		}
 		r, err := orchestrator.Execute(ctx, a, p, orchestrator.Hooks{
-			OnStepStart: func(i int, _ *orchestrator.Step) { b.send(stepStartMsg{i: i}) },
+			OnStepStart: func(i int, _ *orchestrator.Step) { b.send(stepStartMsg{i: i, run: fr}) },
 			OnEvent: func(i int, t config.Target, e provider.Event) {
-				b.send(streamMsg{target: t.String(), text: e.Text, activity: e.Activity, step: i + 1})
+				b.send(streamMsg{target: t.String(), text: e.Text, activity: e.Activity, step: i + 1, run: fr})
 			},
 			OnFallback: func(i int, from config.Target, err error) {
 				b.send(fallbackMsg{text: fmt.Sprintf("%s %s → pruebo el siguiente", from, app.FallbackReason(from, err))})
 			},
-			OnStepDone: func(i int, r orchestrator.StepResult) { b.send(stepDoneMsg{i: i, r: r}) },
+			OnStepDone: func(i int, r orchestrator.StepResult) { b.send(stepDoneMsg{i: i, r: r, run: fr}) },
 		})
 		var editRep *editReportMsg
 		if snap != nil {
@@ -306,14 +317,14 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 			}
 			editRep = &rep
 		}
-		return flowDoneMsg{run: r, err: err, edit: editRep}
+		return flowDoneMsg{fr: fr, run: r, err: err, edit: editRep}
 	}
 	header := "\n" + stBold.Render("▶ Ejecutando: ") + p.Goal + stDim.Render("  · "+p.CostSummary())
 	return m, tea.Sequence(tea.Println(m.wrap(header)), tea.Batch(run, m.spin.Tick))
 }
 
 func (m model) handleStepStart(msg stepStartMsg) (tea.Model, tea.Cmd) {
-	if m.flow == nil {
+	if m.flow == nil || msg.run != m.flow || msg.i >= len(m.flow.states) {
 		return m, nil
 	}
 	st := &m.flow.states[msg.i]
@@ -322,7 +333,7 @@ func (m model) handleStepStart(msg stepStartMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
-	if m.flow == nil {
+	if m.flow == nil || msg.run != m.flow || msg.i >= len(m.flow.states) {
 		return m, nil
 	}
 	st := &m.flow.states[msg.i]
@@ -352,6 +363,9 @@ func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
+	if msg.fr != m.flow { // de una ejecución anterior ya cancelada
+		return m, nil
+	}
 	fr := m.flow
 	m.flow = nil
 	m = m.idle()
@@ -420,8 +434,12 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 	// Memoria: el resultado del plan entra en la conversación para poder seguir
 	// ("ahora hazlo más corto") con la IA del último paso.
 	if last != nil && len(shown) > 0 {
+		sid := last.Res.SessionID
+		if last.Step != nil && last.Step.Light() && m.app.Cfg.LightModeOn() {
+			sid = "" // se hizo en una carpeta temporal ya borrada: no se puede reanudar
+		}
 		m.conv.AddExchange(fr.plan.Goal+"\n["+fr.plan.Source+"]", strings.Join(shown, "\n\n"),
-			last.Res.Target.String(), last.Res.Target.Provider, last.Res.SessionID, total)
+			last.Res.Target.String(), last.Res.Target.Provider, sid, total)
 		if m.convs != nil {
 			_ = m.convs.Save(m.conv)
 		}
