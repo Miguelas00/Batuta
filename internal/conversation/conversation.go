@@ -152,6 +152,47 @@ func (c *Conversation) AddExchange(user, answer, target, provider, sessionID str
 	c.Updated = now
 }
 
+// Transcript devuelve los mensajes más recientes formateados para resumirlos
+// (como mucho maxChars bytes).
+func (c *Conversation) Transcript(maxChars int) string {
+	if len(c.Turns) == 0 {
+		return ""
+	}
+	var parts []string
+	total, omitted := 0, 0
+	for i := len(c.Turns) - 1; i >= 0; i-- {
+		line := formatTurn(c.Turns[i])
+		if maxChars > 0 && total+len(line) > maxChars && len(parts) > 0 {
+			omitted = i + 1
+			break
+		}
+		parts = append([]string{line}, parts...)
+		total += len(line)
+	}
+	var b strings.Builder
+	if omitted > 0 {
+		fmt.Fprintf(&b, "(%d mensajes más antiguos omitidos)\n", omitted)
+	}
+	b.WriteString(strings.Join(parts, "\n"))
+	return b.String()
+}
+
+// Compact sustituye los turnos acumulados por un único resumen y borra las
+// sesiones abiertas de las IAs para que la próxima llamada empiece una sesión
+// nueva y ligera con solo ese resumen como contexto.
+func (c *Conversation) Compact(summary, keepTarget string, tokens int) {
+	now := time.Now()
+	c.Sessions = map[string]Session{}
+	c.Turns = []Turn{{
+		Role:   "assistant",
+		Text:   "[Resumen de la conversación anterior]\n" + strings.TrimSpace(summary),
+		Target: keepTarget,
+		Time:   now,
+		Tokens: tokens,
+	}}
+	c.Updated = now
+}
+
 func title(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > 60 {

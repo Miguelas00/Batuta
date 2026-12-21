@@ -85,6 +85,7 @@ type undoDoneMsg struct {
 	err        error
 	saved      string // foto automática del estado de antes de deshacer
 	commitNote string // qué pasó con el commit automático
+	partial    bool   // solo algunos archivos: no se saca la foto de la pila ni se mueve HEAD
 }
 type diffMsg struct {
 	text, tree string
@@ -281,6 +282,30 @@ func (m model) undoCmd() tea.Cmd {
 	}
 }
 
+func (m model) undoFilesCmd(paths []string) tea.Cmd {
+	e := m.undo[len(m.undo)-1]
+	wd := m.app.WorkDir
+	return func() tea.Msg {
+		// Normalizar respecto a la raíz del repo (el usuario puede pasar rutas
+		// relativas a WorkDir si está en una subcarpeta).
+		rel := make([]string, 0, len(paths))
+		for _, p := range paths {
+			abs := p
+			if !filepath.IsAbs(abs) {
+				abs = filepath.Join(wd, p)
+			}
+			if r, err := filepath.Rel(e.snap.Root, abs); err == nil && !strings.HasPrefix(r, "..") {
+				rel = append(rel, filepath.ToSlash(r))
+			} else {
+				rel = append(rel, filepath.ToSlash(filepath.Clean(p)))
+			}
+		}
+		saved := autoSave(e.snap, "antes de deshacer archivos de «"+truncate(e.label, 30)+"»")
+		files, err := e.snap.RestoreFiles(rel)
+		return undoDoneMsg{files: files, label: e.label, saved: saved, partial: true, err: err}
+	}
+}
+
 func (m model) diffCmd() tea.Cmd {
 	e := m.undo[len(m.undo)-1]
 	return func() tea.Msg {
@@ -368,17 +393,21 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + r.err.Error())))
 	}
-	if e := m.undo[len(m.undo)-1]; e.ref != "" {
-		_ = gitsafe.Drop(e.snap.Root, gitsafe.KindUndo, e.ref)
+	if !r.partial {
+		if e := m.undo[len(m.undo)-1]; e.ref != "" {
+			_ = gitsafe.Drop(e.snap.Root, gitsafe.KindUndo, e.ref)
+		}
+		m.undo = m.undo[:len(m.undo)-1]
 	}
-	m.undo = m.undo[:len(m.undo)-1]
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s %d archivo%s restaurado%s", stOK.Render("↶ Deshecho:"), len(r.files), plural(len(r.files)), plural(len(r.files)))
 	if r.label != "" {
 		b.WriteString(stDim.Render("  («" + truncate(r.label, 60) + "»)"))
 	}
 	fileList(&b, r.files)
-	if len(m.undo) > 0 {
+	if r.partial {
+		b.WriteString("\n  " + stDim.Render("El resto de la edición sigue ahí; `/deshacer` sin argumentos lo revierte todo."))
+	} else if len(m.undo) > 0 {
 		b.WriteString("\n  " + stDim.Render(fmt.Sprintf("Quedan %d cambio%s más que se pueden deshacer.", len(m.undo), plural(len(m.undo)))))
 	}
 	if r.commitNote != "" {

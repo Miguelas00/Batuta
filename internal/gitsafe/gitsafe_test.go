@@ -190,3 +190,34 @@ func TestRestoreFileBecameDir(t *testing.T) {
 		t.Fatalf("a.txt = %q", b)
 	}
 }
+
+func TestRestoreFiles(t *testing.T) {
+	dir := repo(t)
+	snap, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "a.txt"), "cambiado\n")
+	write(t, filepath.Join(dir, "b.txt"), "también cambiado\n")
+	write(t, filepath.Join(dir, "nuevo.txt"), "hola\n")
+
+	touched, err := snap.RestoreFiles([]string{"a.txt", "nuevo.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(touched) != 2 {
+		t.Fatalf("touched = %v", touched)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "uno\ndos\n" {
+		t.Fatalf("a.txt no restaurado: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "nuevo.txt")); !os.IsNotExist(err) {
+		t.Fatal("nuevo.txt debía borrarse")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "b.txt")); string(b) != "también cambiado\n" {
+		t.Fatalf("b.txt no debía tocarse: %q", b)
+	}
+	if _, err := snap.RestoreFiles([]string{"noexiste.txt"}); err == nil {
+		t.Fatal("debería fallar si ninguno de los archivos cambió")
+	}
+}

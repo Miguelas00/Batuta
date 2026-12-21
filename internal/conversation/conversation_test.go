@@ -76,3 +76,29 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatalf("permisos deberían ser 0600: %v", st.Mode().Perm())
 	}
 }
+
+func TestCompactAndTranscript(t *testing.T) {
+	c := New("/proj")
+	c.AddExchange("primera pregunta", "primera respuesta", "claude:sonnet", "claude", "sess-1", 1000)
+	c.AddExchange("segunda pregunta", "segunda respuesta", "agy:gemini-helium-medium", "agy", "conv-2", 500)
+
+	tr := c.Transcript(10000)
+	if !strings.Contains(tr, "primera pregunta") || !strings.Contains(tr, "segunda respuesta") {
+		t.Fatalf("transcript incompleto: %q", tr)
+	}
+	c.Compact("- Decisión: usar Go.\n- Pendiente: tests.", "claude:sonnet", 400)
+	if len(c.Turns) != 1 {
+		t.Fatalf("tras compactar debe quedar 1 turno, tengo %d", len(c.Turns))
+	}
+	if len(c.Sessions) != 0 {
+		t.Fatalf("las sesiones deben limpiarse: %+v", c.Sessions)
+	}
+	if c.LastTarget() != "claude:sonnet" {
+		t.Fatalf("LastTarget = %q, quería claude:sonnet", c.LastTarget())
+	}
+	// La siguiente llamada a Claude o Gemini recibe el resumen por ContextFor.
+	ctx := c.ContextFor("claude")
+	if !strings.Contains(ctx, "Decisión: usar Go") {
+		t.Fatalf("ContextFor debería incluir el resumen: %q", ctx)
+	}
+}
