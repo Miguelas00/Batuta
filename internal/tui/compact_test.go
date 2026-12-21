@@ -171,4 +171,17 @@ func TestPartialUndoSpacesSymlinkAndAutocommit(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v4\n" {
 		t.Fatalf("b.go no debía tocarse al deshacer el enlace a.txt: %q", b)
 	}
+
+	// Ruta absoluta con barra final cuando un archivo se convirtió en carpeta.
+	snap4, _ := gitsafe.Take(realDir)
+	os.Remove(filepath.Join(sub, "b.go"))
+	os.MkdirAll(filepath.Join(sub, "b.go"), 0o755)
+	os.WriteFile(filepath.Join(sub, "b.go", "x"), []byte("nuevo\n"), 0o644)
+	m.undo = []undoEntry{{snap: snap4, label: "edición 4"}}
+	if r := m.undoFilesCmd(filepath.Join(linkDir, "sub", "b.go") + string(filepath.Separator))().(undoDoneMsg); r.err != nil {
+		t.Fatalf("ruta absoluta con barra final falló: %v", r.err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v4\n" {
+		t.Fatalf("b.go = %q", b)
+	}
 }

@@ -308,7 +308,8 @@ func (m model) undoFilesCmd(rawArg string) tea.Cmd {
 		// enlace simbólico creado por la IA, /deshacer a.txt debe borrar el enlace,
 		// no restaurar b.txt).
 		evalParent := func(p string) string {
-			dir := filepath.Clean(filepath.Dir(p))
+			p = filepath.Clean(p)
+			dir := filepath.Dir(p)
 			tail := filepath.Base(p)
 			for {
 				if r, err := filepath.EvalSymlinks(dir); err == nil {
