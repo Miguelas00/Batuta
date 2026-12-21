@@ -132,4 +132,26 @@ func TestPartialUndoSpacesSymlinkAndAutocommit(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v2\n" {
 		t.Fatalf("b.go no debería tocarse: %q", b)
 	}
+
+	// Desde subcarpeta: ruta relativa a la raíz del repo (como la enseña Batuta)
+	// y ruta absoluta pasando por el symlink.
+	os.WriteFile(filepath.Join(realDir, "README.md"), []byte("root1\n"), 0o644)
+	snap2, _ := gitsafe.Take(realDir)
+	os.WriteFile(filepath.Join(realDir, "README.md"), []byte("root2\n"), 0o644)
+	os.WriteFile(filepath.Join(sub, "b.go"), []byte("v3\n"), 0o644)
+	m.undo = []undoEntry{{snap: snap2, label: "edición 2"}}
+
+	if r := m.undoFilesCmd("README.md")().(undoDoneMsg); r.err != nil {
+		t.Fatalf("ruta relativa a raíz desde subcarpeta falló: %v", r.err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(realDir, "README.md")); string(b) != "root1\n" {
+		t.Fatalf("README.md = %q", b)
+	}
+	absViaLink := filepath.Join(linkDir, "sub", "b.go")
+	if r := m.undoFilesCmd(absViaLink)().(undoDoneMsg); r.err != nil {
+		t.Fatalf("ruta absoluta por symlink falló: %v", r.err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v2\n" {
+		t.Fatalf("b.go = %q", b)
+	}
 }

@@ -287,6 +287,14 @@ func (m model) undoFilesCmd(rawArg string) tea.Cmd {
 	e := m.undo[len(m.undo)-1]
 	wd := m.app.WorkDir
 	return func() tea.Msg {
+		changes, err := e.snap.Changes()
+		if err != nil {
+			return undoDoneMsg{label: e.label, partial: true, err: err}
+		}
+		changed := make(map[string]bool, len(changes))
+		for _, c := range changes {
+			changed[filepath.ToSlash(c.Path)] = true
+		}
 		// Resolver enlaces simbólicos (git rev-parse los resuelve, os.Getwd no).
 		root := e.snap.Root
 		if r, err := filepath.EvalSymlinks(root); err == nil {
@@ -296,19 +304,39 @@ func (m model) undoFilesCmd(rawArg string) tea.Cmd {
 		if w, err := filepath.EvalSymlinks(wd); err == nil {
 			wdReal = w
 		}
-		norm := func(p string) string {
-			abs := p
-			if !filepath.IsAbs(abs) {
-				abs = filepath.Join(wdReal, p)
+		relToRoot := func(abs string) (string, bool) {
+			if r, err := filepath.EvalSymlinks(abs); err == nil {
+				abs = r
+			} else if d, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
+				// Archivo borrado: resolver el directorio padre.
+				abs = filepath.Join(d, filepath.Base(abs))
 			}
-			if r, err := filepath.Rel(root, abs); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-				return filepath.ToSlash(r)
+			r, err := filepath.Rel(root, abs)
+			if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+				return "", false
 			}
-			return filepath.ToSlash(filepath.Clean(p))
+			return filepath.ToSlash(r), true
 		}
-		changes, err := e.snap.Changes()
-		if err != nil {
-			return undoDoneMsg{label: e.label, partial: true, err: err}
+		norm := func(p string) string {
+			if filepath.IsAbs(p) {
+				if r, ok := relToRoot(p); ok {
+					return r
+				}
+				return filepath.ToSlash(filepath.Clean(p))
+			}
+			// Aceptar tanto rutas relativas a WorkDir (p.ej. "a.go" desde sub/)
+			// como rutas relativas a la raíz del repo tal como las enseña Batuta ("sub/a.go", "README.md").
+			if r, ok := relToRoot(filepath.Join(wdReal, p)); ok && changed[r] {
+				return r
+			}
+			clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(p)), "./")
+			if changed[clean] {
+				return clean
+			}
+			if r, ok := relToRoot(filepath.Join(wdReal, p)); ok {
+				return r
+			}
+			return clean
 		}
 		// Si el argumento entero (sin partir por espacios) coincide con un archivo
 		// con espacios en el nombre, usarlo tal cual; si no, partir respetando comillas.
