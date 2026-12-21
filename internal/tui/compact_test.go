@@ -154,4 +154,21 @@ func TestPartialUndoSpacesSymlinkAndAutocommit(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v2\n" {
 		t.Fatalf("b.go = %q", b)
 	}
+
+	// Enlace simbólico hoja (a.txt → b.go): /deshacer a.txt borra el enlace, NO restaura b.go.
+	snap3, _ := gitsafe.Take(realDir)
+	os.WriteFile(filepath.Join(sub, "b.go"), []byte("v4\n"), 0o644)
+	if err := os.Symlink(filepath.Join(sub, "b.go"), filepath.Join(sub, "a.txt")); err != nil {
+		t.Skip(err)
+	}
+	m.undo = []undoEntry{{snap: snap3, label: "edición 3"}}
+	if r := m.undoFilesCmd("a.txt")().(undoDoneMsg); r.err != nil {
+		t.Fatalf("deshacer enlace hoja falló: %v", r.err)
+	}
+	if _, err := os.Lstat(filepath.Join(sub, "a.txt")); !os.IsNotExist(err) {
+		t.Fatal("el enlace a.txt debía haberse borrado")
+	}
+	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v4\n" {
+		t.Fatalf("b.go no debía tocarse al deshacer el enlace a.txt: %q", b)
+	}
 }

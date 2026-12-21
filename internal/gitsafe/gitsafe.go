@@ -220,7 +220,7 @@ func SelectChanges(changes []Change, only []string) (selected []Change, missing 
 		byPath[filepath.ToSlash(c.Path)] = c
 	}
 	seen := map[string]bool{}
-	wantDir := map[string]bool{}
+	var needPaths []string
 	for _, raw := range only {
 		p := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(raw)), "./")
 		if p == "" || p == "." {
@@ -231,14 +231,14 @@ func SelectChanges(changes []Change, only []string) (selected []Change, missing 
 				seen[p] = true
 				selected = append(selected, c)
 				if c.Status != 'A' {
-					wantDir[p+"/"] = true
+					needPaths = append(needPaths, p)
 				}
 			}
 		} else {
 			missing = append(missing, raw)
 		}
 	}
-	if len(wantDir) > 0 {
+	if len(needPaths) > 0 {
 		for _, c := range changes {
 			if c.Status != 'A' {
 				continue
@@ -247,8 +247,9 @@ func SelectChanges(changes []Change, only []string) (selected []Change, missing 
 			if seen[cp] {
 				continue
 			}
-			for pref := range wantDir {
-				if strings.HasPrefix(cp, pref) {
+			for _, p := range needPaths {
+				// archivo → carpeta (p/x) o carpeta → archivo (cp es padre de p).
+				if strings.HasPrefix(cp, p+"/") || strings.HasPrefix(p, cp+"/") {
 					seen[cp] = true
 					selected = append(selected, c)
 					break

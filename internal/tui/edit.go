@@ -304,13 +304,26 @@ func (m model) undoFilesCmd(rawArg string) tea.Cmd {
 		if w, err := filepath.EvalSymlinks(wd); err == nil {
 			wdReal = w
 		}
-		relToRoot := func(abs string) (string, bool) {
-			if r, err := filepath.EvalSymlinks(abs); err == nil {
-				abs = r
-			} else if d, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
-				// Archivo borrado: resolver el directorio padre.
-				abs = filepath.Join(d, filepath.Base(abs))
+		// Resolver solo ancestros existentes (nunca la hoja: si a.txt → b.txt es un
+		// enlace simbólico creado por la IA, /deshacer a.txt debe borrar el enlace,
+		// no restaurar b.txt).
+		evalParent := func(p string) string {
+			dir := filepath.Clean(filepath.Dir(p))
+			tail := filepath.Base(p)
+			for {
+				if r, err := filepath.EvalSymlinks(dir); err == nil {
+					return filepath.Join(r, tail)
+				}
+				parent := filepath.Dir(dir)
+				if parent == dir {
+					return filepath.Clean(p)
+				}
+				tail = filepath.Join(filepath.Base(dir), tail)
+				dir = parent
 			}
+		}
+		relToRoot := func(abs string) (string, bool) {
+			abs = evalParent(abs)
 			r, err := filepath.Rel(root, abs)
 			if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
 				return "", false

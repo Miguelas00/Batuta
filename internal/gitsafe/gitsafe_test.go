@@ -249,3 +249,20 @@ func TestRestoreFilesFileBecameDir(t *testing.T) {
 		t.Fatalf("b.txt no debía tocarse: %q", b)
 	}
 }
+
+func TestRestoreFilesDirBecameFile(t *testing.T) {
+	dir := repo(t)
+	write(t, filepath.Join(dir, "sub", "x.txt"), "dentro\n")
+	snap, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(filepath.Join(dir, "sub"))
+	write(t, filepath.Join(dir, "sub"), "ahora archivo\n")
+	if _, _, err := snap.RestoreFiles([]string{"sub/x.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sub", "x.txt")); string(b) != "dentro\n" {
+		t.Fatalf("sub/x.txt = %q", b)
+	}
+}
