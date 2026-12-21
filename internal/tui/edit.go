@@ -81,6 +81,7 @@ type verifyOnlyMsg struct {
 }
 type undoDoneMsg struct {
 	files      []string
+	missing    []string // archivos pedidos que no habían cambiado
 	label      string
 	err        error
 	saved      string // foto automática del estado de antes de deshacer
@@ -282,28 +283,93 @@ func (m model) undoCmd() tea.Cmd {
 	}
 }
 
-func (m model) undoFilesCmd(paths []string) tea.Cmd {
+func (m model) undoFilesCmd(rawArg string) tea.Cmd {
 	e := m.undo[len(m.undo)-1]
 	wd := m.app.WorkDir
 	return func() tea.Msg {
-		// Normalizar respecto a la raíz del repo (el usuario puede pasar rutas
-		// relativas a WorkDir si está en una subcarpeta).
-		rel := make([]string, 0, len(paths))
-		for _, p := range paths {
+		// Resolver enlaces simbólicos (git rev-parse los resuelve, os.Getwd no).
+		root := e.snap.Root
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
+		wdReal := wd
+		if w, err := filepath.EvalSymlinks(wd); err == nil {
+			wdReal = w
+		}
+		norm := func(p string) string {
 			abs := p
 			if !filepath.IsAbs(abs) {
-				abs = filepath.Join(wd, p)
+				abs = filepath.Join(wdReal, p)
 			}
-			if r, err := filepath.Rel(e.snap.Root, abs); err == nil && !strings.HasPrefix(r, "..") {
-				rel = append(rel, filepath.ToSlash(r))
-			} else {
-				rel = append(rel, filepath.ToSlash(filepath.Clean(p)))
+			if r, err := filepath.Rel(root, abs); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+				return filepath.ToSlash(r)
+			}
+			return filepath.ToSlash(filepath.Clean(p))
+		}
+		changes, err := e.snap.Changes()
+		if err != nil {
+			return undoDoneMsg{label: e.label, partial: true, err: err}
+		}
+		// Si el argumento entero (sin partir por espacios) coincide con un archivo
+		// con espacios en el nombre, usarlo tal cual; si no, partir respetando comillas.
+		raw := strings.TrimSpace(rawArg)
+		var paths []string
+		if sel, _ := gitsafe.SelectChanges(changes, []string{norm(raw)}); len(sel) > 0 {
+			paths = []string{norm(raw)}
+		} else {
+			for _, p := range splitPaths(raw) {
+				paths = append(paths, norm(p))
 			}
 		}
+		// Comprobar antes de guardar la foto automática para no ensuciar /guardados ante un typo.
+		if sel, _ := gitsafe.SelectChanges(changes, paths); len(sel) == 0 {
+			return undoDoneMsg{label: e.label, partial: true, err: errors.New("ninguno de esos archivos cambió desde la foto")}
+		}
 		saved := autoSave(e.snap, "antes de deshacer archivos de «"+truncate(e.label, 30)+"»")
-		files, err := e.snap.RestoreFiles(rel)
-		return undoDoneMsg{files: files, label: e.label, saved: saved, partial: true, err: err}
+		files, missing, err := e.snap.RestoreFiles(paths)
+		var commitNote string
+		if err == nil && e.commit != "" {
+			commitNote = "el commit automático " + short(e.commit) + " sigue en la rama (`/deshacer` sin argumentos lo quita entero)"
+		}
+		return undoDoneMsg{files: files, missing: missing, label: e.label, saved: saved, commitNote: commitNote, partial: true, err: err}
 	}
+}
+
+// splitPaths parte una lista de rutas respetando comillas simples/dobles y \.
+func splitPaths(s string) []string {
+	var out []string
+	var cur strings.Builder
+	var quote rune
+	esc := false
+	flush := func() {
+		if cur.Len() > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+		}
+	}
+	for _, r := range s {
+		switch {
+		case esc:
+			cur.WriteRune(r)
+			esc = false
+		case r == '\\' && quote != '\'':
+			esc = true
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == ' ' || r == '\t':
+			flush()
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	flush()
+	return out
 }
 
 func (m model) diffCmd() tea.Cmd {
@@ -405,6 +471,9 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 		b.WriteString(stDim.Render("  («" + truncate(r.label, 60) + "»)"))
 	}
 	fileList(&b, r.files)
+	if len(r.missing) > 0 {
+		b.WriteString("\n  " + stWarn.Render("Sin cambios en esta edición (omitidos): "+strings.Join(r.missing, ", ")))
+	}
 	if r.partial {
 		b.WriteString("\n  " + stDim.Render("El resto de la edición sigue ahí; `/deshacer` sin argumentos lo revierte todo."))
 	} else if len(m.undo) > 0 {

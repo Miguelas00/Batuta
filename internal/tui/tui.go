@@ -688,7 +688,7 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		}
 		m = m.startBusy("deshaciendo")
 		if arg != "" {
-			return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoFilesCmd(strings.Fields(arg)), m.spin.Tick))
+			return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoFilesCmd(arg), m.spin.Tick))
 		}
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoCmd(), m.spin.Tick))
 	case "diff":
@@ -1025,6 +1025,9 @@ func bar(u float64, n int) string {
 }
 
 func (m model) convLabel() string {
+	if len(m.conv.Turns) == 1 {
+		return "compactada"
+	}
 	n := len(m.conv.Turns) / 2
 	switch n {
 	case 0:

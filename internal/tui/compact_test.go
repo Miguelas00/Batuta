@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
 func TestHandleCompactClearsSessionsAndKeepsTarget(t *testing.T) {
@@ -15,11 +17,14 @@ func TestHandleCompactClearsSessionsAndKeepsTarget(t *testing.T) {
 	m.conv.AddExchange("arregla login", "hecho en auth.go", "claude:sonnet", "claude", "sess-1", 2000)
 	m.lastTarget = "claude:sonnet"
 
+	lim := &provider.Limits{Windows: []provider.Window{{Name: "five_hour", Utilization: 0.4}}}
 	next, _ := m.handleCompact(compactMsg{
+		convID:  m.conv.ID,
 		summary: "- Login arreglado en auth.go.\n- Pendiente: test.",
 		target:  "agy:gemini-helium-low",
 		tokens:  350,
 		before:  2,
+		limits:  lim,
 	})
 	m = next.(model)
 	if len(m.conv.Turns) != 1 {
@@ -34,41 +39,97 @@ func TestHandleCompactClearsSessionsAndKeepsTarget(t *testing.T) {
 	if !strings.Contains(m.conv.ContextFor("claude"), "Login arreglado") {
 		t.Fatalf("ContextFor sin resumen: %q", m.conv.ContextFor("claude"))
 	}
-	if m.sessionTokens != 350 {
-		t.Fatalf("sessionTokens = %d, quiero 350", m.sessionTokens)
+	if m.sessionTokens != 350 || m.calls != 1 {
+		t.Fatalf("sessionTokens=%d calls=%d, quiero 350 y 1", m.sessionTokens, m.calls)
+	}
+	if m.convLabel() != "compactada" {
+		t.Fatalf("convLabel = %q, quiero compactada", m.convLabel())
+	}
+	if m.claudeLimits != lim {
+		t.Fatal("debe actualizar m.claudeLimits")
+	}
+	// Ya compactada (1 turno): startCompact no debe lanzar ninguna llamada.
+	nm, _ := m.startCompact("/compactar")
+	if nm.(model).busy {
+		t.Fatal("no debe re-compactar una conversación ya compactada")
 	}
 }
 
-func TestPartialUndoKeepsStack(t *testing.T) {
-	dir := t.TempDir()
-	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
+func TestHandleCompactIgnoresStaleAndCanceled(t *testing.T) {
+	m := newModel(testApp(t), "dark", nil, nil)
+	m.conv.AddExchange("hola", "buenas", "agy:gemini-helium-low", "agy", "c1", 100)
+
+	// Stale convID: se ignora sin tocar m.conv.
+	next, _ := m.handleCompact(compactMsg{convID: "otra-conv", summary: "resumen ajeno", tokens: 50, before: 2})
+	m = next.(model)
+	if len(m.conv.Turns) != 2 || m.calls != 0 {
+		t.Fatalf("compactMsg obsoleto modificó la conversación: turns=%d calls=%d", len(m.conv.Turns), m.calls)
+	}
+	// Cancelado: no toca m.conv.
+	next, _ = m.handleCompact(compactMsg{convID: m.conv.ID, err: context.Canceled})
+	m = next.(model)
+	if len(m.conv.Turns) != 2 {
+		t.Fatalf("cancelado no debe tocar turns: %d", len(m.conv.Turns))
+	}
+	// Sin lastTarget previo: usa r.target para evitar "Asistente ()".
+	m.lastTarget = ""
+	next, _ = m.handleCompact(compactMsg{convID: m.conv.ID, summary: "resumen", target: "agy:gemini-helium-low", tokens: 100, before: 2})
+	m = next.(model)
+	if m.conv.LastTarget() != "agy:gemini-helium-low" {
+		t.Fatalf("LastTarget = %q, quiero agy:gemini-helium-low", m.conv.LastTarget())
+	}
+}
+
+func TestPartialUndoSpacesSymlinkAndAutocommit(t *testing.T) {
+	base := t.TempDir()
+	realDir := filepath.Join(base, "real")
+	sub := filepath.Join(realDir, "sub")
+	os.MkdirAll(sub, 0o755)
+	if err := exec.Command("git", "-C", realDir, "init", "-q").Run(); err != nil {
 		t.Skip("sin git")
 	}
-	os.WriteFile(filepath.Join(dir, "a.go"), []byte("v1\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "b.go"), []byte("v1\n"), 0o644)
-	snap, err := gitsafe.Take(dir)
+	os.WriteFile(filepath.Join(sub, "mi archivo.go"), []byte("v1\n"), 0o644)
+	os.WriteFile(filepath.Join(sub, "b.go"), []byte("v1\n"), 0o644)
+	snap, err := gitsafe.Take(realDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(dir, "a.go"), []byte("v2\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "b.go"), []byte("v2\n"), 0o644)
+	os.WriteFile(filepath.Join(sub, "mi archivo.go"), []byte("v2\n"), 0o644)
+	os.WriteFile(filepath.Join(sub, "b.go"), []byte("v2\n"), 0o644)
 
+	linkDir := filepath.Join(base, "enlace")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Skip(err)
+	}
 	a := testApp(t)
-	a.WorkDir = dir
+	a.WorkDir = filepath.Join(linkDir, "sub")
 	m := newModel(a, "dark", nil, nil)
-	m.undo = []undoEntry{{snap: snap, label: "edición"}}
+	m.undo = []undoEntry{{snap: snap, label: "edición", commit: "abcdef123456"}}
 
-	msg := m.undoFilesCmd([]string{"a.go"})()
-	next, _ := m.handleUndoDone(msg.(undoDoneMsg))
+	// Typo: no debe crear foto automática.
+	bad := m.undoFilesCmd("noexiste.go")().(undoDoneMsg)
+	if bad.err == nil || bad.saved != "" {
+		t.Fatalf("typo debía fallar sin crear autoSave: %+v", bad)
+	}
+
+	// Archivo con espacios desde subcarpeta bajo symlink + autocommit presente.
+	msg := m.undoFilesCmd("mi archivo.go")().(undoDoneMsg)
+	if msg.err != nil {
+		t.Fatalf("deshacer parcial con espacios/symlink falló: %v", msg.err)
+	}
+	if !strings.Contains(msg.commitNote, "abcdef1") {
+		t.Fatalf("debe avisar de que el commit sigue en la rama: %q", msg.commitNote)
+	}
+	next, _ := m.handleUndoDone(msg)
 	m = next.(model)
 
 	if len(m.undo) != 1 {
 		t.Fatalf("deshacer parcial no debe vaciar la pila: %d", len(m.undo))
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "a.go")); string(b) != "v1\n" {
-		t.Fatalf("a.go debería haberse restaurado: %q", b)
+	if b, _ := os.ReadFile(filepath.Join(sub, "mi archivo.go")); string(b) != "v1\n" {
+		t.Fatalf("mi archivo.go debería haberse restaurado: %q", b)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "b.go")); string(b) != "v2\n" {
+	if b, _ := os.ReadFile(filepath.Join(sub, "b.go")); string(b) != "v2\n" {
 		t.Fatalf("b.go no debería tocarse: %q", b)
 	}
 }

@@ -86,6 +86,11 @@ func TestCompactAndTranscript(t *testing.T) {
 	if !strings.Contains(tr, "primera pregunta") || !strings.Contains(tr, "segunda respuesta") {
 		t.Fatalf("transcript incompleto: %q", tr)
 	}
+	// Truncado en Transcript cuando supera maxChars.
+	short := c.Transcript(40)
+	if !strings.Contains(short, "más antiguos omitidos") {
+		t.Fatalf("debería indicar mensajes omitidos: %q", short)
+	}
 	c.Compact("- Decisión: usar Go.\n- Pendiente: tests.", "claude:sonnet", 400)
 	if len(c.Turns) != 1 {
 		t.Fatalf("tras compactar debe quedar 1 turno, tengo %d", len(c.Turns))

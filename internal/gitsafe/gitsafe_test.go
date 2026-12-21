@@ -193,31 +193,59 @@ func TestRestoreFileBecameDir(t *testing.T) {
 
 func TestRestoreFiles(t *testing.T) {
 	dir := repo(t)
+	write(t, filepath.Join(dir, "con espacio.txt"), "orig\n")
 	snap, err := Take(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(dir, "a.txt"), "cambiado\n")
-	write(t, filepath.Join(dir, "b.txt"), "también cambiado\n")
+	os.Remove(filepath.Join(dir, "b.txt")) // borrado ('D')
+	write(t, filepath.Join(dir, "con espacio.txt"), "editado\n")
 	write(t, filepath.Join(dir, "nuevo.txt"), "hola\n")
 
-	touched, err := snap.RestoreFiles([]string{"a.txt", "nuevo.txt"})
+	touched, missing, err := snap.RestoreFiles([]string{"a.txt", "b.txt", "con espacio.txt", "nuevo.txt", "typo.txt"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(touched) != 2 {
+	if len(touched) != 4 {
 		t.Fatalf("touched = %v", touched)
+	}
+	if len(missing) != 1 || missing[0] != "typo.txt" {
+		t.Fatalf("missing = %v, quiero [typo.txt]", missing)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "uno\ndos\n" {
 		t.Fatalf("a.txt no restaurado: %q", b)
 	}
+	if _, err := os.Stat(filepath.Join(dir, "b.txt")); err != nil {
+		t.Fatal("b.txt borrado debería recuperarse")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "con espacio.txt")); string(b) != "orig\n" {
+		t.Fatalf("con espacio.txt no restaurado: %q", b)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "nuevo.txt")); !os.IsNotExist(err) {
 		t.Fatal("nuevo.txt debía borrarse")
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "b.txt")); string(b) != "también cambiado\n" {
-		t.Fatalf("b.txt no debía tocarse: %q", b)
-	}
-	if _, err := snap.RestoreFiles([]string{"noexiste.txt"}); err == nil {
+	if _, _, err := snap.RestoreFiles([]string{"noexiste.txt"}); err == nil {
 		t.Fatal("debería fallar si ninguno de los archivos cambió")
+	}
+}
+
+func TestRestoreFilesFileBecameDir(t *testing.T) {
+	dir := repo(t)
+	snap, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(dir, "a.txt"))
+	write(t, filepath.Join(dir, "a.txt", "x"), "nuevo\n")
+	write(t, filepath.Join(dir, "b.txt"), "se queda\n")
+	if _, _, err := snap.RestoreFiles([]string{"a.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "uno\ndos\n" {
+		t.Fatalf("a.txt = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "b.txt")); string(b) != "se queda\n" {
+		t.Fatalf("b.txt no debía tocarse: %q", b)
 	}
 }

@@ -196,28 +196,67 @@ func (s Snapshot) Restore() ([]string, error) {
 
 // RestoreFiles devuelve solo los archivos indicados (rutas relativas a la raíz
 // del repo) al estado de la foto, dejando el resto del proyecto como está.
-func (s Snapshot) RestoreFiles(only []string) ([]string, error) {
+// Devuelve las rutas restauradas y las que no habían cambiado (missing).
+func (s Snapshot) RestoreFiles(only []string) (restored, missing []string, err error) {
 	changes, err := s.Changes()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	want := make(map[string]bool, len(only))
-	for _, p := range only {
-		p = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(p)), "./")
-		if p != "" && p != "." {
-			want[p] = true
-		}
-	}
-	var selected []Change
-	for _, c := range changes {
-		if want[filepath.ToSlash(c.Path)] {
-			selected = append(selected, c)
-		}
-	}
+	selected, missing := SelectChanges(changes, only)
 	if len(selected) == 0 {
-		return nil, fmt.Errorf("ninguno de esos archivos cambió desde la foto")
+		return nil, missing, fmt.Errorf("ninguno de esos archivos cambió desde la foto")
 	}
-	return restoreChanges(s.Root, s.Tree, selected)
+	restored, err = restoreChanges(s.Root, s.Tree, selected)
+	return restored, missing, err
+}
+
+// SelectChanges filtra changes por las rutas pedidas (normalizadas a slash) y
+// devuelve los cambios que encajan y las rutas que no estaban en changes.
+// Si un archivo pedido se convirtió en carpeta (a → a/x), incluye también los
+// archivos nuevos dentro de esa carpeta para que `git restore` pueda recuperarlo.
+func SelectChanges(changes []Change, only []string) (selected []Change, missing []string) {
+	byPath := make(map[string]Change, len(changes))
+	for _, c := range changes {
+		byPath[filepath.ToSlash(c.Path)] = c
+	}
+	seen := map[string]bool{}
+	wantDir := map[string]bool{}
+	for _, raw := range only {
+		p := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(raw)), "./")
+		if p == "" || p == "." {
+			continue
+		}
+		if c, ok := byPath[p]; ok {
+			if !seen[p] {
+				seen[p] = true
+				selected = append(selected, c)
+				if c.Status != 'A' {
+					wantDir[p+"/"] = true
+				}
+			}
+		} else {
+			missing = append(missing, raw)
+		}
+	}
+	if len(wantDir) > 0 {
+		for _, c := range changes {
+			if c.Status != 'A' {
+				continue
+			}
+			cp := filepath.ToSlash(c.Path)
+			if seen[cp] {
+				continue
+			}
+			for pref := range wantDir {
+				if strings.HasPrefix(cp, pref) {
+					seen[cp] = true
+					selected = append(selected, c)
+					break
+				}
+			}
+		}
+	}
+	return selected, missing
 }
 
 func restoreChanges(root, tree string, changes []Change) ([]string, error) {
