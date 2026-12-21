@@ -53,8 +53,8 @@
 
 ### B. Calidad y robustez
 - [ ] Endurecer más frente a repos ajenos (segunda auditoría, fuera de v0.3.2): leer `.batuta/` una sola vez tras aprobarlo y escribir `.batuta/runs` con `os.OpenRoot` (TOCTOU); bloqueo entre dos terminales en `quota.json`/`trusted.json` (`flock`); enseñar el prompt de los pasos que editan antes de aprobar un plan.
-- [ ] Tests de la TUI para el flujo editar → informe → autocorrección (hoy cubiertos gitsafe/verify/router/config; la parte de TUI se probó a mano con tmux).
-- [ ] Tests de integración con una CLI falsa (`claude`/`agy` simulados) para el bucle de autocorrección.
+- [x] Tests de la TUI para el flujo editar → informe → autocorrección (con la CLI falsa, 2026-12-21).
+- [x] Tests de principio a fin con una CLI falsa (`claude`/`agy` simulados): editar, verificar, corregir, deshacer, fallback, planes con caché y proyectos sin aprobar (2026-12-21).
 - [x] Texto real de «cuota agotada» de agy (2026-12-19: código 3, «Individual quota reached… Resets in 9h36m»): salta a la siguiente IA y usa esa hora.
 - [ ] Texto real de «cuota agotada» de Claude Code (sigue siendo una suposición; Batuta para al 95 % antes de verlo).
 - [ ] Sesión de `agy` caducada → mensaje guiado (hoy cae a otra IA).

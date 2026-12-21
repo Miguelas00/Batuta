@@ -270,7 +270,7 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.3.2** (2026-12-20, 6 plataformas + `checksums.txt`; v0.3.0 y v0.3.1 borradas). Repo
+- **Release actual: v0.3.3** (2026-12-20, 6 plataformas + `checksums.txt`; v0.3.2 sigue publicada, v0.3.0 y v0.3.1 borradas). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
   `v*` sin que el usuario lo pida.**
@@ -337,6 +337,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-21** — **Tests con CLI falsa** (`test/cli-falsa`): el binario de los tests hace de `claude` y `agy`
+  (`internal/tui/fakecli_test.go`, en Go: vale para Linux, macOS y Windows). Sigue un guion por test, apunta los argumentos
+  y contesta con el JSON real, también `auth status` y `models`. `drive()` ejecuta la TUI de verdad (tareas, verificación,
+  autocorrección, `/deshacer`). Casos: editar → falla → corregir en la misma sesión → `/deshacer`; fallback por cuota y
+  parada con otros errores; plan de dos pasos con caché; proyecto sin aprobar. Comprueba los permisos (agy sin comandos,
+  Claude sin terminal, `--setting-sources user`). Encontró un fallo real: relanzar un plan en el mismo segundo fallaba
+  («file exists» en `.batuta/runs`); arreglado con sufijo `-2`, `-3`…
 - **2026-12-20** — **Tercera auditoría** (`fix/auditoria-3`): `claude auth status` y `agy models` en una carpeta propia 0700
   (no en `/tmp` compartido); `inside()` resuelve enlaces (repo/ext → /etc ya no abre /etc); la caché usa el prompt original
   (`CachePrompt`) cuando los adjuntos van copiados; `ExecLines` da el motivo real con líneas enormes; `/revisar` saca la

@@ -272,6 +272,17 @@ func runDir(workDir, name string) (string, error) {
 			return "", fmt.Errorf("%s es un enlace simbólico o no es una carpeta: no escribo ahí", cur)
 		}
 	}
-	dir := filepath.Join(cur, name)
-	return dir, os.Mkdir(dir, 0o700)
+	// El nombre lleva la hora al segundo: relanzar el mismo plan en el mismo
+	// segundo no debe fallar, se añade -2, -3…
+	for i := 1; i <= 100; i++ {
+		dir := filepath.Join(cur, name)
+		if i > 1 {
+			dir = fmt.Sprintf("%s-%d", dir, i)
+		}
+		err := os.Mkdir(dir, 0o700)
+		if !os.IsExist(err) {
+			return dir, err
+		}
+	}
+	return "", fmt.Errorf("demasiadas ejecuciones con el nombre %s", name)
 }
