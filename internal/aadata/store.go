@@ -59,7 +59,7 @@ func (d Data) due(now time.Time) bool {
 
 // ForConfig pasa los datos al formato de config.
 func (d Data) ForConfig() config.ModelData {
-	out := config.ModelData{Date: d.Checked.Format("2006-01-02"), IndexVersion: d.IndexVersion,
+	out := config.ModelData{Date: d.Checked.Format("2006-01-02"),
 		Models: map[string]config.ModelInfo{}, Claude: d.Claude}
 	for k, s := range d.Models {
 		out.Models[k] = config.ModelInfo{Index: s.Index, TokS: s.TokS}

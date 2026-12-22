@@ -863,7 +863,11 @@ func modelsText(a *app.App) string {
 			fmt.Fprintf(&b, "    %s %s%s\n", pad(id, 32), stDim.Render(mo.Name), note)
 		}
 	}
-	b.WriteString(stDim.Render("  IA = Intelligence Index de Artificial Analysis (" + config.DataDate() + ", docs/modelos.md)\n"))
+	if d := config.DataDate(); d != "" {
+		b.WriteString(stDim.Render("  IA = Intelligence Index, tok/s = velocidad. Fuente: Artificial Analysis (artificialanalysis.ai), "+d) + "\n")
+	} else {
+		b.WriteString(stDim.Render("  Para ver puntuaciones: batuta modelos clave (clave gratuita de Artificial Analysis).") + "\n")
+	}
 	b.WriteString(stDim.Render("  Escribe /usar o @ para elegir una con el menú."))
 	return b.String()
 }

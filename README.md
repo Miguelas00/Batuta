@@ -66,7 +66,7 @@ ni pasa los tests tras editar (ver [Seguridad](#seguridad)).
 - Para elegir tú: `@claude`, `@claude:opus` o `@agy:gemini-4-neon-high` al principio del mensaje.
 - Claude usa alias (`opus`, `sonnet`, `haiku`), que siempre apuntan a su último modelo. Si agy saca un modelo nuevo o
   retira uno que usan tus reglas, Batuta te avisa al abrirse, pero nunca cambia las reglas solo.
-- Inteligencia y velocidad de cada modelo (Artificial Analysis) y por qué el reparto es así: [docs/modelos.md](docs/modelos.md).
+- Para qué se usa cada modelo y por qué el reparto es así: [docs/modelos.md](docs/modelos.md).
 
 ## Uso
 
@@ -199,7 +199,7 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
 
 - [ROADMAP.md](ROADMAP.md): qué está hecho y por dónde seguir.
 - [CONTEXT_IA.md](CONTEXT_IA.md): decisiones, datos verificados de las CLIs y bitácora.
-- [docs/modelos.md](docs/modelos.md): inteligencia y velocidad de cada modelo, y pruebas del reparto.
+- [docs/modelos.md](docs/modelos.md): para qué se usa cada modelo, pruebas del reparto y puntuaciones en los menús.
 - [docs/flujos.md](docs/flujos.md): cómo crear flujos propios.
 - [PLAN.md](PLAN.md): el plan original por fases (histórico).
 

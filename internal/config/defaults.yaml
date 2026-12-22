@@ -26,7 +26,7 @@
 #   agy:gemini-4-carbon-{low,medium,high}         (razona bien pero más lento y gasta más que Neon)
 #   agy:gemini-helium-{low,medium,high,xhigh}     (rápido: uso diario; xhigh, último recurso de Claude)
 #   agy:gemini-4-hydrogen-{low,medium,high,xhigh} (muy rápido: plan B de Helium)
-# Inteligencia y velocidad de cada uno: docs/modelos.md (Artificial Analysis).
+# Para qué se usa cada uno y por qué: docs/modelos.md.
 # Cuotas de agy (visto el 2026-12-19): Neon, Carbon e Hydrogen comparten una
 # («Gemini 4») y Helium tiene otra. Por eso detrás de Neon va Helium: si se
 # agota Gemini 4, Helium sigue funcionando.

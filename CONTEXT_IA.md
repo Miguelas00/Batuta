@@ -140,7 +140,7 @@ internal/repomap/              mapa del proyecto (archivos y funciones públicas
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
 internal/aadata/                puntuaciones de Artificial Analysis (API gratuita, semanal, solo en local)
-docs/modelos.md                 inteligencia y velocidad de cada modelo (Artificial Analysis) y pruebas del reparto
+docs/modelos.md                 para qué se usa cada modelo, pruebas del reparto y puntuaciones en los menús (sin cifras de AA)
 PLAN.md                         plan de ataque por fases
 CONTEXT_IA.md                   ESTE archivo
 CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean solos
@@ -271,7 +271,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.4.1** (2026-12-22, 6 plataformas + `checksums.txt`; flujo `programar` nuevo con verificación; la v0.4.0
+- **Release actual: v0.4.2** (2026-12-22, 6 plataformas + `checksums.txt`; puntuaciones de modelos con clave propia y sin
+  cifras de Artificial Analysis en el binario; la v0.4.1, con el flujo `programar` nuevo, la v0.4.0
   trajo los tests con CLI falsa, `/deshacer [archivo…]` y `/compactar`; v0.4.0, v0.3.3 y v0.3.2 siguen publicadas, v0.3.0 y
   v0.3.1 borradas). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
@@ -346,6 +347,12 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Release v0.4.2** con las PR #41 y #44 (puntuaciones solo en local y sin cifras en el repo).
+- **2026-12-22** — **Fuera las cifras de Artificial Analysis** (`fix/quitar-cifras-aa`): se quitan la tabla de respaldo de
+  `modelinfo.go` y las de `docs/modelos.md`, porque sus condiciones no permiten publicarlas (ni en el repo ni dentro del
+  binario). Sin datos descargados, los menús ordenan por familia y esfuerzo (también los Claude de agy) y no enseñan
+  puntuaciones; con `batuta modelos clave`, igual que antes. **No volver a añadir cifras suyas al repo.** Siguen en el
+  historial de git y en las releases ya publicadas.
 - **2026-12-22** — **Release v0.4.1** con el flujo `programar` nuevo (PR #42). A vigilar al usarlo (no tocar sin datos):
   la revisión no recibe el diff (lee los archivos), e implementar con Helium High puede quedarse corto en cambios
   complejos (se puede cambiar a Neon High o Sonnet en la aprobación).
@@ -456,7 +463,7 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 - **2026-12-19** — **Fase 3 del plan** (`feat/tabla-modelos`): `docs/modelos.md` con el Intelligence Index v5.1 de
   Artificial Analysis y la documentación de Antigravity (copiado a mano: sus términos prohíben leerlo con programas).
   `internal/config/modelinfo.go`: los menús, `/modelos` y `batuta providers` ordenan por inteligencia y muestran
-  «IA 57 · 121 tok/s» (Claude, con su rango, porque Batuta no le pasa `--effort`). Prueba real: Neon High hizo lo mismo
+  la puntuación y los tok/s (Claude, con su rango, porque Batuta no le pasa `--effort`). Prueba real: Neon High hizo lo mismo
   que Carbon High con la mitad de tokens y tiempo → **plan B de Opus = Neon High, luego Helium XHigh**. **Fallo
   encontrado**: agy sin cuota sale con código 3 y Batuta no lo reconocía (se paraba en vez de pasar a la siguiente IA).
   Arreglado: `IsQuotaMessage`, el cooldown sale del «Resets in…» del mensaje y la cuota de agy se apunta por grupo

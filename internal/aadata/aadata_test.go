@@ -55,7 +55,7 @@ func TestRefresh(t *testing.T) {
 			t.Errorf("no debería estar %s", k)
 		}
 	}
-	if c := d.ForConfig(); c.Date != "2027-01-04" || c.IndexVersion != "5.1" || c.Models["neon-xhigh"].Index != 71 {
+	if c := d.ForConfig(); c.Date != "2027-01-04" || c.Models["neon-xhigh"].Index != 71 {
 		t.Errorf("ForConfig: %+v", c)
 	}
 	if st, _ := os.Stat(dataPath(dir)); st.Mode().Perm() != 0o600 || st.Size() > 4096 {

@@ -296,7 +296,7 @@ func (a *App) Targets() []config.Target {
 		add(t)
 	}
 	// Por proveedor y, dentro de cada uno, de más a menos inteligente
-	// (Intelligence Index de Artificial Analysis; ver docs/modelos.md).
+	// (config.ModelRank; ver docs/modelos.md).
 	slices.SortStableFunc(out, func(x, y config.Target) int {
 		if c := slices.Index(ProviderOrder, x.Provider) - slices.Index(ProviderOrder, y.Provider); c != 0 {
 			return c
