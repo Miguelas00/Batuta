@@ -49,8 +49,11 @@ var blockedEnv = map[string]bool{
 // isBlockedEnv decide si una variable de entorno no debe llegar a las CLIs.
 func isBlockedEnv(name string) bool {
 	up := strings.ToUpper(name)
-	return blockedEnv[up] || strings.HasSuffix(up, "_API_KEY")
+	return blockedEnv[up] || strings.HasSuffix(up, "_API_KEY") || strings.HasPrefix(up, "CLAUDE_CODE_USE_")
 }
+
+// IsPaidEnv dice si una variable haría que una CLI usara una API de pago.
+func IsPaidEnv(name string) bool { return isBlockedEnv(name) }
 
 // SafeEnv devuelve el entorno actual sin variables de APIs de pago.
 func SafeEnv() []string {

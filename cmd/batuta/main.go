@@ -44,7 +44,7 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	var code int
@@ -444,7 +444,7 @@ func cmdQuota(args []string) int {
 		return 0
 	}
 	for _, s := range st {
-		fmt.Printf("✗ %-30s sin cuota hasta las %s\n", s.Key, s.Until.Local().Format("15:04"))
+		fmt.Printf("✗ %-30s sin cuota (vuelve %s)\n", s.Key, usage.ResetLabel(s.Until, time.Now()))
 	}
 	fmt.Println("\n(batuta quota reset [clave] para quitar la marca · batuta quota mark <destino> [5h] para añadir una)")
 	return 0
@@ -613,6 +613,11 @@ func cmdTrust(args []string) int {
 			fmt.Println("  " + trust.SanitizeDisplay(c.Label))
 		}
 		fmt.Println()
+	}
+	for _, f := range []string{filepath.Join(".claude", "settings.json"), filepath.Join(".claude", "settings.local.json"), ".mcp.json"} {
+		if _, err := os.Lstat(filepath.Join(wd, f)); err == nil {
+			fmt.Println(yellow("⚠ Claude cargará también " + f + ", que puede ejecutar comandos (hooks, servidores): revísalo antes de aprobar."))
+		}
 	}
 	if len(files) == 0 {
 		fmt.Println("Este proyecto no tiene .batuta/ (ni config.yaml ni flujos).")

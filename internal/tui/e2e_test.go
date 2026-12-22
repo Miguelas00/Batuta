@@ -156,7 +156,7 @@ func TestE2EFallbackOnQuota(t *testing.T) {
 		t.Fatal("Helium debía quedar marcado sin cuota")
 	}
 	cs := calls(t, log)
-	if len(cs) != 2 || !argsHave(cs[1].Args, "--disallowedTools", "Bash") {
+	if len(cs) != 2 || !argsHave(cs[1].Args, "--disallowedTools", "Bash,PowerShell,Monitor") {
 		t.Fatalf("Claude nunca lleva terminal: %+v", cs)
 	}
 }
@@ -231,7 +231,7 @@ func TestE2EUntrustedProject(t *testing.T) {
 	if len(cs) != 1 {
 		t.Fatalf("sin aprobar no se verifica, así que tampoco hay corrección: %d llamadas", len(cs))
 	}
-	for _, want := range [][]string{{"--setting-sources", "user"}, {"--strict-mcp-config"}, {"--disallowedTools", "Bash"}, {"--permission-mode", "acceptEdits"}} {
+	for _, want := range [][]string{{"--setting-sources", "user"}, {"--strict-mcp-config"}, {"--disallowedTools", "Bash,PowerShell,Monitor"}, {"--permission-mode", "acceptEdits"}} {
 		if !argsHave(cs[0].Args, want...) {
 			t.Fatalf("a Claude le falta %v: %v", want, cs[0].Args)
 		}
@@ -326,7 +326,7 @@ func TestE2EProgramarFlowStopsWhenStillFailing(t *testing.T) {
 	if !argsHave(son.Args, "--model", "sonnet") && !argsHave(son.Args, "--model=sonnet") {
 		t.Fatalf("el último intento debe ir a Sonnet: %v", son.Args)
 	}
-	if !argsHave(son.Args, "--disallowedTools", "Bash") || !strings.Contains(son.Prompt, "documenta la suma") {
+	if !argsHave(son.Args, "--disallowedTools", "Bash,PowerShell,Monitor") || !strings.Contains(son.Prompt, "documenta la suma") {
 		t.Fatalf("Sonnet sin terminal y con la petición original: %v", son.Args)
 	}
 	if len(m.undo) != 1 {

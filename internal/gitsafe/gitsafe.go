@@ -36,7 +36,8 @@ type Snapshot struct {
 }
 
 func git(dir string, env []string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	// Sin fsmonitor: es un programa que elige la configuración del repositorio.
+	cmd := exec.Command("git", append([]string{"-c", "core.fsmonitor=false"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var out, errb bytes.Buffer
@@ -75,7 +76,7 @@ func Take(dir string) (Snapshot, error) {
 	defer os.RemoveAll(tmp)
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
 	_, _ = git(root, env, "read-tree", "HEAD") // sin commits todavía: se ignora el error
-	if _, err := git(root, env, "add", "-A", "--", ".", ":(exclude).batuta/runs"); err != nil {
+	if _, err := git(root, env, "add", "-A", "--", ".", ":(exclude,glob)**/.batuta/runs/**"); err != nil {
 		return Snapshot{}, err
 	}
 	tree, err := git(root, env, "write-tree")
@@ -118,7 +119,7 @@ func (s Snapshot) ChangesTo(now Snapshot) ([]Change, error) {
 		return nil, nil
 	}
 	// -z: rutas tal cual, sin comillas ni escapes octales (práctica.md, "a b").
-	names, err := git(s.Root, nil, "diff", "--no-renames", "--name-status", "-z", s.Tree, now.Tree)
+	names, err := git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z", s.Tree, now.Tree)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +134,7 @@ func (s Snapshot) ChangesTo(now Snapshot) ([]Change, error) {
 		idx[p] = len(out)
 		out = append(out, Change{Status: st[0], Path: p})
 	}
-	nums, err := git(s.Root, nil, "diff", "--no-renames", "--numstat", "-z", s.Tree, now.Tree)
+	nums, err := git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z", s.Tree, now.Tree)
 	if err == nil {
 		for _, l := range strings.Split(nums, "\x00") {
 			f := strings.SplitN(strings.TrimLeft(l, "\n"), "\t", 3)
@@ -158,7 +159,7 @@ func (s Snapshot) DiffWithout(exclude []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	args := []string{"diff", "--no-renames", "--color=never", s.Tree, now.Tree, "--", "."}
+	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, now.Tree, "--", "."}
 	for _, p := range exclude {
 		args = append(args, ":(exclude,literal)"+p)
 	}
@@ -171,7 +172,7 @@ func (s Snapshot) Diff() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return git(s.Root, nil, "diff", "--no-renames", "--color=never", s.Tree, now.Tree)
+	return git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, now.Tree)
 }
 
 // DiffPaths es el diff entre la foto y to, solo de las rutas de cs (lo que
@@ -180,7 +181,7 @@ func (s Snapshot) DiffPaths(to Snapshot, cs []Change) (string, error) {
 	if len(cs) == 0 {
 		return "", nil
 	}
-	args := append([]string{"--literal-pathspecs", "diff", "--no-renames", "--color=never", s.Tree, to.Tree, "--"}, paths(cs)...)
+	args := append([]string{"--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, to.Tree, "--"}, paths(cs)...)
 	return git(s.Root, nil, args...)
 }
 

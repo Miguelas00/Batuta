@@ -8,16 +8,19 @@ package verify
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // Check es un comando de verificación.
@@ -191,11 +194,11 @@ func pythonChecks(dir string, trusted bool) []Check {
 			return []Check{c}
 		}
 	}
-	py := "python"
+	py := pythonBin()
 	if !trusted && hasVenv(dir) {
 		// Con python global faltarían las dependencias del .venv: daría un fallo
 		// falso que la IA intentaría "arreglar". Mejor no verificar y decirlo.
-		cmd := append([]string{"python"}, tests...)
+		cmd := append([]string{py}, tests...)
 		return []Check{{Label: strings.Join(cmd, " "), Cmd: cmd,
 			Blocked: "usa un .venv propio; apruébalo con `batuta confiar`"}}
 	}
@@ -218,7 +221,7 @@ func pythonChecks(dir string, trusted bool) []Check {
 	}
 	cmd := append([]string{py}, tests...)
 	c := Check{Label: strings.Join(cmd, " "), Cmd: cmd}
-	if py != "python" { // absoluta: exec no resuelve rutas relativas contra cmd.Dir (monorepos)
+	if strings.ContainsRune(py, filepath.Separator) { // absoluta: exec no resuelve rutas relativas contra cmd.Dir (monorepos)
 		abs, err := filepath.Abs(filepath.Join(dir, py))
 		if err != nil {
 			abs = filepath.Join(dir, py)
@@ -226,6 +229,16 @@ func pythonChecks(dir string, trusted bool) []Check {
 		c.Cmd = append([]string{abs}, tests...)
 	}
 	return []Check{c}
+}
+
+// pythonBin: «python» o, si no existe (Debian, macOS), «python3».
+func pythonBin() string {
+	if _, err := exec.LookPath("python"); err != nil {
+		if _, err := exec.LookPath("python3"); err == nil {
+			return "python3"
+		}
+	}
+	return "python"
 }
 
 // usesPytest: el proyecto usa pytest (configuración propia o lo declara como dependencia).
@@ -305,14 +318,20 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 		cmd.Dir = filepath.Join(dir, c.Dir)
 		buf := &tailBuffer{max: maxOutputTail}
 		cmd.Stdout, cmd.Stderr = buf, buf
-		err := cmd.Run()
+		err := provider.RunTree(cmd)
 		timedOut := cctx.Err() == context.DeadlineExceeded
 		cancel()
+		if ctx.Err() == nil && !timedOut {
+			if why := notAFailure(c, err, buf.String()); why != "" {
+				res.Skipped = append(res.Skipped, c.Label+" ("+why+")")
+				continue
+			}
+		}
 		res.Ran++
 		res.Label = c.Label
 		if err != nil {
 			res.OK = false
-			res.Output = Tail(buf.String(), 6000)
+			res.Output = Tail(safetext.Clean(buf.String()), 6000)
 			if timedOut {
 				res.Output = fmt.Sprintf("(se agotó el tiempo: %s)\n%s", timeout, res.Output)
 			} else if ctx.Err() != nil {
@@ -323,6 +342,30 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 	}
 	res.Duration = time.Since(start)
 	return res
+}
+
+// notAFailure: el comando no pudo comprobar nada (no está instalado o no hay
+// tests). No es un error del código: la IA gastaría intentos «arreglándolo».
+func notAFailure(c Check, err error, out string) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+		return "no encuentro `" + filepath.Base(c.Cmd[0]) + "`: ¿está instalado?"
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return ""
+	}
+	if i := slices.Index(c.Cmd, "-m"); i >= 0 && i+1 < len(c.Cmd) {
+		switch mod := c.Cmd[i+1]; {
+		case (mod == "pytest" || mod == "unittest") && exit.ExitCode() == 5: // código propio de «no hay tests»
+			return "el proyecto no tiene tests"
+		case mod == "pytest" && strings.Contains(out, "No module named pytest"):
+			return "pytest no está instalado"
+		}
+	}
+	return ""
 }
 
 // maxOutputTail: cuánto se guarda de la salida de una comprobación. Un test en

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -52,7 +53,10 @@ func parseCommand(input string) (name, arg string, ok bool) {
 	if !strings.HasPrefix(input, "/") || len(input) < 2 {
 		return "", "", false
 	}
-	name, arg, _ = strings.Cut(input[1:], " ")
+	name = input[1:]
+	if i := strings.IndexFunc(name, unicode.IsSpace); i >= 0 { // también un salto de línea
+		name, arg = name[:i], name[i:]
+	}
 	return strings.ToLower(name), strings.TrimSpace(arg), true
 }
 

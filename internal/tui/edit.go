@@ -14,6 +14,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
@@ -73,6 +74,40 @@ func checksForChanges(checks []verify.Check, root, workDir string, cs []gitsafe.
 		}
 	}
 	return verify.ForChanges(checks, paths)
+}
+
+// partialEditMsg: lo que dejó a medias una edición cancelada o fallida.
+type partialEditMsg struct {
+	snap    gitsafe.Snapshot
+	changes []gitsafe.Change
+	err     error
+}
+
+// checkPartialEdits mira si una edición que no terminó llegó a tocar archivos,
+// para que /deshacer también la revierta.
+func (m model) checkPartialEdits(snap gitsafe.Snapshot, printed tea.Cmd) (tea.Model, tea.Cmd) {
+	m = m.startBusy("comprobando cambios")
+	work := func() tea.Msg {
+		cs, err := snap.Changes()
+		return partialEditMsg{snap: snap, changes: cs, err: err}
+	}
+	return m, tea.Sequence(printed, tea.Batch(work, m.spin.Tick))
+}
+
+func (m model) handlePartialEdit(r partialEditMsg) (tea.Model, tea.Cmd) {
+	m = m.idle()
+	if r.err != nil {
+		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + r.err.Error())))
+	}
+	if len(r.changes) == 0 {
+		return m, nil
+	}
+	m = m.pushUndo(r.snap, len(r.changes), m.lastPrompt)
+	var b strings.Builder
+	b.WriteString("  " + stWarn.Render("⚠ La edición quedó a medias y sin verificar.") + "\n")
+	formatChanges(&b, r.changes)
+	b.WriteString("  " + stDim.Render("/diff para ver el detalle · /deshacer para volver atrás"))
+	return m, tea.Println(m.wrap(b.String()))
 }
 
 type verifyOnlyMsg struct {
@@ -478,7 +513,7 @@ func fileList(b *strings.Builder, files []string) {
 			b.WriteString("\n    " + stDim.Render(fmt.Sprintf("… y %d más", len(files)-8)))
 			return
 		}
-		b.WriteString("\n    " + f)
+		b.WriteString("\n    " + safetext.Clean(f))
 	}
 }
 
@@ -531,7 +566,7 @@ func (m model) handleDiff(r diffMsg) (tea.Model, tea.Cmd) {
 	if strings.TrimSpace(r.text) == "" {
 		return m, tea.Println(m.wrap(stDim.Render("  Sin cambios desde la última edición.")))
 	}
-	lines := strings.Split(strings.TrimRight(r.text, "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(safetext.Clean(r.text), "\n"), "\n")
 	var b strings.Builder
 	for i, l := range lines {
 		if i == diffMaxLines {
@@ -609,7 +644,7 @@ func formatChanges(b *strings.Builder, cs []gitsafe.Change) {
 			fmt.Fprintf(b, "    %s\n", stDim.Render(fmt.Sprintf("… y %d más", len(cs)-8)))
 			break
 		}
-		fmt.Fprintf(b, "    %s %s %s\n", statusMark(c.Status), c.Path, stDim.Render(fmt.Sprintf("+%d −%d", c.Added, c.Deleted)))
+		fmt.Fprintf(b, "    %s %s %s\n", statusMark(c.Status), safetext.Clean(c.Path), stDim.Render(fmt.Sprintf("+%d −%d", c.Added, c.Deleted)))
 	}
 }
 

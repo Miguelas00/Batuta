@@ -2,6 +2,7 @@ package cache
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -110,5 +111,28 @@ func TestKeyUsesCachePrompt(t *testing.T) {
 	b := Key(tg, provider.Request{Prompt: "lee /tmp/batuta-adjuntos-2/0/a.txt", CachePrompt: "lee /home/x/a.txt"})
 	if a != b {
 		t.Fatal("las rutas temporales no deben cambiar la clave")
+	}
+}
+
+// Un paso que lee el proyecto no reutiliza la respuesta si el código cambió.
+func TestKeyDependsOnProject(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = dir
+	if err := cmd.Run(); err != nil {
+		t.Skip("sin git")
+	}
+	key := func(content string, light bool) string {
+		if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return Key(config.Target{Provider: "agy"}, provider.Request{Prompt: "x", WorkDir: dir, Light: light})
+	}
+	if key("1", false) == key("2", false) {
+		t.Fatal("la clave debe cambiar con el proyecto")
+	}
+	a, b := key("1", false), key("1", false)
+	if a != b || key("1", true) != key("2", true) {
+		t.Fatal("la clave no debe cambiar")
 	}
 }

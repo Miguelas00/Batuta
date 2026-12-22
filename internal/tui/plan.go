@@ -525,6 +525,11 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 		if last.Step != nil && last.Step.Light() && m.app.Cfg.LightModeOn() {
 			sid = "" // se hizo en una carpeta temporal ya borrada: no se puede reanudar
 		}
+		if !m.conv.Empty() {
+			// El paso empezó de cero: no conoce lo hablado antes. Se mantiene la
+			// sesión de siempre, que recibirá este resultado como contexto.
+			sid = ""
+		}
 		m.conv.AddExchange(fr.plan.Goal+"\n["+fr.plan.Source+"]", strings.Join(shown, "\n\n"),
 			last.Res.Target.String(), last.Res.Target.Provider, sid, total)
 		if m.convs != nil {

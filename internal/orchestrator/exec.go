@@ -214,7 +214,7 @@ func verifyAndFix(ctx context.Context, a *app.App, p *Plan, i int, s *Step, res 
 		if sess == "" { // IA nueva (Sonnet) o sin sesión: necesita saber de qué va
 			prompt = fmt.Sprintf("Estás arreglando el paso «%s» de un trabajo coordinado por Batuta.\n"+
 				"Petición original del usuario: «%s»\nOtra IA ya hizo los cambios en el proyecto de la carpeta actual; "+
-				"míralos (git diff) y arréglalos.\n\n%s", s.Title, p.Goal, prompt)
+				"mira los archivos afectados y arréglalos.\n\n%s", s.Title, p.Goal, prompt)
 		}
 		task := app.Task{Prompt: prompt, FullPrompt: prompt, Forced: &t, AllowEdits: true}
 		d, err := a.Decide(task)

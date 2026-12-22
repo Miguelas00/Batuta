@@ -95,6 +95,9 @@ func New(ctx context.Context) (*App, error) {
 	for name, p := range ps {
 		installed[name] = p.Available(ctx) == nil // incluye el bloqueo de APIs de pago
 	}
+	for i, f := range untrusted { // nombres de un repo ajeno: se enseñan en la terminal
+		untrusted[i] = trust.SanitizeDisplay(f)
+	}
 	return &App{
 		Providers: ps, Cfg: cfg, Store: store, WorkDir: wd, Cache: cc,
 		ProjectTrusted: trusted, UntrustedFiles: untrusted,

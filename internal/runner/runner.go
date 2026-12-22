@@ -13,6 +13,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
@@ -71,9 +72,15 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 		var resp *provider.Response
 		var err error
 		if sp, ok := p.(provider.Streamer); ok && r.OnEvent != nil {
-			resp, err = sp.RunStream(ctx, attempt, func(e provider.Event) { r.OnEvent(t, e) })
+			resp, err = sp.RunStream(ctx, attempt, func(e provider.Event) {
+				e.Text, e.Activity = safetext.CleanChunk(e.Text), safetext.CleanChunk(e.Activity)
+				r.OnEvent(t, e)
+			})
 		} else {
 			resp, err = p.Run(ctx, attempt)
+		}
+		if err == nil {
+			resp.Text = safetext.Clean(resp.Text) // puede repetir texto de un repo ajeno
 		}
 		r.record(t, d, attempt, resp, err)
 		if err == nil && resp.Limits != nil && r.Store != nil {

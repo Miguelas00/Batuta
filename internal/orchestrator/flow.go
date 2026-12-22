@@ -60,9 +60,30 @@ func LoadFlows(workDir string) ([]Flow, error) {
 	return LoadFlowsTrusted(workDir, false)
 }
 
+// BuiltinFlows son solo los flujos incluidos en Batuta.
+func BuiltinFlows() []Flow {
+	flows, _ := loadFlows(nil, "")
+	return flows
+}
+
 // LoadFlowsTrusted carga flujos incluidos, globales y, solo si trusted==true,
 // los definidos dentro del proyecto actual (.batuta/flujos/).
 func LoadFlowsTrusted(workDir string, trusted bool) ([]Flow, error) {
+	var dirs []string
+	if d, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(d, "batuta", "flujos"))
+	}
+	project := ""
+	if trusted && workDir != "" {
+		project = filepath.Join(workDir, ".batuta", "flujos")
+		dirs = append(dirs, project)
+	}
+	return loadFlows(dirs, project)
+}
+
+// loadFlows carga los incluidos y los de dirs; en project (la carpeta del
+// proyecto, si está aprobado) no se aceptan enlaces simbólicos.
+func loadFlows(dirs []string, project string) ([]Flow, error) {
 	byName := map[string]Flow{}
 	entries, _ := fs.ReadDir(builtinFlows, "flows")
 	for _, e := range entries {
@@ -77,13 +98,6 @@ func LoadFlowsTrusted(workDir string, trusted bool) ([]Flow, error) {
 		f.Source = "incluido"
 		byName[f.Name] = f
 	}
-	var dirs []string
-	if d, err := os.UserConfigDir(); err == nil {
-		dirs = append(dirs, filepath.Join(d, "batuta", "flujos"))
-	}
-	if trusted && workDir != "" {
-		dirs = append(dirs, filepath.Join(workDir, ".batuta", "flujos"))
-	}
 	for _, dir := range dirs {
 		files, err := os.ReadDir(dir)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -92,7 +106,7 @@ func LoadFlowsTrusted(workDir string, trusted bool) ([]Flow, error) {
 		if err != nil {
 			return nil, err
 		}
-		isProject := trusted && workDir != "" && dir == filepath.Join(workDir, ".batuta", "flujos")
+		isProject := project != "" && dir == project
 		if isProject {
 			if st, err := os.Lstat(dir); err == nil && st.Mode()&fs.ModeSymlink != 0 {
 				return nil, fmt.Errorf("%s: enlace simbólico rechazado por seguridad", dir)

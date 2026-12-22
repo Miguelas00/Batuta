@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/provider"
 )
 
@@ -79,6 +80,10 @@ func Key(t config.Target, req provider.Request) string {
 		write("normal")
 		if req.WorkDir != "" {
 			write(filepath.Clean(req.WorkDir))
+			// El paso puede leer el proyecto: si el código cambió, no vale lo de antes.
+			if s, err := gitsafe.Take(req.WorkDir); err == nil {
+				write(s.Tree)
+			}
 		} else {
 			write("")
 		}

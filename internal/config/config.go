@@ -110,7 +110,6 @@ type Config struct {
 	// ~12k tokens menos por llamada (34k → 22k, medido el 2026-12-19) con el mismo
 	// modelo. "todo" los carga como Claude Code normal (para proyectos que usan skills).
 	ClaudeExtras string `yaml:"claude_extras"`
-	// MCP de Batuta) para que, a mitad de su tarea, le pida a Gemini que lea
 	// RepoMap: al empezar una edición con agy se le pasa un mapa corto del
 	// proyecto (archivos y funciones públicas). Por defecto sí (−20 % de tokens).
 	RepoMap *bool `yaml:"mapa_repo"`

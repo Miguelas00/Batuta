@@ -6,12 +6,15 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -28,6 +31,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/router"
 	"github.com/Miguelas00/Batuta/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 	"github.com/Miguelas00/Batuta/internal/usage"
 )
 
@@ -60,7 +64,21 @@ func Run(a *app.App, opts Options) error {
 	}
 	p := tea.NewProgram(m)
 	b.p = p
+	// Al cerrar la ventana de la terminal, salir ordenadamente (y no dejar a la IA
+	// trabajando sola en segundo plano).
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	go func() {
+		for range hup {
+			p.Quit()
+		}
+	}()
 	final, err := p.Run()
+	if fm, ok := final.(model); ok && fm.busy && fm.cancel != nil {
+		fm.cancel()
+		time.Sleep(300 * time.Millisecond) // que dé tiempo a matar sus procesos
+	}
 	if fm, ok := final.(model); ok && fm.restart && err == nil {
 		return ErrRestart
 	}
@@ -83,6 +101,9 @@ type resultMsg struct {
 	res  *runner.Result
 	err  error
 	snap *gitsafe.Snapshot // foto de antes de editar (nil si no se editó o no hay git)
+	d    router.Decision
+	// target: última IA que se intentó (para saber de quién era la sesión perdida).
+	target config.Target
 }
 
 type fallbackMsg struct{ text string }
@@ -144,6 +165,7 @@ type model struct {
 
 	// Orquestación (fase 3)
 	flows        []orchestrator.Flow
+	flowsErr     error              // no se pudieron cargar tus flujos: solo los incluidos
 	review       *orchestrator.Plan // plan esperando aprobación
 	reviewIdx    int
 	reviewExpand bool
@@ -173,7 +195,10 @@ func newModel(a *app.App, mdStyle string, b *bridge, convs *conversation.Store) 
 
 	sp := spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(lipgloss.NewStyle().Foreground(colAccent)))
 
-	flows, _ := orchestrator.LoadFlowsTrusted(a.WorkDir, a.ProjectTrusted)
+	flows, flowsErr := orchestrator.LoadFlowsTrusted(a.WorkDir, a.ProjectTrusted)
+	if flowsErr != nil { // un YAML tuyo mal escrito no debe dejarte sin los incluidos
+		flows = orchestrator.BuiltinFlows()
+	}
 	var limits *provider.Limits
 	if a.Store != nil {
 		if l, ok := a.Store.Limits("claude"); ok {
@@ -186,7 +211,7 @@ func newModel(a *app.App, mdStyle string, b *bridge, convs *conversation.Store) 
 		undo = loadUndo(a.WorkDir) // /deshacer también sirve para ediciones de sesiones anteriores
 	}
 	return model{
-		undo: undo,
+		undo: undo, flowsErr: flowsErr,
 		edit: a.Cfg.EditDefault(inRepo), inRepo: inRepo,
 		claudeLimits: limits,
 		app:          a, bridge: b, input: ta, spin: sp, mdStyle: mdStyle, convs: convs,
@@ -212,6 +237,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					strings.Join(m.app.UntrustedFiles, ", ") +
 					"\n    Revísalos y ejecuta `batuta confiar` si te fías de este repo."
 				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render(msg))))
+			}
+			if m.flowsErr != nil {
+				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render("  ⚠ No pude cargar tus flujos (solo están los incluidos): "+safetext.Clean(m.flowsErr.Error())))))
 			}
 			if !m.conv.Empty() {
 				cmds = append(cmds, tea.Println(m.transcript()))
@@ -260,6 +288,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case resultMsg:
 		return m.handleResult(msg)
+	case partialEditMsg:
+		return m.handlePartialEdit(msg)
 	case editReportMsg:
 		return m.handleEditReport(msg)
 	case undoDoneMsg:
@@ -480,6 +510,7 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 		reuse = m.fix.snap
 	}
 	run := func() tea.Msg {
+		var tried config.Target
 		var snap *gitsafe.Snapshot
 		if wantSnap { // la foto de seguridad, ANTES de que la IA toque nada
 			if reuse != nil {
@@ -502,6 +533,7 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 			},
 			// Memoria: cada IA continúa su sesión y recibe solo lo que se perdió.
 			Before: func(t config.Target, req *provider.Request) {
+				tried = t
 				if task.Fresh {
 					return
 				}
@@ -509,12 +541,21 @@ func (m model) launch(task app.Task, d router.Decision, header string) (tea.Mode
 				req.Prompt = conv.ContextFor(t.Provider) + req.Prompt
 			},
 		})
-		return resultMsg{task: task, res: res, err: err, snap: snap}
+		return resultMsg{task: task, res: res, err: err, snap: snap, d: d, target: tried}
 	}
 	if header == "" {
 		return m, tea.Batch(run, m.spin.Tick)
 	}
 	return m, tea.Sequence(tea.Println(m.wrap(header)), tea.Batch(run, m.spin.Tick))
+}
+
+// forgetSession olvida la sesión de una IA; false si no había ninguna.
+func (m model) forgetSession(t config.Target) bool {
+	if m.conv.SessionFor(t.Provider) == "" {
+		return false
+	}
+	delete(m.conv.Sessions, t.Provider)
+	return true
 }
 
 // handleConfirmKey: Enter sigue, g lo hace con Gemini, Esc cancela.
@@ -559,13 +600,21 @@ func (m model) confirmView(w int) string {
 
 func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
+	if errors.Is(r.err, provider.ErrSession) && m.forgetSession(r.target) {
+		// La IA ya borró esa sesión: se repite en una nueva, con el contexto entero.
+		return m.launch(r.task, r.d, stDim.Render("  ↻ La sesión anterior de "+r.target.Provider+" ya no existe: abro una nueva con el contexto de la conversación."))
+	}
 	if r.err != nil {
 		m.fix = nil
 		msg := r.err.Error()
 		if strings.Contains(msg, "context canceled") {
 			msg = "tarea cancelada"
 		}
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ "+msg) + "\n"))
+		printed := tea.Println(m.wrap(stErr.Render("  ✗ "+msg) + "\n"))
+		if r.task.AllowEdits && r.snap != nil {
+			return m.checkPartialEdits(*r.snap, printed) // pudo dejar archivos a medias
+		}
+		return m, printed
 	}
 	res := r.res
 	if res.Limits != nil && res.Target.Provider == "claude" {
@@ -751,7 +800,7 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		if err == nil && len(st) > 0 {
 			b.WriteString("\n  Marcadas sin cuota:\n")
 			for _, s := range st {
-				fmt.Fprintf(&b, "    %s %s hasta las %s\n", stErr.Render("✗"), s.Key, s.Until.Local().Format("15:04"))
+				fmt.Fprintf(&b, "    %s %s (vuelve %s)\n", stErr.Render("✗"), s.Key, usage.ResetLabel(s.Until, time.Now()))
 			}
 		}
 		return out(strings.TrimRight(b.String(), "\n"))
