@@ -95,8 +95,10 @@ La segunda prueba (un plan técnico de 600 palabras) solo llegó a hacerla Carbo
 9h36m»). Helium siguió funcionando. Antes de agotarse, la familia Gemini 4 había gastado unos 0,65 millones de tokens
 ese día (contando caché) y unos 0,26 millones el día anterior. No sabemos qué ventana se agotó: «9h36m» es más que la
 de 5 horas, así que probablemente la semanal (la app de Antigravity muestra el % de cada una). Las pruebas se hicieron
-con la cuenta del usuario, así que gastaron su cuota real. Una hora después **Helium también se agotó**, con la misma hora de renovación: puede que sea una cuota común de Gemini con límites distintos por familia. Conclusión: **es una cuota más pequeña de lo que
-suponíamos**, así que Neon y Carbon se reservan para revisar y para cuando Claude no tiene cuota.
+con la cuenta del usuario, así que gastaron su cuota real. Una hora después **Helium también se agotó**, con la misma hora de renovación: puede que sea una cuota común de Gemini con límites distintos por familia. Al principio se concluyó que era una cuota pequeña, pero **no está medido**: ese día la cuota de las dos IAs también se
+gastaba fuera de Batuta (la app, otras sesiones), así que los tokens que contó Batuta no dicen cuánto da. Neon y Carbon
+se siguen reservando para revisar y para cuando Claude no tiene cuota porque son más lentos y gastan más por tarea, no
+por el tamaño de la cuota. (Corregido el 2026-12-22.)
 
 ## Actualización
 

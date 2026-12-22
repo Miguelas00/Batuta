@@ -165,6 +165,26 @@ func (a *App) Decide(t Task) (router.Decision, error) {
 	return a.Router.Route(router.Input{Prompt: t.Prompt, FileBytes: t.FileBytes, Forced: t.Forced, Prefer: t.Prefer})
 }
 
+// FixTarget: qué IA hace el intento de autocorrección número attempt (de
+// tries). Sigue la misma IA salvo en el último intento si era Gemini: entonces
+// sube a Sonnet (una sola llamada), si está instalado, activo y con cuota.
+// escalated dice si se subió.
+func (a *App) FixTarget(prev config.Target, attempt, tries int) (t config.Target, escalated bool) {
+	if attempt != tries || tries < 2 || prev.Provider != "agy" || a.Router == nil || !a.Router.Installed["claude"] {
+		return prev, false
+	}
+	esc := config.Target{Provider: "claude", Model: "sonnet"}
+	if a.Store != nil {
+		if _, out := a.Store.ExhaustedUntil(esc); out {
+			return prev, false
+		}
+	}
+	if a.Cfg.IsDisabled(esc) {
+		return prev, false
+	}
+	return esc, true
+}
+
 // Run ejecuta la tarea con fallback.
 func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOptions) (*runner.Result, error) {
 	r := &runner.Runner{Providers: a.Providers, Store: a.Store, Cooldown: a.Cfg.QuotaCooldown,

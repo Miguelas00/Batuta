@@ -39,6 +39,16 @@ type stepDoneMsg struct {
 	r   orchestrator.StepResult
 }
 
+// stepFixMsg: empieza un intento de autocorrección dentro de un paso.
+type stepFixMsg struct {
+	run            *flowRun
+	i              int
+	attempt, tries int
+	target         string
+	escalated      bool
+	failed         verify.Result
+}
+
 type flowDoneMsg struct {
 	fr   *flowRun
 	run  *orchestrator.Run
@@ -285,7 +295,40 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 			}
 			snap = &s
 		}
+		// planChecks: comandos de verificación que afectan a lo cambiado desde
+		// la foto. outside: los hay, pero ninguno toca lo cambiado.
+		planChecks := func(cs []gitsafe.Change) (own []verify.Check, outside bool) {
+			var checks []verify.Check
+			if len(verifyCfg) > 0 {
+				checks = verify.Configured(verifyCfg, trusted)
+			} else {
+				checks = verify.DetectTrusted(a.WorkDir, trusted)
+			}
+			if len(checks) == 0 {
+				return nil, false
+			}
+			own = checksForChanges(checks, snap.Root, a.WorkDir, cs)
+			return own, len(own) == 0
+		}
 		r, err := orchestrator.Execute(ctx, a, p, orchestrator.Hooks{
+			Verify: func(ctx context.Context) *verify.Result {
+				if snap == nil {
+					return nil
+				}
+				cs, err := snap.Changes()
+				if err != nil || len(cs) == 0 {
+					return nil
+				}
+				own, _ := planChecks(cs)
+				if len(own) == 0 {
+					return nil
+				}
+				res := verify.Run(ctx, a.WorkDir, own, verifyTimeout)
+				return &res
+			},
+			OnFix: func(i, attempt, tries int, t config.Target, up bool, failed verify.Result) {
+				b.send(stepFixMsg{run: fr, i: i, attempt: attempt, tries: tries, target: t.String(), escalated: up, failed: failed})
+			},
 			OnStepStart: func(i int, _ *orchestrator.Step) { b.send(stepStartMsg{i: i, run: fr}) },
 			OnEvent: func(i int, t config.Target, e provider.Event) {
 				b.send(streamMsg{target: t.String(), text: e.Text, activity: e.Activity, step: i + 1, run: fr})
@@ -300,19 +343,13 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 			cs, chErr := snap.Changes()
 			rep := editReportMsg{snap: *snap, changes: cs, err: chErr}
 			if err == nil && chErr == nil && ctx.Err() == nil && len(cs) > 0 {
-				var checks []verify.Check
-				if len(verifyCfg) > 0 {
-					checks = verify.Configured(verifyCfg, trusted)
+				if v := lastVerify(p, r); v != nil {
+					rep.checked, rep.vres = true, *v // ya verificado al acabar el último paso que edita
+				} else if own, outside := planChecks(cs); len(own) > 0 {
+					rep.checked = true
+					rep.vres = verify.Run(ctx, a.WorkDir, own, verifyTimeout)
 				} else {
-					checks = verify.DetectTrusted(a.WorkDir, trusted)
-				}
-				if len(checks) > 0 {
-					if own := checksForChanges(checks, snap.Root, a.WorkDir, cs); len(own) > 0 {
-						rep.checked = true
-						rep.vres = verify.Run(ctx, a.WorkDir, own, verifyTimeout)
-					} else {
-						rep.outside = true
-					}
+					rep.outside = outside
 				}
 			}
 			editRep = &rep
@@ -321,6 +358,44 @@ func (m model) executePlan() (tea.Model, tea.Cmd) {
 	}
 	header := "\n" + stBold.Render("▶ Ejecutando: ") + p.Goal + stDim.Render("  · "+p.CostSummary())
 	return m, tea.Sequence(tea.Println(m.wrap(header)), tea.Batch(run, m.spin.Tick))
+}
+
+// lastVerify: la verificación del último paso que edita, si se verificó y
+// pasó (lo que viene después no edita, así que el proyecto sigue igual).
+func lastVerify(p *orchestrator.Plan, r *orchestrator.Run) *verify.Result {
+	last := -1
+	for i, s := range p.Steps {
+		if s.Edits {
+			last = i
+		}
+	}
+	if last < 0 || r == nil {
+		return nil
+	}
+	for _, res := range r.Results {
+		if res.Step == p.Steps[last] && res.Verify != nil && res.Verify.OK && res.Verify.Ran > 0 {
+			return res.Verify
+		}
+	}
+	return nil
+}
+
+func (m model) handleStepFix(msg stepFixMsg) (tea.Model, tea.Cmd) {
+	if m.flow == nil || msg.run != m.flow || msg.i >= len(m.flow.states) {
+		return m, nil
+	}
+	st := &m.flow.states[msg.i]
+	st.target, st.activity = msg.target, "corrigiendo"
+	n := fmt.Sprintf("%d/%d", msg.i+1, len(m.flow.plan.Steps))
+	var b strings.Builder
+	fmt.Fprintf(&b, "  %s %s %s\n", stErr.Render("✗ "+n), m.flow.plan.Steps[msg.i].Title, stDim.Render("· falla `"+msg.failed.Label+"`"))
+	b.WriteString(indent(truncate(lastLines(msg.failed.Output, 8), 1000), "      ") + "\n")
+	note := ""
+	if msg.escalated {
+		note = " (subo a Sonnet: el último intento)"
+	}
+	b.WriteString("    " + stWarn.Render(fmt.Sprintf("↻ Autocorrección %d/%d con %s%s", msg.attempt, msg.tries, msg.target, note)))
+	return m, tea.Println(m.wrap(b.String()))
 }
 
 func (m model) handleStepStart(msg stepStartMsg) (tea.Model, tea.Cmd) {
@@ -341,6 +416,11 @@ func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 	n := fmt.Sprintf("%d/%d", msg.i+1, len(m.flow.plan.Steps))
 	if msg.r.Err != nil {
 		st.status = "error"
+		if res := msg.r.Res; res != nil { // la edición se hizo, pero no pasó la verificación: sí gastó
+			m.sessionTokens += res.Usage.Total()
+			m.byTarget[res.Target.String()] += res.Usage.Total()
+			m.calls += 1 + len(msg.r.Fixes)
+		}
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + n + " " + s.Title + ": " + msg.r.Err.Error())))
 	}
 	res := msg.r.Res
@@ -351,9 +431,16 @@ func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 	st.tokens, st.dur = res.Usage.Total(), res.Duration
 	m.sessionTokens += st.tokens
 	m.byTarget[st.target] += st.tokens
-	m.calls++
+	m.calls += 1 + len(msg.r.Fixes)
 	m.lastTarget = st.target
 	info := fmt.Sprintf(" · %s tokens · %s", thousands(st.tokens), st.dur.Round(100*time.Millisecond))
+	if v := msg.r.Verify; v != nil && v.OK && v.Ran > 0 {
+		fixed := ""
+		if len(msg.r.Fixes) > 0 {
+			fixed = fmt.Sprintf(" tras %d arreglo(s)", len(msg.r.Fixes))
+		}
+		info += " · ✓ verificado" + fixed
+	}
 	if res.Cached {
 		info = " · ♻ reutilizado de la caché (0 tokens)"
 	}

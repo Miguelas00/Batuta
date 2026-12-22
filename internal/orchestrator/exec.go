@@ -15,6 +15,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 // stepTimeout: tiempo máximo por paso.
@@ -30,6 +31,9 @@ type StepResult struct {
 	Res  *runner.Result
 	Err  error
 	File string // dónde se guardó su salida
+	// Verify: última verificación de un paso con Verify (nil = no se verificó).
+	Verify *verify.Result
+	Fixes  []string // IAs que hicieron cada intento de autocorrección
 }
 
 // Run es una ejecución de un plan.
@@ -44,6 +48,11 @@ type Hooks struct {
 	OnEvent     func(i int, t config.Target, e provider.Event)
 	OnFallback  func(i int, from config.Target, err error)
 	OnStepDone  func(i int, r StepResult)
+	// Verify compila y pasa los tests de lo que ha cambiado (pasos con Verify).
+	// nil = nada que verificar. Sin este hook los pasos no se verifican.
+	Verify func(ctx context.Context) *verify.Result
+	// OnFix avisa de que empieza un intento de autocorrección con t.
+	OnFix func(i, attempt, tries int, t config.Target, escalated bool, failed verify.Result)
 }
 
 // MaxParallel: cuántos pasos independientes pueden ir a la vez.
@@ -163,11 +172,85 @@ func runStep(ctx context.Context, a *app.App, p *Plan, i int, s *Step, prompt, d
 		},
 	})
 	r := StepResult{Step: s, Res: res, Err: err}
-	if err == nil {
+	if err == nil && s.Edits && s.Verify && h.Verify != nil {
+		r.Verify, r.Fixes, r.Err = verifyAndFix(ctx, a, p, i, s, res, h)
+	}
+	if res != nil && (r.Err == nil || r.Verify != nil) {
 		r.File = filepath.Join(dir, fmt.Sprintf("%02d-%s.md", i+1, slug(s.ID)))
 		_ = os.WriteFile(r.File, []byte(res.Text), 0o600)
 	}
 	return r
+}
+
+// verifyAndFix verifica lo que editó el paso y, si falla, pide arreglarlo
+// (como mucho AutoFixTries veces): la misma IA en su misma sesión y, en el
+// último intento, Sonnet si la IA era Gemini. El texto y los tokens de los
+// arreglos se suman a res. Error si sigue fallando: el plan se para y no se
+// gasta cuota revisando algo que no funciona.
+func verifyAndFix(ctx context.Context, a *app.App, p *Plan, i int, s *Step, res *runner.Result, h Hooks) (*verify.Result, []string, error) {
+	tries := a.Cfg.AutoFixTries()
+	target, session := res.Target, res.SessionID
+	var fixes []string
+	for attempt := 1; ; attempt++ {
+		vr := h.Verify(ctx)
+		if err := ctx.Err(); err != nil {
+			return vr, fixes, err
+		}
+		if vr == nil || vr.OK || vr.Ran == 0 {
+			return vr, fixes, nil
+		}
+		if attempt > tries {
+			return vr, fixes, fmt.Errorf("la verificación sigue fallando (`%s`) tras %d intento(s) de arreglo", vr.Label, tries)
+		}
+		t, up := a.FixTarget(target, attempt, tries)
+		if h.OnFix != nil {
+			h.OnFix(i, attempt, tries, t, up, *vr)
+		}
+		prompt := verify.FixPrompt(*vr, attempt, tries)
+		sess := ""
+		if t == target {
+			sess = session
+		}
+		if sess == "" { // IA nueva (Sonnet) o sin sesión: necesita saber de qué va
+			prompt = fmt.Sprintf("Estás arreglando el paso «%s» de un trabajo coordinado por Batuta.\n"+
+				"Petición original del usuario: «%s»\nOtra IA ya hizo los cambios en el proyecto de la carpeta actual; "+
+				"míralos (git diff) y arréglalos.\n\n%s", s.Title, p.Goal, prompt)
+		}
+		task := app.Task{Prompt: prompt, FullPrompt: prompt, Forced: &t, AllowEdits: true}
+		d, err := a.Decide(task)
+		if err != nil {
+			return vr, fixes, err
+		}
+		fr, err := a.Run(ctx, task, d, app.RunOptions{
+			Timeout: stepTimeout,
+			Before: func(bt config.Target, req *provider.Request) {
+				if bt == t && sess != "" {
+					req.SessionID = sess
+				}
+			},
+			OnEvent: func(et config.Target, e provider.Event) {
+				if h.OnEvent != nil {
+					h.OnEvent(i, et, e)
+				}
+			},
+		})
+		if err != nil {
+			return vr, fixes, fmt.Errorf("autocorrección %d con %s: %w", attempt, t, err)
+		}
+		fixes = append(fixes, fr.Target.String())
+		res.Text += fmt.Sprintf("\n\n---\n**Autocorrección %d (%s)** tras fallar `%s`:\n\n%s", attempt, fr.Target, vr.Label, fr.Text)
+		u := &res.Usage
+		u.InputTokens += fr.Usage.InputTokens
+		u.OutputTokens += fr.Usage.OutputTokens
+		u.CacheReadTokens += fr.Usage.CacheReadTokens
+		u.CacheWriteTokens += fr.Usage.CacheWriteTokens
+		u.ThinkingTokens += fr.Usage.ThinkingTokens
+		res.Duration += fr.Duration
+		if fr.Limits != nil {
+			res.Limits = fr.Limits
+		}
+		target, session = fr.Target, fr.SessionID
+	}
 }
 
 // stepPrompt arma el prompt de un paso: su tarea + resultados que necesita.

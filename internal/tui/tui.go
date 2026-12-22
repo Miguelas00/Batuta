@@ -292,6 +292,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleStepStart(msg)
 	case stepDoneMsg:
 		return m.handleStepDone(msg)
+	case stepFixMsg:
+		return m.handleStepFix(msg)
 	case flowDoneMsg:
 		return m.handleFlowDone(msg)
 	}

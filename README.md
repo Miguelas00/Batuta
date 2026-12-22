@@ -148,7 +148,7 @@ anterior. Puedes crear tus propios flujos: [docs/flujos.md](docs/flujos.md).
   si no se cargan en cada llamada: ~12k tokens menos por llamada con el mismo modelo. Con `claude_extras: todo` (p.ej.
   en el `.batuta/config.yaml` de un proyecto) se cargan como en Claude Code normal.
 - **Cuota de Claude**: Batuta lee el uso real de tu suscripción (límite de 5 h y semanal) y deja de usar Claude al 95 %.
-- **Cuota de agy**: Gemini Neon, Carbon e Hydrogen comparten una cuota, más pequeña de lo que parece, y Helium tiene
+- **Cuota de agy**: Gemini Neon, Carbon e Hydrogen comparten una cuota y Helium tiene
   otra. Si una se agota, Batuta pasa a otra IA hasta la hora de renovación que indica agy.
 - ♻ **Caché**: relanzar un plan reutiliza los pasos ya hechos (24 h).
 - ⚠ Si una tarea de Claude va a gastar mucho, **pregunta antes** (o te deja hacerla con Gemini).

@@ -38,7 +38,9 @@
       Ahora va con `--disallowedTools Bash` + `provider.EditRules` (como agy): ~24 % menos tokens, sin denegaciones.
 - [x] ~~Permitir comandos seguros a Claude con `--allowedTools`~~ **Descartado**: el prefijo `Bash(go test:*)` admite cualquier
       opción (`go test -exec <programa>`), y Batuta ya verifica después de editar.
-- [ ] **Bucle plan → implementar → verificar → revisar** como flujo `programar` mejorado (Gemini revisa el diff para gastar menos Claude). Hoy `programar` es el flujo antiguo.
+- [x] **Bucle plan → implementar → verificar → revisar** (flujo `programar`, 2026-12-22): Gemini analiza, Claude planifica en modo
+      ligero (solo con el análisis), Gemini implementa, Batuta verifica y Gemini corrige en su sesión (el último intento,
+      Sonnet); si sigue fallando se para sin revisar. Opción `verify: true` para cualquier flujo. Probado con la CLI falsa.
 - [x] **Revisión del diff** (`/revisar [foco]`, 2026-12-19): Gemini Neon revisa en solo lectura la última edición (o lo no commiteado);
       `revisar_tras_editar: true` la lanza sola tras cada edición verificada. Probado en real: encontró 3 problemas ciertos.
 - [x] **Contexto de proyecto automático**: mapa del repo para Gemini al editar (`mapa_repo`, plan 2).
@@ -70,7 +72,8 @@
 ### D. Rendimiento y más IAs (futuro)
 - [ ] **`agy acp`**: medido el 2026-12-20, 1,8 s por llamada frente a 4,5 s de `--print`, mismos tokens. Aparcado: en tareas reales es un 1–10 %. Ver `docs/acp.md`.
 - [ ] Cuota de agy: su CLI no da el % (solo la app); Batuta solo sabe que se agotó y cuándo vuelve. Neon, Carbon e Hydrogen
-      comparten cuota y es pequeña (~0,65 M tokens en un día de pruebas); Helium se agotó una hora después.
+      comparten cuota; Helium tiene otra. Su tamaño **no está medido**: cuando se agotó (2026-12-19) también se gastaba
+      desde la app y otras sesiones, así que los ~0,65 M tokens de Batuta no dicen cuánto da la cuota.
 - [ ] Nuevas IAs **solo si hay suscripción**: ❌ Codex (sin ChatGPT), ❌ Ollama (el PC no soporta modelos locales), ❌ Gemini CLI (probado, no funciona). Cada adaptador debe pasar `nopaid.go`.
 
 ### E. Reparto (2026-12-19)
