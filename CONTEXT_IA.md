@@ -248,7 +248,7 @@ CLAUDE.md / AGENTS.md           apuntan aquí para que Claude Code y agy lo lean
 
 ## 7. Estado actual y siguiente paso
 
-**Estado (2026-12-20)**: todo está mergeado en `main`, incluidos el plan de 4 fases y el plan 2 (Claude sin extras, mapa
+**Estado (2026-12-22)**: todo está mergeado en `main`, incluidos el plan de 4 fases y el plan 2 (Claude sin extras, mapa
 del proyecto, `/guardar`/`/volver`, commit automático). El ranking y «pregúntale a Gemini» se quitaron en la poda.
 > Para que esto no quede desfasado, aquí no se escribe «rama actual» ni «pendiente de mergear»: el estado de cada PR
 > se ve en GitHub. La historia detallada está en la bitácora (§9).
@@ -270,7 +270,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.3.3** (2026-12-20, 6 plataformas + `checksums.txt`; v0.3.2 sigue publicada, v0.3.0 y v0.3.1 borradas). Repo
+- **Release actual: v0.4.0** (2026-12-22, 6 plataformas + `checksums.txt`; incluye los tests con CLI falsa, `/deshacer [archivo…]`
+  y `/compactar`; v0.3.3 y v0.3.2 siguen publicadas, v0.3.0 y v0.3.1 borradas). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
   `v*` sin que el usuario lo pida.**
@@ -337,6 +338,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Release v0.4.0** tras las PR #38 (tests con CLI falsa) y #39 (`/deshacer [archivo…]`, `/compactar`).
+  Siguiente paso acordado: usar Batuta unos días antes de añadir más; luego, el flujo de programar nuevo y podar comandos
+  que no se usen (hay 25).
 - **2026-12-22** — **Comodidad en la TUI: `/deshacer [archivo…]` y `/compactar`** (`feat/tui-comodidad`):
   `gitsafe.Snapshot.RestoreFiles` y `SelectChanges` permiten revertir solo archivos concretos de la última edición
   (soporta espacios/comillas, rutas relativas a `WorkDir` o a la raíz, symlinks sin seguir la hoja, `archivo → carpeta`
