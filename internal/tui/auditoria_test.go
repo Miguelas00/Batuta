@@ -35,22 +35,24 @@ func TestE2EPartialEditCanBeUndone(t *testing.T) {
 	}
 }
 
-// Si la sesión de Claude ya no existe, se sigue en una nueva con el contexto.
+// Si la sesión de la IA ya no existe, se sigue en una nueva con el contexto.
 func TestE2ELostSessionStartsAgain(t *testing.T) {
-	log := fakeEnv(t, []fakeRule{{Tool: "claude", Fail: "sesion", Reply: "sigo", Session: "nueva"}})
-	m := editModel(openApp(t, goRepo(t), true), haiku)
-	m.edit = false
-	m.conv.AddExchange("mi color es el verde", "vale", haiku.String(), "claude", "borrada", 1)
-	m = typeAndSend(t, m, "¿cuál es mi color?")
-	cs := calls(t, log)
-	if len(cs) != 2 {
-		t.Fatalf("quería el intento fallido y otro nuevo: %d llamadas", len(cs))
-	}
-	if strings.Contains(strings.Join(cs[1].Args, " "), "--resume") || !strings.Contains(cs[1].Prompt, "mi color es el verde") {
-		t.Fatalf("el segundo intento va sin sesión y con el contexto: %v %q", cs[1].Args, cs[1].Prompt)
-	}
-	if got := m.conv.SessionFor("claude"); got != "nueva" {
-		t.Fatalf("sesión = %q", got)
+	for _, target := range []config.Target{haiku, helium} {
+		log := fakeEnv(t, []fakeRule{{Tool: target.Provider, Fail: "sesion", Reply: "sigo", Session: "nueva"}})
+		m := editModel(openApp(t, goRepo(t), true), target)
+		m.edit = false
+		m.conv.AddExchange("mi color es el verde", "vale", target.String(), target.Provider, "borrada", 1)
+		m = typeAndSend(t, m, "¿cuál es mi color?")
+		cs := calls(t, log)
+		if len(cs) != 2 {
+			t.Fatalf("%s: quería el intento fallido y otro nuevo: %d llamadas", target, len(cs))
+		}
+		if strings.Contains(strings.Join(cs[1].Args, " "), "borrada") || !strings.Contains(cs[1].Prompt, "mi color es el verde") {
+			t.Fatalf("%s: el segundo intento va sin sesión y con el contexto: %v %q", target, cs[1].Args, cs[1].Prompt)
+		}
+		if got := m.conv.SessionFor(target.Provider); got != "nueva" {
+			t.Fatalf("%s: sesión = %q", target, got)
+		}
 	}
 }
 

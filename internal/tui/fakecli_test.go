@@ -147,6 +147,10 @@ func fakeMain() int {
 		fmt.Fprintln(os.Stderr, "fallo inesperado de la CLI")
 		return 1
 	case "sesion": // la sesión que se quiere reanudar ya no existe (texto real de Claude Code)
+		if slices.Contains(args, "--conversation") {
+			fmt.Fprintln(os.Stderr, `error: conversation "x" not found`)
+			return 1
+		}
 		if slices.Contains(args, "--resume") {
 			fmt.Fprintln(os.Stderr, "No conversation found with session ID: x")
 			return 1

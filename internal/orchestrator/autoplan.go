@@ -13,6 +13,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/router"
 	"github.com/Miguelas00/Batuta/internal/runner"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // planSchema obliga al planificador a responder con pasos bien formados.
@@ -121,9 +122,14 @@ func AutoPlan(ctx context.Context, a *app.App, goal string, files []string) (*Pl
 	}
 	p := &Plan{Goal: goal, Source: "plan automático", Files: abs, FileBytes: size}
 	for _, s := range steps {
+		var needs []string
+		for _, n := range s.Needs {
+			needs = append(needs, safetext.Clean(n))
+		}
 		p.Steps = append(p.Steps, &Step{
-			ID: s.ID, Title: s.Title, Kind: router.Kind(s.Kind), Prompt: s.Instruction,
-			Needs: s.Needs, Files: s.UsesFiles && len(abs) > 0, Edits: s.EditsFiles,
+			// En el JSON un ESC puede venir escapado: se limpia después de leerlo.
+			ID: safetext.Clean(s.ID), Title: safetext.Clean(s.Title), Kind: router.Kind(s.Kind), Prompt: safetext.Clean(s.Instruction),
+			Needs: needs, Files: s.UsesFiles && len(abs) > 0, Edits: s.EditsFiles,
 		})
 	}
 	if err := p.Validate(); err != nil {

@@ -31,6 +31,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/charmbracelet/x/term"
+
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/modelwatch"
@@ -130,8 +132,7 @@ Opciones:
 }
 
 func cmdTUI(opts tui.Options) int {
-	st, err := os.Stdin.Stat()
-	if err != nil || st.Mode()&os.ModeCharDevice == 0 {
+	if !stdinTTY() {
 		fmt.Fprintln(os.Stderr, "La interfaz necesita una terminal. Para usar Batuta en scripts: batuta \"prompt\"")
 		return 2
 	}
@@ -252,7 +253,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 	if t0 := d.Chain[0]; usage.IsClaude(t0) && a.Cfg.WarnAt() > 0 {
 		if est := a.Store.EstimateTask(t0, task.Light, d.InputTokens); est >= a.Cfg.WarnAt() {
 			fmt.Fprintln(os.Stderr, yellow(fmt.Sprintf("⚠ Tarea cara: %s gastará unos %s tokens de tu cuota de Claude.", t0, usage.Thousands(est))))
-			if st, _ := os.Stdin.Stat(); st != nil && st.Mode()&os.ModeCharDevice != 0 {
+			if stdinTTY() {
 				fmt.Fprint(os.Stderr, "¿Seguir? [s/N] ")
 				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 				if l := strings.ToLower(strings.TrimSpace(line)); l != "s" && l != "si" && l != "sí" && l != "y" {
@@ -517,6 +518,9 @@ func targets(ts []config.Target) string {
 
 // --- utilidades ---
 
+// stdinTTY: hay alguien delante para contestar (/dev/null no cuenta).
+func stdinTTY() bool { return term.IsTerminal(os.Stdin.Fd()) }
+
 func printJSON(v any) {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -603,7 +607,7 @@ func cmdTrust(args []string) int {
 	yes := len(args) > 0 && (args[0] == "-y" || args[0] == "--yes")
 	contents, err := trust.Read(wd)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	files := contents.Files
@@ -630,8 +634,7 @@ func cmdTrust(args []string) int {
 		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(contents.Data[i]), "\n")))
 	}
 	if !yes {
-		st, _ := os.Stdin.Stat()
-		if st == nil || st.Mode()&os.ModeCharDevice == 0 {
+		if !stdinTTY() {
 			fmt.Fprintln(os.Stderr, "\nPara aprobar sin preguntar usa: batuta confiar -y")
 			return 2
 		}
@@ -728,8 +731,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		return 0
 	}
 	if !*yes {
-		st, _ := os.Stdin.Stat()
-		if st == nil || st.Mode()&os.ModeCharDevice == 0 {
+		if !stdinTTY() {
 			fmt.Fprintln(os.Stderr, "Para ejecutar sin preguntar usa -y.")
 			return 2
 		}

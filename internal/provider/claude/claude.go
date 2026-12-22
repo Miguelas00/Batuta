@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 const bin = "claude"
@@ -375,7 +376,7 @@ func Parse(out []byte) (*provider.Response, error) {
 		return nil, fmt.Errorf("claude: JSON inesperado: %w", err)
 	}
 	if r.IsError || (r.Subtype != "" && r.Subtype != "success") {
-		msg := r.Result
+		msg := safetext.Clean(r.Result)
 		if isQuotaMessage(msg) {
 			return nil, fmt.Errorf("claude: %w: %s", provider.ErrQuota, msg)
 		}

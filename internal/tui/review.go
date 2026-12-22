@@ -11,6 +11,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // maxReviewDiff: tope del diff que se manda a revisar. agy recibe el prompt en
@@ -95,7 +96,7 @@ func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 	if strings.TrimSpace(r.diff) == "" { // nada que mandar: no se gasta una llamada
 		switch {
 		case len(r.hidden) > 0:
-			return m, tea.Println(m.wrap(stWarn.Render("  ⚠ Solo cambiaron archivos con pinta de claves (" + strings.Join(r.hidden, ", ") + "): no se los enseño a la IA.")))
+			return m, tea.Println(m.wrap(stWarn.Render("  ⚠ Solo cambiaron archivos con pinta de claves (" + safetext.Clean(strings.Join(r.hidden, ", ")) + "): no se los enseño a la IA.")))
 		case r.auto:
 			return m, nil
 		}

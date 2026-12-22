@@ -17,6 +17,7 @@ import (
 
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/repomap"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 const bin = "agy"
@@ -273,7 +274,10 @@ func Parse(out []byte) (*provider.Response, error) {
 		return nil, fmt.Errorf("agy: JSON inesperado: %w", err)
 	}
 	if r.Status != "SUCCESS" {
-		msg := strings.TrimSpace(r.Response + " " + r.Error)
+		msg := strings.TrimSpace(safetext.Clean(r.Response + " " + r.Error))
+		if provider.IsSessionMessage(msg) {
+			return nil, fmt.Errorf("agy: %w", provider.ErrSession)
+		}
 		if provider.IsModelMessage(msg) {
 			first, _, _ := strings.Cut(msg, "\n")
 			return nil, fmt.Errorf("agy: %w: %s", provider.ErrModel, first)

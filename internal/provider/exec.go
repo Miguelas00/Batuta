@@ -115,7 +115,7 @@ func runError(ctx context.Context, name string, runErr error, stderr, stdout str
 	if IsModelMessage(msg) {
 		return fmt.Errorf("%s: %w: %s", name, ErrModel, truncate(firstLine(msg), 300))
 	}
-	if strings.Contains(msg, "No conversation found with session ID") {
+	if IsSessionMessage(msg) {
 		return fmt.Errorf("%s: %w", name, ErrSession)
 	}
 	if IsAuthMessage(msg) {
@@ -176,6 +176,12 @@ func IsModelMessage(s string) bool {
 	}
 	return false
 }
+
+var noSession = regexp.MustCompile(`No conversation found with session ID|conversation \\?"[^"]*" not found`)
+
+// IsSessionMessage detecta que la sesión que se quería reanudar ya no existe
+// (textos reales de claude y agy, 2026-12-22).
+func IsSessionMessage(s string) bool { return noSession.MatchString(s) }
 
 // IsQuotaMessage reconoce los mensajes de cuota agotada. Texto real de agy
 // (2026-12-19, sale con código 3): "Individual quota reached. Please upgrade

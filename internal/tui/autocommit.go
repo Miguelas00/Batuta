@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Miguelas00/Batuta/internal/app"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 type autoCommitMsg struct {
@@ -49,9 +50,9 @@ func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case len(r.dirty) > 0:
 		line = stWarn.Render("  ⚠ Sin commit automático: ") + stDim.Render(fmt.Sprintf("%s ya tenía%s cambios tuyos sin commitear y se mezclarían.",
-			strings.Join(r.dirty, ", "), map[bool]string{true: "n", false: ""}[len(r.dirty) > 1]))
+			safetext.Clean(strings.Join(r.dirty, ", ")), map[bool]string{true: "n", false: ""}[len(r.dirty) > 1]))
 	case len(r.touched) > 0:
-		line = stWarn.Render("  ⚠ Sin commit automático: ") + stDim.Render(strings.Join(r.touched, ", ")+" cambió después de la edición (¿lo tocaste a mano?).")
+		line = stWarn.Render("  ⚠ Sin commit automático: ") + stDim.Render(safetext.Clean(strings.Join(r.touched, ", "))+" cambió después de la edición (¿lo tocaste a mano?).")
 	case r.err != nil:
 		line = stWarn.Render("  ⚠ No pude hacer el commit automático: ") + stDim.Render(r.err.Error())
 	default:
@@ -82,7 +83,7 @@ func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, c
 		ps = append(ps, c.Path)
 	}
 	if secret := app.SecretPaths(snap.Root, ps); len(secret) > 0 {
-		return "", "", nil, nil, fmt.Errorf("%s parece tener claves: no hago commit ni se lo enseño a la IA", strings.Join(secret, ", "))
+		return "", "", nil, nil, fmt.Errorf("%s parece tener claves: no hago commit ni se lo enseño a la IA", safetext.Clean(strings.Join(secret, ", ")))
 	}
 	if dirty, err = snap.DirtyBefore(cs); err != nil || len(dirty) > 0 {
 		return
