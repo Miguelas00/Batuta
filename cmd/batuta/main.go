@@ -750,7 +750,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		},
 		OnStepDone: func(i int, r orchestrator.StepResult) {
 			if r.Err != nil {
-				say(fmt.Sprintf("✗ %d/%d %s: %v", i+1, n, r.Step.Title, r.Err))
+				say(fmt.Sprintf("✗ %d/%d %s: %s", i+1, n, r.Step.Title, trust.SanitizeDisplay(r.Err.Error())))
 				return
 			}
 			info := fmt.Sprintf("%d tokens · %s", r.Res.Usage.Total(), r.Res.Duration.Round(time.Second))

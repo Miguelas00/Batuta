@@ -159,7 +159,7 @@ falle (el último intento, Sonnet); con `batuta flujo` desde la línea de comand
 - **Cuota de Claude**: Batuta lee el uso real de tu suscripción (límite de 5 h y semanal) y deja de usar Claude al 95 %.
 - **Cuota de agy**: Gemini Neon, Carbon e Hydrogen comparten una cuota y Helium tiene
   otra. Si una se agota, Batuta pasa a otra IA hasta la hora de renovación que indica agy.
-- ♻ **Caché**: relanzar un plan reutiliza los pasos ya hechos (24 h).
+- ♻ **Caché**: relanzar un plan reutiliza los pasos ya hechos (24 h), salvo los que leen el proyecto si el código ha cambiado.
 - ⚠ Si una tarea de Claude va a gastar mucho, **pregunta antes** (o te deja hacerla con Gemini).
 - `batuta uso` enseña cuánto has gastado por IA, modelo, tipo de tarea y día.
 
@@ -199,6 +199,9 @@ están en [internal/config/defaults.yaml](internal/config/defaults.yaml):
   comandos usaría y te pide `batuta confiar`, que te los muestra antes de aprobar. Lo mismo para `.batuta/config.yaml`
   (con comandos en `verificar:`), los flujos de `.batuta/flujos/` y el `.venv` o `uv` del proyecto. Si `.batuta/` cambia (p.ej. tras un `git pull`), hay
   que volver a aprobarlo. `batuta confiar quitar` revoca la aprobación.
+- **Hooks y servidores de un repo**: si trae `.agents/` o `.agent/` con hooks, MCP o plugins, o filtros en `.git/config`,
+  Batuta no llama a `agy` ni saca fotos con git hasta que lo apruebes (`agy` los ejecutaría sin preguntar). Claude va
+  sin los ajustes del proyecto. Si esos archivos cambian, hay que volver a aprobarlo.
 - **Las IAs no ejecutan comandos**: Claude va sin terminal y Gemini sin ningún comando permitido; los pasos que no editan
   van en solo lectura. En un proyecto sin aprobar, Claude no carga su `.claude/settings.json` ni su `.mcp.json`.
 - `/revisar` y el commit automático nunca mandan a la IA ni commitean archivos con pinta de claves.

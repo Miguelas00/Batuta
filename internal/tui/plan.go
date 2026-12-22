@@ -421,7 +421,7 @@ func (m model) handleStepDone(msg stepDoneMsg) (tea.Model, tea.Cmd) {
 			m.byTarget[res.Target.String()] += res.Usage.Total()
 			m.calls += 1 + len(msg.r.Fixes)
 		}
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + n + " " + s.Title + ": " + msg.r.Err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + n + " " + s.Title + ": " + errText(msg.r.Err))))
 	}
 	res := msg.r.Res
 	if res.Limits != nil && res.Target.Provider == "claude" {

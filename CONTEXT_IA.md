@@ -70,7 +70,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Paso a paso | Cada paso recibe **solo los resultados** de los pasos que necesita (máx. 24k caracteres cada uno) y los adjuntos solo si los lee | El caro (Opus) nunca recibe el material completo, solo la ficha de Gemini. |
 | Modo ligero | Solo en tareas claramente de texto (palabras clave de traducir/redactar, o pasos de flujo sin archivos); en el chat se queda en la carpeta del proyecto | Las sesiones de Claude van ligadas a la carpeta: cambiarla rompería `--resume`. Ante la duda, con herramientas. |
 | Cuota | Fuente: `rate_limit_event` de Claude; parar al 95 % | Mejor no llegar al tope (y nunca al uso extra de pago). |
-| Caché | Solo planes/planificador, 24 h | En el chat repetir una pregunta suele significar "otra respuesta". |
+| Caché | Solo planes/planificador, 24 h. En los pasos que leen el proyecto, la clave incluye el árbol de git: si el código cambia, no se reutiliza | En el chat repetir una pregunta suele significar "otra respuesta". |
 | Router v1 | **Reglas por palabras clave + tamaño de entrada**, sin llamar a ninguna IA para decidir | Decidir no gasta cuota y es predecible. Las reglas viven en YAML y el usuario las cambia. |
 | Estado de cuotas y uso | **Global** en `~/.local/state/batuta/` (`quota.json`, `usage.jsonl`), no por proyecto | Las cuotas son de la cuenta, no del proyecto. `BATUTA_STATE_DIR` lo cambia (tests/demos). |
 | Cuota de agy | Por **grupo**: Neon + Carbon + Hydrogen («Gemini 4») comparten una; Helium otra; los Claude de agy otra (supuesta). El cooldown sale del «Resets in…» del error | Visto el 2026-12-19 al agotarse Gemini 4 (Helium siguió funcionando una hora más). |
@@ -82,6 +82,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Cuota de Claude | Por **cuenta** (si se agota, todos sus modelos); en agy, por **grupo** (fila anterior) | Así funciona cada suscripción. Configurable en `internal/usage` (`accountWide`). |
 | Errores y fallback | Cuota agotada / sin sesión / no instalada / **modelo que ya no existe** (`ErrModel`) → **siguiente IA**. Cualquier otro error → para | No gastar cuota de otra IA repitiendo un fallo que no es de cuota. Si el usuario fuerza una IA, nunca se cambia. |
 | Confianza en proyectos | `batuta confiar` aprueba un proyecto (con o sin `.batuta/`); se guarda el hash de `.batuta/` (o `sin-archivos`) | Un repo ajeno no ejecuta su `.venv`, `uv` ni `verificar:` sin permiso. Si `.batuta/` cambia o aparece, hay que volver a aprobar. Sin aprobar no se usa `python` global si hay `.venv`: daría fallos falsos que la IA intentaría «arreglar». |
+| Programas de un repo | `agy --print` ejecuta sin preguntar los hooks, MCP y plugins de `.agents/` y `.agent/` (en la carpeta y hasta la raíz del repo) y no tiene opción para evitarlo (`disableAllHooks` no existe). `trust.Programs` los busca antes de **cada** llamada, junto a `.claude/settings.json`, `.mcp.json` y los filtros/hooks de `.git`. Sin aprobar: no se llama a `agy` y no se sacan fotos con git si hay filtros; Claude va con `--setting-sources user`. Aprobado: el hash los incluye y Claude va con `user,project` (nunca `settings.local.json`) | Comprobado el 2026-12-22 con repos de prueba. Abrir un repo ajeno no debe ejecutar nada suyo. |
 | Releases | Etiqueta `vX.Y.Z` → `release.yml` (tests sin permisos de escritura, luego GoReleaser con versión fija). **Nunca reutilizar un número**: siempre uno nuevo (v0.3.1, v0.3.2…) | El proxy de módulos de Go guarda cada versión para siempre: mover una etiqueta haría que `go install …@latest` diera el código viejo y errores de checksum. |
 | Seguridad de ejecución | Nunca `sh -c`; argumentos directos; límite de salida; timeouts; sin `--dangerously-skip-permissions` por defecto | Evitar inyección de comandos y procesos descontrolados. |
 
@@ -136,6 +137,7 @@ internal/router/                clasificador de tareas, reglas, @override, expli
 internal/runner/                ejecuta la cadena con fallback y registra uso
 internal/usage/                 usage.jsonl + quota.json (estado global), estadísticas
 internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y de retirados
+internal/safetext/              limpia secuencias de escape de textos ajenos antes de enseñarlos
 internal/repomap/              mapa del proyecto (archivos y funciones públicas) para Gemini al editar
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
@@ -346,6 +348,15 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Cuarta auditoría** (`fix/auditoria-4`, tres rondas y una última relectura). Seguridad: hooks, MCP y
+  plugins de un repo sin aprobar (ver §2, «Programas de un repo»); `apiKeyHelper` o claves en `.claude/settings.json` del
+  proyecto (regla nº 1) → Claude solo con los ajustes del usuario; secuencias de escape en respuestas, errores, rutas y
+  etiquetas (`internal/safetext`). Fallos: una edición cancelada o fallida ya se puede deshacer; sesión caducada de Claude
+  o agy → se abre otra con el contexto; un plan no pisa la sesión de la conversación; cerrar la terminal mata las CLIs;
+  herramienta no instalada o proyecto sin tests ya no cuenta como fallo; `python3` si no hay `python`; un flujo YAML roto no
+  quita los incluidos. Revisado con agy (Neon Medium): 6 de 7 puntos ciertos (falso: que agy suba por encima de `.git`).
+  Los proyectos ya aprobados que tengan alguno de esos archivos hay que volver a aprobarlos una vez.
+  Sin comprobar: el texto real de Claude al agotar la cuota. Idea: `agy usage` enseña la cuota de Gemini.
 - **2026-12-22** — **Release v0.4.2** con las PR #41 y #44 (puntuaciones solo en local y sin cifras en el repo).
 - **2026-12-22** — **Fuera las cifras de Artificial Analysis** (`fix/quitar-cifras-aa`): se quitan la tabla de respaldo de
   `modelinfo.go` y las de `docs/modelos.md`, porque sus condiciones no permiten publicarlas (ni en el repo ni dentro del
