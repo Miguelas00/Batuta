@@ -63,6 +63,7 @@ steps:
 | `needs` | no | Pasos cuyo resultado necesita: `[resumen]`. Los recibe dentro de su prompt |
 | `files` | no | `true` si debe leer los adjuntos. Los demás pasos **no** los reciben (ahorro) |
 | `edits` | no | `true` si puede **modificar archivos** del proyecto. Se marca con ✎ en el plan |
+| `verify` | no | Solo con `edits`: al acabar, Batuta compila y pasa los tests de lo cambiado (en la TUI). Si fallan, la misma IA lo corrige en su sesión (`autocorregir`, 2 intentos) y, si era Gemini, el último intento va a Sonnet. Si sigue fallando, el plan se para |
 | `show` | no | `true` para enseñar su resultado al final (si ninguno lo tiene, se enseña el último) |
 
 ### Tipos de tarea (`kind`) y quién los hace por defecto

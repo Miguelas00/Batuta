@@ -37,6 +37,7 @@ type FlowStep struct {
 	Files  bool            `yaml:"files"`
 	Edits  bool            `yaml:"edits"`
 	Show   bool            `yaml:"show"`
+	Verify bool            `yaml:"verify"` // solo con edits: verificar y autocorregir
 	Prompt string          `yaml:"prompt"`
 }
 
@@ -168,7 +169,7 @@ func (f Flow) Plan(goal string, files []string, workDir string) (*Plan, error) {
 	for _, st := range f.Steps {
 		p.Steps = append(p.Steps, &Step{
 			ID: st.ID, Title: st.Title, Kind: router.Kind(st.Kind), Prompt: st.Prompt,
-			Use: st.Use, Needs: st.Needs, Files: st.Files, Edits: st.Edits, Show: st.Show,
+			Use: st.Use, Needs: st.Needs, Files: st.Files, Edits: st.Edits, Show: st.Show, Verify: st.Verify && st.Edits,
 		})
 	}
 	if err := p.Validate(); err != nil {

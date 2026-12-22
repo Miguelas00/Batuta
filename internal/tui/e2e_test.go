@@ -19,6 +19,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/router"
 	"github.com/Miguelas00/Batuta/internal/trust"
 	"github.com/Miguelas00/Batuta/internal/usage"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 const (
@@ -237,5 +238,113 @@ func TestE2EUntrustedProject(t *testing.T) {
 	}
 	if m.fix != nil || len(m.undo) != 1 {
 		t.Fatalf("la edición se apunta para deshacer y no se corrige: fix=%v undo=%d", m.fix, len(m.undo))
+	}
+}
+
+// h: flujo programar entero desde la TUI. Gemini analiza, Claude planifica (en
+// modo ligero), Gemini implementa y rompe el test, Batuta lo detecta con go test
+// de verdad, Gemini lo arregla en su misma sesión y luego revisa.
+func TestE2EProgramarFlowVerifiesAndFixes(t *testing.T) {
+	log := fakeEnv(t, []fakeRule{
+		{Tool: "agy", Match: "FAIL: TestSuma", Reply: "Corregido.", Write: map[string]string{"suma.go": sumaDoble}},
+		{Tool: "agy", Match: "Revisar los cambios", Reply: "Está bien."},
+		{Tool: "agy", Match: "Implementar el cambio", Reply: "Hecho.", Write: map[string]string{"suma.go": sumaMal}},
+		{Tool: "agy", Match: "Analizar el código", Reply: "Suma está en suma.go; test en suma_test.go."},
+		{Tool: "claude", Reply: "1. Añade un comentario a Suma en suma.go."},
+	})
+	dir := goRepo(t)
+	m := editModel(openApp(t, dir, true), helium)
+	m.forced = nil // automático: cada paso con su IA
+
+	m = typeAndSend(t, m, "/flujo programar documenta la suma")
+	if m.review == nil {
+		t.Fatal("debería abrirse el plan para aprobarlo")
+	}
+	m = typeAndSend(t, m, "") // Enter: ejecutar
+	if m.confirm != nil {     // aviso de tarea cara de Claude: seguir
+		m = typeAndSend(t, m, "")
+	}
+
+	cs := calls(t, log)
+	var tools []string
+	for _, c := range cs {
+		tools = append(tools, c.Tool)
+	}
+	// analizar, planificar, implementar, arreglo, revisar.
+	if strings.Join(tools, ",") != "agy,claude,agy,agy,agy" {
+		t.Fatalf("llamadas inesperadas: %v", tools)
+	}
+	plan, impl, fix := cs[1], cs[2], cs[3]
+	if !strings.Contains(plan.Prompt, "Suma está en suma.go") || plan.Dir == dir {
+		t.Fatalf("Claude planifica solo con el análisis y fuera del proyecto (ligero): dir=%s", plan.Dir)
+	}
+	if !strings.Contains(impl.Prompt, "Añade un comentario a Suma") {
+		t.Fatal("Gemini debe implementar siguiendo el plan de Claude")
+	}
+	if !strings.Contains(fix.Prompt, "FAIL: TestSuma") || !argsHave(fix.Args, "--conversation", "agy-sesion-1") ||
+		!argsHave(fix.Args, "--mode", "accept-edits") || !argsHave(fix.Args, "--settings", agy.SafeSettingsForTest()) {
+		t.Fatalf("el arreglo lleva el fallo, reanuda la sesión y edita sin comandos: %v", fix.Args)
+	}
+	if !argsHave(cs[4].Args, "--mode", "plan") {
+		t.Fatalf("la revisión va en solo lectura: %v", cs[4].Args)
+	}
+	if got := read(t, filepath.Join(dir, "suma.go")); got != sumaDoble {
+		t.Fatalf("suma.go tras el flujo = %q", got)
+	}
+	if m.flow != nil || m.busy || len(m.undo) != 1 {
+		t.Fatalf("debía acabar con una entrada para deshacer: flow=%v busy=%v undo=%d", m.flow, m.busy, len(m.undo))
+	}
+}
+
+// i: si ni Gemini ni Sonnet lo arreglan, el flujo se para sin revisar.
+func TestE2EProgramarFlowStopsWhenStillFailing(t *testing.T) {
+	log := fakeEnv(t, []fakeRule{
+		{Tool: "agy", Match: "Implementar el cambio", Reply: "Hecho.", Write: map[string]string{"suma.go": sumaMal}},
+		{Tool: "agy", Match: "Analizar el código", Reply: "informe"},
+		{Tool: "agy", Match: "FAIL: TestSuma", Reply: "Lo intento."},
+		{Tool: "claude", Match: "FAIL: TestSuma", Reply: "Tampoco."},
+		{Tool: "claude", Reply: "plan"},
+	})
+	dir := goRepo(t)
+	m := editModel(openApp(t, dir, true), helium)
+	m.forced = nil // automático: cada paso con su IA
+	m = typeAndSend(t, m, "/flujo programar documenta la suma")
+	m = typeAndSend(t, m, "")
+	for m.confirm != nil {
+		m = typeAndSend(t, m, "")
+	}
+	cs := calls(t, log)
+	var tools []string
+	for _, c := range cs {
+		tools = append(tools, c.Tool)
+	}
+	// analizar, planificar, implementar, arreglo con Gemini, arreglo con Sonnet; sin revisar.
+	if strings.Join(tools, ",") != "agy,claude,agy,agy,claude" {
+		t.Fatalf("llamadas inesperadas: %v", tools)
+	}
+	son := cs[4]
+	if !argsHave(son.Args, "--model", "sonnet") && !argsHave(son.Args, "--model=sonnet") {
+		t.Fatalf("el último intento debe ir a Sonnet: %v", son.Args)
+	}
+	if !argsHave(son.Args, "--disallowedTools", "Bash") || !strings.Contains(son.Prompt, "documenta la suma") {
+		t.Fatalf("Sonnet sin terminal y con la petición original: %v", son.Args)
+	}
+	if len(m.undo) != 1 {
+		t.Fatalf("lo editado se puede deshacer aunque falle: undo=%d", len(m.undo))
+	}
+}
+
+func TestStepFixNotice(t *testing.T) {
+	m := model{width: 80}
+	p := &orchestrator.Plan{Goal: "x", Steps: []*orchestrator.Step{{ID: "implementar", Title: "Implementar"}}}
+	m.flow = &flowRun{plan: p, states: make([]stepState, 1)}
+	next, cmd := m.handleStepFix(stepFixMsg{run: m.flow, i: 0, attempt: 2, tries: 2, target: "claude:sonnet", escalated: true,
+		failed: verify.Result{Label: "go test ./...", Output: "FAIL: TestSuma"}})
+	if cmd == nil || next.(model).flow.states[0].activity != "corrigiendo" || next.(model).flow.states[0].target != "claude:sonnet" {
+		t.Fatal("debería avisar y marcar el paso como corrigiendo con la IA nueva")
+	}
+	// De otra ejecución: se ignora.
+	if _, cmd := m.handleStepFix(stepFixMsg{run: &flowRun{}, i: 0}); cmd != nil {
+		t.Fatal("un aviso de otra ejecución no debe imprimirse")
 	}
 }

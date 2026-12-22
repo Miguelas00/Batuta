@@ -32,6 +32,9 @@ type Step struct {
 	Files  bool            // recibe los archivos adjuntos
 	Edits  bool            // puede editar archivos del proyecto
 	Show   bool            // su resultado se enseña completo al terminar
+	// Verify: tras editar se compila y se pasan los tests (Hooks.Verify); si
+	// falla, la misma IA lo corrige y el último intento sube a Sonnet.
+	Verify bool
 
 	Decision router.Decision // IA asignada (Chain[0]) y alternativas
 }
