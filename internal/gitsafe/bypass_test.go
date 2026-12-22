@@ -124,6 +124,26 @@ func TestProgramsBypass(t *testing.T) {
 		t.Error("el diff ha ejecutado un programa del repo anidado")
 	}
 
+	// core.hooksPath = enlace/../h: hay que seguir el enlace antes de subir.
+	dir = repo()
+	other := t.TempDir()
+	write(t, filepath.Join(other, "h", "pre-commit"), "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(other, "h", "pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(other, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(other, "x"), filepath.Join(dir, "enlace")); err != nil {
+		t.Fatal(err)
+	}
+	for _, hp := range []string{"enlace/../h", dir + "/enlace/../h"} {
+		run(t, dir, "config", "core.hooksPath", hp)
+		if hs, err := CommitHooks(dir); err == nil && len(hs) == 0 {
+			t.Errorf("hooks en %q: no se han detectado", hp)
+		}
+	}
+
 	// Un nombre de filtro que no es UTF-8 válido.
 	dir = repo()
 	t.Setenv("LC_ALL", "C.UTF-8")

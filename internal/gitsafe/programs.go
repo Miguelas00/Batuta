@@ -193,11 +193,11 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 	}
 	base := oneLine(string(out))
 	if !filepath.IsAbs(base) {
-		base = filepath.Join(dir, base)
+		base = dir + string(filepath.Separator) + base // sin filepath.Join: «enlace/..» no es la misma carpeta
 	}
 	var hs []string
 	for _, n := range names {
-		p := filepath.Join(base, n)
+		p := base + string(filepath.Separator) + n
 		st, err := os.Stat(p)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err // ante la duda, no se da por revisado
