@@ -59,6 +59,8 @@ func main() {
 		fmt.Println("batuta", app.Version)
 	case "providers":
 		code = cmdProviders(ctx)
+	case "modelos":
+		code = cmdModels(ctx, os.Args[2:])
 	case "quota":
 		code = cmdQuota(os.Args[2:])
 	case "config":
@@ -104,6 +106,8 @@ Uso:
   batuta plan [-f …] "…"             divide la petición en pasos y los reparte entre IAs
                                      (-y sin preguntar · -dry-run solo el plan · -sin-cache rehacer todo)
   batuta providers                   CLIs instaladas y modelos disponibles
+  batuta modelos                     actualiza ahora las puntuaciones de los modelos (solas, una vez por semana)
+  batuta modelos clave [quitar]      guarda tu clave gratuita de Artificial Analysis (solo en tu PC)
   batuta uso [-dias 7]               cuánto has gastado por IA, modelo, tipo y día
   batuta quota                       cuota de Claude (5 h / semana) y destinos sin cuota
   batuta quota mark destino [5h]     avisar de que una IA está sin cuota
@@ -305,6 +309,7 @@ func decisionJSON(d router.Decision) map[string]any {
 // --- subcomandos ---
 
 func cmdProviders(ctx context.Context) int {
+	app.LoadModelData()
 	ps := app.Registry()
 	used := configuredTargets()
 	stateDir, now := usage.DefaultDir(), time.Now()

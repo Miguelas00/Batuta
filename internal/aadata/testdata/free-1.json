@@ -1,0 +1,266 @@
+{
+ "tier": "free",
+ "intelligence_index_version": 5.1,
+ "pagination": {
+  "page": 1,
+  "page_size": 200,
+  "total_pages": 2,
+  "has_more": true
+ },
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000005011",
+   "name": "GLM-9 (Max)",
+   "slug": "glm-9",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 11,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 12,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000013071",
+   "name": "Gemini 4 Neon (xhigh)",
+   "slug": "gemini-4-neon",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 71,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 201.6,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000018070",
+   "name": "Gemini 4 Neon (High)",
+   "slug": "gemini-4-neon-high",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 70,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": null,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000018000",
+   "name": "Gemini Helium (High)",
+   "slug": "gemini-helium-high",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": null,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 303,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000017026",
+   "name": "Gemini Helium (Low)",
+   "slug": "gemini-helium-low",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 26,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": null
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000017044",
+   "name": "Gemini 4 Hydrogen",
+   "slug": "gemini-4-hydrogen",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 44,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 100,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  }
+ ]
+}

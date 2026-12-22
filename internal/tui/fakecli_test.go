@@ -217,6 +217,7 @@ func fakeEnv(t *testing.T, rules []fakeRule) string {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "config"))
 	t.Setenv("HOME", filepath.Join(tmp, "home"))
 	t.Setenv("GOTOOLCHAIN", "local")
+	t.Setenv("AA_API_KEY", "") // los tests nunca salen a internet
 	return filepath.Join(tmp, "llamadas.jsonl")
 }
 

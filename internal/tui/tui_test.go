@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -241,10 +242,14 @@ func TestFlowReviewScreen(t *testing.T) {
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	next, _ = next.(model).Update(tea.KeyMsg{Type: tea.KeyRight})
 	m = next.(model)
-	if got := m.review.Steps[1].Target().String(); got != "claude:sonnet" {
-		t.Fatalf("→ debería pasar de opus a sonnet, no a %s", got)
+	// El orden depende de las puntuaciones (modelinfo.go), que cambian.
+	targets := m.rankedTargets()
+	opus := slices.Index(targets, config.Target{Provider: "claude", Model: "opus"})
+	want := targets[(opus+1)%len(targets)]
+	if got := m.review.Steps[1].Target(); got != want {
+		t.Fatalf("→ debería pasar de opus a %s, no a %s", want, got)
 	}
-	if !strings.Contains(m.review.CostSummary(), "sonnet") {
+	if !strings.Contains(m.review.CostSummary(), config.ShortModel(want.Model)) {
 		t.Error("el gasto debería actualizarse")
 	}
 	// Esc cancela sin ejecutar nada.

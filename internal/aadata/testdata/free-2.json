@@ -1,0 +1,313 @@
+{
+ "tier": "free",
+ "intelligence_index_version": 5.1,
+ "pagination": {
+  "page": 2,
+  "page_size": 200,
+  "total_pages": 2,
+  "has_more": false
+ },
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000015061",
+   "name": "Claude Opus 5.5 (Max, Default Fallback)",
+   "slug": "claude-opus-5-5",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 61,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 90,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000019033",
+   "name": "Claude Opus 5.5 (Low)",
+   "slug": "claude-opus-5-5-low",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 33,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 91,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000015077",
+   "name": "Claude Opus 5.6 (Max)",
+   "slug": "claude-opus-5-6",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 77,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 92,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000021035",
+   "name": "Claude Sonnet 5.6 (Low)",
+   "slug": "claude-sonnet-5-6-low",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 35,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 150,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000017066",
+   "name": "Claude Sonnet 5.6 (Max)",
+   "slug": "claude-sonnet-5-6",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 66,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 151,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000030009",
+   "name": "Claude Haiku 5.5 (Non-reasoning)",
+   "slug": "claude-haiku-5-5-non-reasoning",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 9,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 300,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000024005",
+   "name": "Claude Sonnet 4",
+   "slug": "claude-sonnet-4-20250514",
+   "release_date": "2026-01-01",
+   "model_creator": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Ejemplo",
+    "color": "#000000"
+   },
+   "evaluations": {
+    "artificial_analysis_intelligence_index": 5,
+    "artificial_analysis_coding_index": null,
+    "artificial_analysis_agentic_index": null,
+    "artificial_analysis_finance_and_accounting_index": null,
+    "artificial_analysis_strategy_and_ops_index": null,
+    "artificial_analysis_legal_index": null,
+    "artificial_analysis_healthcare_and_medical_index": null,
+    "artificial_analysis_engineering_index": null,
+    "artificial_analysis_economics_index": null
+   },
+   "artificial_analysis_intelligence_index_cost": {
+    "total_cost": 1.5,
+    "cost_per_task": null
+   },
+   "pricing": {
+    "price_1m_input_tokens": 1,
+    "price_1m_output_tokens": 2,
+    "price_1m_cache_hit_tokens": null,
+    "price_1m_cache_write_tokens": null
+   },
+   "performance": {
+    "median_output_tokens_per_second": null,
+    "median_time_to_first_token_seconds": null,
+    "median_time_to_first_answer_token_seconds": null,
+    "median_end_to_end_response_time_seconds": null
+   },
+   "performance_v3": {
+    "mean_output_tokens_per_second": 50,
+    "mean_time_to_first_token_seconds": 1.2,
+    "mean_time_to_first_answer_token_seconds": null
+   }
+  }
+ ]
+}

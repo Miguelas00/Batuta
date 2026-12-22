@@ -2,12 +2,14 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/Miguelas00/Batuta/internal/aadata"
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
 )
@@ -56,4 +58,31 @@ func modelNewsText(news []app.ModelNews) string {
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// modelDataMsg: resultado de la descarga semanal de puntuaciones.
+type modelDataMsg struct {
+	updated bool
+	err     error
+}
+
+// refreshModelDataCmd actualiza las puntuaciones en segundo plano (una vez por
+// semana y solo si hay clave).
+func refreshModelDataCmd() tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		updated, err := app.RefreshModelData(ctx, false)
+		return modelDataMsg{updated: updated, err: err}
+	}
+}
+
+func (m model) handleModelData(msg modelDataMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case errors.Is(msg.err, aadata.ErrKey):
+		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ " + msg.err.Error())))
+	case msg.updated:
+		return m, tea.Println(stDim.Render("  Puntuaciones de los modelos al día (Artificial Analysis)."))
+	}
+	return m, nil // sin internet o sin clave: se siguen usando los datos de antes
 }
