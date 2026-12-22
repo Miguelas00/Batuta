@@ -271,8 +271,9 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.4.0** (2026-12-22, 6 plataformas + `checksums.txt`; incluye los tests con CLI falsa, `/deshacer [archivo…]`
-  y `/compactar`; v0.3.3 y v0.3.2 siguen publicadas, v0.3.0 y v0.3.1 borradas). Repo
+- **Release actual: v0.4.1** (2026-12-22, 6 plataformas + `checksums.txt`; flujo `programar` nuevo con verificación; la v0.4.0
+  trajo los tests con CLI falsa, `/deshacer [archivo…]` y `/compactar`; v0.4.0, v0.3.3 y v0.3.2 siguen publicadas, v0.3.0 y
+  v0.3.1 borradas). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
   `v*` sin que el usuario lo pida.**
@@ -345,6 +346,9 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Release v0.4.1** con el flujo `programar` nuevo (PR #42). A vigilar al usarlo (no tocar sin datos):
+  la revisión no recibe el diff (lee los archivos), e implementar con Helium High puede quedarse corto en cambios
+  complejos (se puede cambiar a Neon High o Sonnet en la aprobación).
 - **2026-12-22** — **Puntuaciones de Artificial Analysis al día** (`feat/sync-modelos-aa`, PR #41): `internal/aadata`
   descarga la API gratuita (`/api/v2/language/models/free`) una vez por semana al abrir la TUI y la guarda en
   `~/.local/state/batuta/puntuaciones.json`; `config.UseModelData` la pone por encima de la tabla de respaldo. Clave con
