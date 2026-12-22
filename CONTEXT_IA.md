@@ -139,6 +139,7 @@ internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y 
 internal/repomap/              mapa del proyecto (archivos y funciones públicas) para Gemini al editar
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
+internal/aadata/                puntuaciones de Artificial Analysis (API gratuita, semanal, solo en local)
 docs/modelos.md                 inteligencia y velocidad de cada modelo (Artificial Analysis) y pruebas del reparto
 PLAN.md                         plan de ataque por fases
 CONTEXT_IA.md                   ESTE archivo
@@ -348,6 +349,11 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 - **2026-12-22** — **Release v0.4.1** con el flujo `programar` nuevo (PR #42). A vigilar al usarlo (no tocar sin datos):
   la revisión no recibe el diff (lee los archivos), e implementar con Helium High puede quedarse corto en cambios
   complejos (se puede cambiar a Neon High o Sonnet en la aprobación).
+- **2026-12-22** — **Puntuaciones de Artificial Analysis al día** (`feat/sync-modelos-aa`, PR #41): `internal/aadata`
+  descarga la API gratuita (`/api/v2/language/models/free`) una vez por semana al abrir la TUI y la guarda en
+  `~/.local/state/batuta/puntuaciones.json`; `config.UseModelData` la pone por encima de la tabla de respaldo. Clave con
+  `batuta modelos clave`. Nunca toca `defaults.yaml`. Descartado un workflow que abría una PR semanal: las condiciones del
+  nivel gratuito no permiten publicar los datos y el repo es público. Los tests ya no dependen del orden de las puntuaciones.
 - **2026-12-22** — **Flujo `programar` nuevo** (`feat/programar-verificado`): Gemini Helium High analiza, Claude planifica
   en modo ligero (solo con el análisis, sin ver el proyecto), Gemini implementa siguiendo el plan y Batuta verifica al
   acabar el paso (`verify: true`, `Hooks.Verify` desde la TUI con la foto de git). Si falla, Gemini corrige en su misma

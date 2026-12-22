@@ -93,6 +93,7 @@ batuta "Resume esto" -f informe.md             # con adjuntos (→ Gemini Helium
 batuta "@claude:haiku traduce: hola"           # eligiendo IA y modelo
 batuta route "Revisa este código"              # qué IA elegiría, sin gastar nada
 batuta providers                               # CLIs y modelos (marca los nuevos y avisa de los retirados)
+batuta modelos clave                           # clave gratuita de Artificial Analysis: puntuaciones al día cada semana
 batuta uso [-dias 7]                           # gasto por IA, modelo, tipo y día
 batuta quota [mark <ia> 5h | reset [<ia>]]     # cuotas
 batuta config [init]                           # ver las reglas que se usan · crear tu configuración

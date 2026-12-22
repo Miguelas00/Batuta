@@ -1,9 +1,10 @@
 # Modelos de Batuta: inteligencia y velocidad
 
-> Datos copiados **a mano** el **2026-12-19**. Los términos de uso de Artificial Analysis no permiten leer su web
-> con programas y no tiene una API pública, así que Batuta no los descarga solo: se revisan a mano de vez en cuando.
-> Los mismos números están en `internal/config/modelinfo.go`, que es lo que usan los menús para ordenar y mostrar
-> «IA 57 · 121 tok/s». Si los actualizas, cambia los dos sitios.
+> Source: [Artificial Analysis](https://artificialanalysis.ai) (Intelligence Index v5.1).
+>
+> Las tablas de esta página son una **foto copiada a mano el 2026-12-19**, con la que se decidió el reparto. Es también
+> la tabla de respaldo de Batuta (`internal/config/modelinfo.go`): los menús ordenan con ella y muestran
+> «IA 57 · 121 tok/s». Con una clave gratuita, Batuta la pone al día solo en tu PC; ver [Actualización](#actualización).
 >
 > Lo que de verdad decide el reparto es **tu uso real**: mira `batuta uso`.
 
@@ -98,6 +99,31 @@ con la cuenta del usuario, así que gastaron su cuota real. Una hora después **
 gastaba fuera de Batuta (la app, otras sesiones), así que los tokens que contó Batuta no dicen cuánto da. Neon y Carbon
 se siguen reservando para revisar y para cuando Claude no tiene cuota porque son más lentos y gastan más por tarea, no
 por el tamaño de la cuota. (Corregido el 2026-12-22.)
+
+## Actualización
+
+Con una clave gratuita de Artificial Analysis, Batuta descarga las puntuaciones al abrirse, en segundo plano y como mucho
+una vez por semana, de su **API oficial gratuita** (`/api/v2/language/models/free`):
+
+```bash
+batuta modelos clave          # guarda la clave (una sola vez) y descarga los datos
+batuta modelos                # actualiza ahora
+batuta modelos clave quitar   # borra la clave
+```
+
+La clave se crea en https://artificialanalysis.ai/api-key-management-redirect (plan Free, sin pagar nada).
+
+- **Dónde se guarda**: los datos en `~/.local/state/batuta/puntuaciones.json` (unos pocos KB: solo los modelos que conoce
+  Batuta) y la clave en `~/.config/batuta/artificialanalysis.key`, que solo puede leer tu usuario. También vale la variable
+  `AA_API_KEY`. La clave solo se envía a Artificial Analysis; a las CLIs de IA no les llega esa variable.
+- **Sin clave o sin internet** se usan los últimos datos descargados o la tabla de respaldo.
+- Lo que la API no devuelve se queda como estaba. Si pasa a otra versión del índice, no se mezclan las dos escalas.
+- El rango de Claude solo cambia si llegan los niveles low y max de la misma versión.
+- Solo cambian los menús: el reparto (`defaults.yaml`) no se toca nunca.
+
+**Por qué no se publican los datos**: las [condiciones](https://artificialanalysiscdn.com/legal/ProDataPlatformTerms.pdf)
+(v1.1) cubren también el nivel gratuito. Permiten el uso interno y citar datos sueltos con atribución, pero no reproducirlos
+en público «in a structured, tabular, or machine-readable format» (§2.3). Por eso no hay un workflow que los suba al repo.
 
 ## Fuentes
 

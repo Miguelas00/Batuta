@@ -89,6 +89,7 @@ func New(ctx context.Context) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	LoadModelData()
 	ps := Registry()
 	installed := map[string]bool{}
 	for name, p := range ps {

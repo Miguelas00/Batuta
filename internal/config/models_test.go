@@ -107,3 +107,32 @@ func TestAutoCommitMessage(t *testing.T) {
 		t.Fatal("valor desconocido")
 	}
 }
+
+func TestUseModelData(t *testing.T) {
+	t.Cleanup(func() { downloaded.Store(nil) })
+	UseModelData(ModelData{Date: "2027-01-01", IndexVersion: InfoIndexVersion,
+		Models: map[string]ModelInfo{"neon-high": {Index: 70}, "helium-low": {TokS: 215}, "raro": {TokS: 9}},
+		Claude: map[string][2]int{"opus": {80, 90}}})
+	neon, _ := Info(Target{Provider: "agy", Model: "gemini-4-neon-high"})
+	if want := (ModelInfo{70, modelInfo["neon-high"].TokS, modelInfo["neon-high"].TaskMin}); neon != want {
+		t.Errorf("lo que no llega se conserva: %+v, quiero %+v", neon, want)
+	}
+	if got := InfoLabel(Target{Provider: "agy", Model: "gemini-helium-low"}); got != "IA 25 · 215 tok/s" {
+		t.Errorf("helium-low: %q", got)
+	}
+	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); !ok {
+		t.Error("un modelo que no llega debe seguir en la tabla")
+	}
+	if _, ok := Info(Target{Provider: "agy", Model: "raro"}); ok {
+		t.Error("sin puntuación no se añade")
+	}
+	if ModelRank("opus") >= ModelRank("gemini-4-neon-xhigh") || DataDate() != "2027-01-01" {
+		t.Error("debe ordenar con los datos descargados")
+	}
+
+	// Otra versión del índice: no se mezclan las dos escalas.
+	UseModelData(ModelData{IndexVersion: "6.0", Models: map[string]ModelInfo{"neon-high": {Index: 30}}})
+	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); ok {
+		t.Error("con otra versión no se usan las puntuaciones viejas")
+	}
+}
