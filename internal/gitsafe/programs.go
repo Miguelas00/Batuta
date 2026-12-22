@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -185,7 +186,7 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	base := strings.TrimRight(string(out), "\r\n")
+	base := oneLine(string(out))
 	if !filepath.IsAbs(base) {
 		base = filepath.Join(dir, base)
 	}
@@ -193,6 +194,9 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 	for _, n := range names {
 		p := filepath.Join(base, n)
 		st, err := os.Stat(p)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err // ante la duda, no se da por revisado
+		}
 		if err == nil && !st.IsDir() && (runtime.GOOS == "windows" || st.Mode()&0o111 != 0) {
 			b, err := os.ReadFile(p)
 			if err != nil {

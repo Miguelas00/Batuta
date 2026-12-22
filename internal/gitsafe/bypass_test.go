@@ -55,6 +55,18 @@ func TestProgramsBypass(t *testing.T) {
 		t.Errorf("repo limpio: %v %v", ps, err)
 	}
 
+	// Una carpeta de hooks cuyo nombre acaba en salto de línea.
+	dir = repo()
+	hooks := filepath.Join(t.TempDir(), "hooks\n")
+	write(t, filepath.Join(hooks, "pre-commit"), "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(hooks, "pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "config", "core.hooksPath", hooks)
+	if hs, err := CommitHooks(dir); err == nil && len(hs) == 0 {
+		t.Error("carpeta de hooks acabada en salto de línea: no se ha detectado")
+	}
+
 	// Un nombre de filtro que no es UTF-8 válido.
 	dir = repo()
 	t.Setenv("LC_ALL", "C.UTF-8")

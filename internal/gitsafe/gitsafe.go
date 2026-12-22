@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,7 +69,17 @@ func Root(dir string) (string, error) {
 	if err != nil {
 		return "", ErrNotRepo
 	}
-	return strings.TrimSuffix(strings.TrimSuffix(out, "\n"), "\r"), nil // solo el final: un nombre puede acabar en espacio
+	return oneLine(out), nil
+}
+
+// oneLine quita solo el salto de línea que añade git: una ruta puede acabar en
+// espacio, y recortar de más llevaría a revisar otra carpeta.
+func oneLine(s string) string {
+	s = strings.TrimSuffix(s, "\n")
+	if runtime.GOOS == "windows" {
+		s = strings.TrimSuffix(s, "\r")
+	}
+	return s
 }
 
 // IsRepo dice si dir está dentro de un repositorio git.
