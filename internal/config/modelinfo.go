@@ -11,7 +11,8 @@ type ModelInfo struct {
 	TaskMin float64 // minutos por tarea del índice (0 = no se sabe)
 }
 
-// InfoDate: cuándo se copiaron los datos.
+// BEGIN GENERATED (tools/syncmodelos)
+// InfoDate: cuándo se actualizaron los datos.
 const InfoDate = "2026-12-19"
 
 // modelInfo, por nombre corto ("neon-xhigh"). Claude va aparte: Batuta no le
@@ -29,6 +30,8 @@ var modelInfo = map[string]ModelInfo{
 // claudeRange: Intelligence Index de cada alias de Claude, del esfuerzo más
 // bajo (low) al más alto (max). Para ordenar se usa el punto medio.
 var claudeRange = map[string][2]int{"opus": {32, 55}, "sonnet": {23, 52}, "haiku": {17, 34}}
+
+// END GENERATED (tools/syncmodelos)
 
 // Info devuelve los datos conocidos de un destino.
 func Info(t Target) (ModelInfo, bool) {

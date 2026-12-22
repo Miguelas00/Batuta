@@ -1,0 +1,63 @@
+name: sync-models
+# Actualiza una vez por semana los datos de inteligencia/velocidad de
+# internal/config/modelinfo.go usando la API gratuita de Artificial Analysis
+# y abre una PR para revisión. Nunca cambia el reparto (defaults.yaml) solo.
+on:
+  schedule:
+    - cron: "0 8 * * 1" # lunes a las 08:00 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Comprobar secreto AA_API_KEY
+        id: check
+        env:
+          AA_API_KEY: ${{ secrets.AA_API_KEY }}
+        run: |
+          if [ -z "$AA_API_KEY" ]; then
+            echo "AA_API_KEY no está configurado en Secrets: nada que hacer."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.check.outputs.configured == 'true'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.check.outputs.configured == 'true'
+        with: { go-version-file: go.mod }
+      - name: Actualizar modelinfo.go
+        if: steps.check.outputs.configured == 'true'
+        env:
+          AA_API_KEY: ${{ secrets.AA_API_KEY }}
+        run: |
+          go run ./tools/syncmodelos
+          go test -race ./internal/config/...
+      - name: Abrir o actualizar PR si hay cambios
+        if: steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet internal/config/modelinfo.go; then
+            echo "Sin cambios en modelinfo.go."
+            exit 0
+          fi
+          branch="chore/sync-modelos-aa"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add internal/config/modelinfo.go
+          git commit -m "Modelos: actualizar puntuaciones de Artificial Analysis"
+          git push --force origin "$branch"
+          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "PR ya abierta y actualizada."
+          else
+            gh pr create --base main --head "$branch" \
+              --title "Modelos: actualizar datos de Artificial Analysis" \
+              --body "Actualización automática semanal de \`internal/config/modelinfo.go\` con la API gratuita de datos de Artificial Analysis. No cambia el reparto (\`defaults.yaml\`)."
+          fi
