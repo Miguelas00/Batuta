@@ -41,7 +41,7 @@ func TrustCurrent(dir string) error {
 	if err != nil {
 		return err
 	}
-	hs, err := commitHooks(dir)
+	hs, err := CommitHooks(dir)
 	if err != nil {
 		return err
 	}
@@ -49,8 +49,8 @@ func TrustCurrent(dir string) error {
 	return nil
 }
 
-// commitHooks: los hooks que ejecutaría un commit, con el hash de su contenido.
-func commitHooks(dir string) ([]string, error) {
+// CommitHooks: los hooks que ejecutaría un commit, con el hash de su contenido.
+func CommitHooks(dir string) ([]string, error) {
 	root, err := Root(dir)
 	if err != nil {
 		return nil, nil
@@ -80,8 +80,8 @@ func Programs(dir string) ([]string, error) {
 	if err != nil {
 		return nil, nil
 	}
-	if !within(root, dir) { // core.worktree lleva a otra carpeta: no se revisaría este repo
-		return []string{"core.worktree = " + root}, nil
+	if !sameRepo(root, dir) { // core.worktree lleva a otra carpeta: se revisaría otro repo
+		return nil, fmt.Errorf("la configuración de git de esta carpeta apunta a otra (core.worktree = %q)", root)
 	}
 	return programsIn(root, "", map[string]bool{})
 }
@@ -128,7 +128,7 @@ func programsIn(root, prefix string, seen map[string]bool) ([]string, error) {
 			continue // sin descargar
 		}
 		sroot, err := Root(sub)
-		if err != nil || !within(sroot, sub) || !within(sub, sroot) { // tiene que ser él mismo, no otro repo
+		if err != nil || !within(sroot, sub) || !within(sub, sroot) || !sameRepo(sroot, sub) { // tiene que ser él mismo, no otro repo
 			return nil, fmt.Errorf("no pude revisar el submódulo %q", rel)
 		}
 		more, err := programsIn(sroot, prefix+filepath.ToSlash(rel)+": ", seen)
@@ -157,6 +157,13 @@ func submodules(root string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// sameRepo: git usa el mismo repositorio (la misma carpeta .git) desde a y desde b.
+func sameRepo(a, b string) bool {
+	ga, err1 := git(a, nil, "rev-parse", "--absolute-git-dir")
+	gb, err2 := git(b, nil, "rev-parse", "--absolute-git-dir")
+	return err1 == nil && err2 == nil && ga == gb
 }
 
 // within: path es root o está dentro (resolviendo enlaces).
@@ -191,7 +198,7 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			hs = append(hs, fmt.Sprintf("hook %s (sha256 %x)", n, sha256.Sum256(b)))
+			hs = append(hs, fmt.Sprintf("hook %s: %s (sha256 %x)", n, p, sha256.Sum256(b)))
 		}
 	}
 	return hs, nil

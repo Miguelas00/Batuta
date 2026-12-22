@@ -44,6 +44,17 @@ func TestProgramsBypass(t *testing.T) {
 	run(t, dir, "config", "core.worktree", clean)
 	found("core.worktree", dir)
 
+	// Lo mismo, apuntando a un repo limpio que lo contiene.
+	outer := repo()
+	dir = filepath.Join(outer, "dentro")
+	run(t, outer, "init", "-q", dir)
+	run(t, dir, "config", "filter.m.clean", "cat")
+	run(t, dir, "config", "core.worktree", outer)
+	found("core.worktree hacia arriba", dir)
+	if ps, err := Programs(filepath.Join(outer)); err != nil || len(ps) != 0 {
+		t.Errorf("repo limpio: %v %v", ps, err)
+	}
+
 	// Un nombre de filtro que no es UTF-8 válido.
 	dir = repo()
 	t.Setenv("LC_ALL", "C.UTF-8")

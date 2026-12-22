@@ -21,6 +21,7 @@ import (
 	"unicode"
 
 	"github.com/Miguelas00/Batuta/internal/atomicfile"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 )
 
 const storeFile = "trusted.json"
@@ -107,6 +108,15 @@ func Read(projectDir string) (Contents, error) {
 	programs, err := Programs(projectDir)
 	if err != nil {
 		return Contents{}, err
+	}
+	// Los hooks de commit no bloquean nada sin aprobar (no se hacen commits), pero
+	// aprobar el proyecto los aprueba: hay que enseñarlos y vigilarlos.
+	hooks, err := gitsafe.CommitHooks(projectDir)
+	if err != nil {
+		return Contents{}, err
+	}
+	if len(hooks) > 0 {
+		programs = append(programs, Program{Tool: "git", Name: ".git (hooks de commit)", Data: []byte(strings.Join(hooks, "\n"))})
 	}
 	if len(files) == 0 && len(programs) == 0 {
 		return Contents{Hash: EmptyHash}, nil

@@ -76,7 +76,7 @@ func CommitChanges(root string, cs []Change, msg string) (string, error) {
 	if err := checkPrograms(root); err != nil {
 		return "", err
 	}
-	hs, err := commitHooks(root)
+	hs, err := CommitHooks(root)
 	if err != nil {
 		return "", err
 	}
