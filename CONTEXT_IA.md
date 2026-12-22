@@ -271,7 +271,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.4.1** (2026-12-22, 6 plataformas + `checksums.txt`; flujo `programar` nuevo con verificación; la v0.4.0
+- **Release actual: v0.4.2** (2026-12-22, 6 plataformas + `checksums.txt`; puntuaciones de modelos con clave propia y sin
+  cifras de Artificial Analysis en el binario; la v0.4.1, con el flujo `programar` nuevo, la v0.4.0
   trajo los tests con CLI falsa, `/deshacer [archivo…]` y `/compactar`; v0.4.0, v0.3.3 y v0.3.2 siguen publicadas, v0.3.0 y
   v0.3.1 borradas). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
@@ -346,6 +347,7 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Release v0.4.2** con las PR #41 y #44 (puntuaciones solo en local y sin cifras en el repo).
 - **2026-12-22** — **Fuera las cifras de Artificial Analysis** (`fix/quitar-cifras-aa`): se quitan la tabla de respaldo de
   `modelinfo.go` y las de `docs/modelos.md`, porque sus condiciones no permiten publicarlas (ni en el repo ni dentro del
   binario). Sin datos descargados, los menús ordenan por familia y esfuerzo (también los Claude de agy) y no enseñan
