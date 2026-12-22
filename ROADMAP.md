@@ -41,6 +41,8 @@
 - [x] **Bucle plan → implementar → verificar → revisar** (flujo `programar`, 2026-12-22): Gemini analiza, Claude planifica en modo
       ligero (solo con el análisis), Gemini implementa, Batuta verifica y Gemini corrige en su sesión (el último intento,
       Sonnet); si sigue fallando se para sin revisar. Opción `verify: true` para cualquier flujo. Probado con la CLI falsa.
+- [ ] **A vigilar en `programar`** (solo si se nota al usarlo): pasar al paso `revisar` el diff real sin secretos (como `/revisar`)
+      en vez de que lea los archivos; e `implementar` con Helium High puede quedarse corto en cambios complejos.
 - [x] **Revisión del diff** (`/revisar [foco]`, 2026-12-19): Gemini Neon revisa en solo lectura la última edición (o lo no commiteado);
       `revisar_tras_editar: true` la lanza sola tras cada edición verificada. Probado en real: encontró 3 problemas ciertos.
 - [x] **Contexto de proyecto automático**: mapa del repo para Gemini al editar (`mapa_repo`, plan 2).
