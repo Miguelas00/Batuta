@@ -14,7 +14,7 @@ type score struct {
 }
 
 type scores struct {
-	models map[string]score    // clave de modelInfo: "neon-xhigh", "claude-opus-5-5-low"
+	models map[string]score    // nombre corto: "neon-xhigh", "claude-opus-5-5-low"
 	claude map[string][2]score // alias: esfuerzos low y max de la misma versión
 }
 
@@ -55,7 +55,7 @@ type candidate struct {
 	exact   bool // el paréntesis del nombre es solo el esfuerzo, sin coletillas
 }
 
-// extract traduce los modelos de la API a las claves de config.modelInfo. Lo que
+// extract traduce los modelos de la API a los nombres cortos de config.ModelData. Lo que
 // no reconoce con seguridad no se usa.
 func extract(models []apiModel) scores {
 	found := map[string][]candidate{}

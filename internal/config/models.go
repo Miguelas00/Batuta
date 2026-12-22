@@ -18,25 +18,28 @@ func ShortModel(m string) string {
 	return geminiPrefix.ReplaceAllString(m, "")
 }
 
-// Familias y esfuerzos, de más a menos potente (para lo que no está en la tabla).
+// Familias y esfuerzos, de más a menos potente, a criterio nuestro (para cuando
+// no hay puntuación descargada).
 var (
 	modelFamilies = []string{"opus", "sonnet", "haiku", "neon", "carbon", "helium", "hydrogen", "argon", "flash"}
 	modelEfforts  = []string{"xhigh", "high", "medium", "low"}
 )
 
 // ModelRank ordena de más a menos inteligente (menor = mejor). Acepta el nombre
-// completo o el corto de un modelo de agy. Usa el Intelligence Index de la
-// tabla (modelinfo.go) y, si no está, la familia y el esfuerzo. Lo desconocido
+// completo o el corto de un modelo de agy. Usa el Intelligence Index
+// descargado (modelinfo.go) y, si no hay, la familia y el esfuerzo. Lo desconocido
 // va al final.
 func ModelRank(m string) int {
 	short := ShortModel(m)
-	if i, ok := currentData().Models[short]; ok {
+	if i, ok := currentData().Models[short]; ok && i.Index > 0 {
 		return 100 - i.Index
 	}
 	if r, ok := currentData().Claude[short]; ok {
 		return 100 - (r[0]+r[1])/2
 	}
-	family, effort, _ := strings.Cut(short, "-")
+	// "neon-high", o "claude-opus-5-5-high" (los Claude de agy).
+	family, rest, _ := strings.Cut(strings.TrimPrefix(short, "claude-"), "-")
+	effort := rest[strings.LastIndex(rest, "-")+1:]
 	f := slices.Index(modelFamilies, family)
 	if f < 0 {
 		return 999

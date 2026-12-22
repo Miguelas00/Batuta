@@ -17,16 +17,31 @@ func TestShortModel(t *testing.T) {
 	}
 }
 
-func TestModelRank(t *testing.T) {
-	// Por Intelligence Index (Artificial Analysis v5.1); Claude por el punto medio de su rango.
-	order := []string{"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-carbon-high", "gemini-4-neon-medium",
-		"gemini-helium-high", "opus", "gemini-helium-medium", "sonnet", "haiku", "gemini-4-hydrogen-low",
-		"gemini-4-argon-high", "desconocido"}
+// useTestData: puntuaciones inventadas (no son de Artificial Analysis).
+func useTestData(t *testing.T) {
+	t.Cleanup(func() { downloaded.Store(nil) })
+	UseModelData(ModelData{Date: "2027-01-01",
+		Models: map[string]ModelInfo{"helium-low": {90, 100}, "neon-high": {80, 0}, "carbon-high": {0, 50}},
+		Claude: map[string][2]int{"haiku": {80, 90}, "opus": {10, 20}}})
+}
+
+func checkOrder(t *testing.T, order ...string) {
+	t.Helper()
 	for i := 1; i < len(order); i++ {
 		if ModelRank(order[i-1]) >= ModelRank(order[i]) {
 			t.Errorf("%s debería ir antes que %s", order[i-1], order[i])
 		}
 	}
+}
+
+func TestModelRank(t *testing.T) {
+	// Sin datos descargados: por familia y esfuerzo.
+	checkOrder(t, "opus", "claude-opus-5-5-high", "claude-opus-5-5-low", "sonnet", "claude-sonnet-5-5-medium", "haiku",
+		"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-carbon-high", "gemini-helium-high", "gemini-helium-low",
+		"gemini-4-hydrogen-low", "gemini-4-argon-high", "desconocido")
+	// Con datos mandan las puntuaciones; lo que no tiene va detrás.
+	useTestData(t)
+	checkOrder(t, "gemini-helium-low", "haiku", "gemini-4-neon-high", "opus", "sonnet", "gemini-4-carbon-high", "desconocido")
 }
 
 func TestTargetsUnique(t *testing.T) {
@@ -68,13 +83,18 @@ func TestMissingModels(t *testing.T) {
 }
 
 func TestInfoLabel(t *testing.T) {
-	cases := map[Target]string{
-		{Provider: "agy", Model: "gemini-4-neon-high"}:   "IA 57 · 121 tok/s",
-		{Provider: "agy", Model: "gemini-helium-low"}:    "IA 25",
-		{Provider: "claude", Model: "opus"}:              "IA 32–55 según esfuerzo",
-		{Provider: "agy", Model: "gemini-5-desconocido"}: "",
+	opus, helium := Target{Provider: "claude", Model: "opus"}, Target{Provider: "agy", Model: "gemini-helium-low"}
+	if InfoLabel(opus) != "" || InfoLabel(helium) != "" || DataDate() != "" {
+		t.Error("sin datos descargados no hay etiqueta")
 	}
-	for tg, want := range cases {
+	useTestData(t)
+	for tg, want := range map[Target]string{
+		helium: "IA 90 · 100 tok/s",
+		opus:   "IA 10–20 según esfuerzo",
+		{Provider: "agy", Model: "gemini-4-neon-high"}:   "IA 80",
+		{Provider: "agy", Model: "gemini-4-carbon-high"}: "", // velocidad sin índice
+		{Provider: "agy", Model: "gemini-5-desconocido"}: "",
+	} {
 		if got := InfoLabel(tg); got != want {
 			t.Errorf("%s: %q, quería %q", tg, got, want)
 		}
@@ -105,34 +125,5 @@ func TestAutoCommitMessage(t *testing.T) {
 	}
 	if err := (&Config{AutoCommitMsg: "otro"}).Validate([]string{"claude", "agy"}); err == nil {
 		t.Fatal("valor desconocido")
-	}
-}
-
-func TestUseModelData(t *testing.T) {
-	t.Cleanup(func() { downloaded.Store(nil) })
-	UseModelData(ModelData{Date: "2027-01-01", IndexVersion: InfoIndexVersion,
-		Models: map[string]ModelInfo{"neon-high": {Index: 70}, "helium-low": {TokS: 215}, "raro": {TokS: 9}},
-		Claude: map[string][2]int{"opus": {80, 90}}})
-	neon, _ := Info(Target{Provider: "agy", Model: "gemini-4-neon-high"})
-	if want := (ModelInfo{70, modelInfo["neon-high"].TokS, modelInfo["neon-high"].TaskMin}); neon != want {
-		t.Errorf("lo que no llega se conserva: %+v, quiero %+v", neon, want)
-	}
-	if got := InfoLabel(Target{Provider: "agy", Model: "gemini-helium-low"}); got != "IA 25 · 215 tok/s" {
-		t.Errorf("helium-low: %q", got)
-	}
-	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); !ok {
-		t.Error("un modelo que no llega debe seguir en la tabla")
-	}
-	if _, ok := Info(Target{Provider: "agy", Model: "raro"}); ok {
-		t.Error("sin puntuación no se añade")
-	}
-	if ModelRank("opus") >= ModelRank("gemini-4-neon-xhigh") || DataDate() != "2027-01-01" {
-		t.Error("debe ordenar con los datos descargados")
-	}
-
-	// Otra versión del índice: no se mezclan las dos escalas.
-	UseModelData(ModelData{IndexVersion: "6.0", Models: map[string]ModelInfo{"neon-high": {Index: 30}}})
-	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); ok {
-		t.Error("con otra versión no se usan las puntuaciones viejas")
 	}
 }
