@@ -97,27 +97,38 @@ type Contents struct {
 // .batuta/config.yaml o algún flujo, el hash cambia y hay que volver a aprobarlo.
 const EmptyHash = "sin-archivos"
 
-// Read lee los archivos de proyecto (.batuta/config.yaml y .batuta/flujos/*.yaml|*.yml).
+// Read lee los archivos de proyecto (.batuta/config.yaml y .batuta/flujos/*.yaml|*.yml)
+// y los que hacen que agy, Claude o git ejecuten programas (ver Programs).
 func Read(projectDir string) (Contents, error) {
 	files, err := Inspect(projectDir)
 	if err != nil {
 		return Contents{}, err
 	}
-	if len(files) == 0 {
+	programs, err := Programs(projectDir)
+	if err != nil {
+		return Contents{}, err
+	}
+	if len(files) == 0 && len(programs) == 0 {
 		return Contents{Hash: EmptyHash}, nil
 	}
-	c := Contents{Files: files}
+	var c Contents
 	h := sha256.New()
+	add := func(rel string, b []byte) {
+		c.Files, c.Data = append(c.Files, rel), append(c.Data, b)
+		h.Write([]byte(filepath.ToSlash(rel)))
+		h.Write([]byte{0})
+		h.Write(b)
+		h.Write([]byte{0})
+	}
 	for _, rel := range files {
 		b, err := os.ReadFile(filepath.Join(projectDir, rel))
 		if err != nil {
 			return Contents{}, err
 		}
-		c.Data = append(c.Data, b)
-		h.Write([]byte(filepath.ToSlash(rel)))
-		h.Write([]byte{0})
-		h.Write(b)
-		h.Write([]byte{0})
+		add(rel, b)
+	}
+	for _, p := range programs {
+		add(p.Name, p.Data)
 	}
 	c.Hash = hex.EncodeToString(h.Sum(nil))
 	return c, nil
@@ -167,7 +178,7 @@ func TrustExact(stateDir, projectDir, want string) (files []string, err error) {
 		return nil, err
 	}
 	if want != "" && sum != want {
-		return nil, fmt.Errorf(".batuta/ ha cambiado mientras lo revisabas: vuelve a ejecutar `batuta confiar`")
+		return nil, fmt.Errorf("el proyecto ha cambiado mientras lo revisabas: vuelve a ejecutar `batuta confiar`")
 	}
 	m, err := load(stateDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

@@ -66,6 +66,15 @@ func CommitChanges(root string, cs []Change, msg string) (string, error) {
 	if len(cs) == 0 {
 		return "", errors.New("no hay cambios")
 	}
+	if !trusted.Load() { // los hooks de un repo sin aprobar son programas suyos
+		hs, err := activeHooks(root, "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-index-change", "reference-transaction")
+		if err != nil {
+			return "", err
+		}
+		if len(hs) > 0 {
+			return "", ErrPrograms
+		}
+	}
 	var added []string
 	for _, c := range cs {
 		if c.Status == 'A' {

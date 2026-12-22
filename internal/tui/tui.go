@@ -68,10 +68,14 @@ func Run(a *app.App, opts Options) error {
 	// trabajando sola en segundo plano).
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
+	done := make(chan struct{})
+	defer close(done)
 	defer signal.Stop(hup)
 	go func() {
-		for range hup {
+		select {
+		case <-hup:
 			p.Quit()
+		case <-done:
 		}
 	}()
 	final, err := p.Run()
@@ -239,7 +243,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render(msg))))
 			}
 			if m.flowsErr != nil {
-				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render("  ⚠ No pude cargar tus flujos (solo están los incluidos): "+safetext.Clean(m.flowsErr.Error())))))
+				cmds = append(cmds, tea.Println(m.wrap(stWarn.Render("  ⚠ No pude cargar tus flujos (solo están los incluidos): "+errText(m.flowsErr)))))
 			}
 			if !m.conv.Empty() {
 				cmds = append(cmds, tea.Println(m.transcript()))
@@ -459,7 +463,7 @@ func (m model) submit(text string) (tea.Model, tea.Cmd) {
 	}
 	task, err := app.Prepare(text, m.attachments, m.forced)
 	if err != nil {
-		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+err.Error()) + "\n"))
+		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+errText(err)) + "\n"))
 	}
 	m.attachments = nil // van con este mensaje; la IA los recuerda en su sesión
 	task.AllowEdits = m.edit
@@ -472,7 +476,7 @@ func (m model) submit(text string) (tea.Model, tea.Cmd) {
 	}
 	d, err := m.app.Decide(task)
 	if err != nil {
-		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+err.Error()) + "\n"))
+		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+errText(err)) + "\n"))
 	}
 	task.Light = app.LightForChat(d, task) && m.app.Cfg.LightModeOn()
 
@@ -606,11 +610,11 @@ func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	}
 	if r.err != nil {
 		m.fix = nil
-		msg := r.err.Error()
+		msg := errText(r.err)
 		if strings.Contains(msg, "context canceled") {
 			msg = "tarea cancelada"
 		}
-		printed := tea.Println(m.wrap(stErr.Render("  ✗ "+msg) + "\n"))
+		printed := tea.Println(m.wrap(stErr.Render("  ✗ "+safetext.Clean(msg)) + "\n"))
 		if r.task.AllowEdits && r.snap != nil {
 			return m.checkPartialEdits(*r.snap, printed) // pudo dejar archivos a medias
 		}
@@ -641,7 +645,7 @@ func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	var warn string
 	if m.convs != nil {
 		if err := m.convs.Save(m.conv); err != nil {
-			warn = "\n" + stWarn.Render("  ⚠ no se pudo guardar la conversación: "+err.Error())
+			warn = "\n" + stWarn.Render("  ⚠ no se pudo guardar la conversación: "+errText(err))
 		}
 	}
 
@@ -768,7 +772,7 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "usar":
 		t, err := parseForced(arg, m.app.Router.Installed, m.app.Cfg.Disabled)
 		if err != nil {
-			return out(stErr.Render("  ✗ " + err.Error()))
+			return out(stErr.Render("  ✗ " + errText(err)))
 		}
 		m.forced = t
 		return out(stManual.Render("  Modo manual: ") + providerStyle(t.String()).Render(t.String()) +
@@ -779,11 +783,11 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 		}
 		task, err := app.Prepare(arg, nil, m.forced)
 		if err != nil {
-			return out(stErr.Render("  ✗ " + err.Error()))
+			return out(stErr.Render("  ✗ " + errText(err)))
 		}
 		d, err := m.app.Decide(task)
 		if err != nil {
-			return out(stErr.Render("  ✗ " + err.Error()))
+			return out(stErr.Render("  ✗ " + errText(err)))
 		}
 		return out(renderDecision(d))
 	case "uso":
@@ -862,7 +866,7 @@ func (m model) historyReport() string {
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -6)
 	es, err := m.app.Store.Entries(since)
 	if err != nil {
-		return stErr.Render("  ✗ " + err.Error())
+		return stErr.Render("  ✗ " + errText(err))
 	}
 	style := func(kind, s string) string {
 		switch kind {
@@ -894,7 +898,7 @@ func modelsText(a *app.App) string {
 		fmt.Fprintf(&b, "  %s\n", providerStyle(name).Render(name))
 		models, err := p.Models(ctx)
 		if err != nil {
-			fmt.Fprintf(&b, "    %s\n", stErr.Render(err.Error()))
+			fmt.Fprintf(&b, "    %s\n", stErr.Render(errText(err)))
 			continue
 		}
 		slices.SortStableFunc(models, func(x, y provider.Model) int { return config.ModelRank(x.ID) - config.ModelRank(y.ID) })

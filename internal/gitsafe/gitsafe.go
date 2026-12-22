@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,9 +36,22 @@ type Snapshot struct {
 	Tree string // hash del árbol
 }
 
+// subcommand: el primer argumento que no es una opción (un archivo puede
+// llamarse «commit», así que no vale con buscarlo entre los argumentos).
+func subcommand(args []string) string {
+	if i := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }); i >= 0 {
+		return args[i]
+	}
+	return ""
+}
+
 func git(dir string, env []string, args ...string) (string, error) {
 	// Sin fsmonitor: es un programa que elige la configuración del repositorio.
-	cmd := exec.Command("git", append([]string{"-c", "core.fsmonitor=false"}, args...)...)
+	base := []string{"-c", "core.fsmonitor=false"}
+	if !trusted.Load() || subcommand(args) != "commit" { // tus hooks solo hacen falta al hacer un commit
+		base = append(base, "-c", "core.hooksPath="+os.DevNull)
+	}
+	cmd := exec.Command("git", append(base, args...)...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var out, errb bytes.Buffer
@@ -67,6 +81,9 @@ func IsRepo(dir string) bool {
 func Take(dir string) (Snapshot, error) {
 	root, err := Root(dir)
 	if err != nil {
+		return Snapshot{}, err
+	}
+	if err := checkPrograms(root); err != nil { // «git add» ejecuta los filtros del repo
 		return Snapshot{}, err
 	}
 	tmp, err := os.MkdirTemp("", "batuta-idx-")

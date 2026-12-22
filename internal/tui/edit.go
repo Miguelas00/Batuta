@@ -97,7 +97,7 @@ func (m model) checkPartialEdits(snap gitsafe.Snapshot, printed tea.Cmd) (tea.Mo
 func (m model) handlePartialEdit(r partialEditMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + errText(r.err))))
 	}
 	if len(r.changes) == 0 {
 		return m, nil
@@ -180,7 +180,7 @@ func (m model) handleEditReport(r editReportMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
 		m.fix = nil
-		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ no pude comprobar los cambios: " + errText(r.err))))
 	}
 	if len(r.changes) == 0 {
 		m.fix = nil
@@ -304,7 +304,7 @@ func (m model) undoCmd() tea.Cmd {
 			case errors.Is(err, gitsafe.ErrHeadMoved):
 				commitNote = "el commit " + short(e.commit) + " se queda: hiciste otro commit después (git revert " + short(e.commit) + " lo deshace)"
 			default:
-				commitNote = "no pude quitar el commit " + short(e.commit) + ": " + err.Error()
+				commitNote = "no pude quitar el commit " + short(e.commit) + ": " + errText(err)
 			}
 		}
 		return undoDoneMsg{files: files, label: e.label, err: err, saved: saved, commitNote: commitNote}
@@ -527,7 +527,7 @@ func (m model) startBusy(what string) model {
 func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + errText(r.err))))
 	}
 	if !r.partial {
 		if e := m.undo[len(m.undo)-1]; e.ref != "" {
@@ -561,7 +561,7 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 func (m model) handleDiff(r diffMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + errText(r.err))))
 	}
 	if strings.TrimSpace(r.text) == "" {
 		return m, tea.Println(m.wrap(stDim.Render("  Sin cambios desde la última edición.")))
@@ -634,6 +634,10 @@ func skippedNote(r verify.Result) string {
 }
 
 // --- utilidades de texto ---
+
+// errText es el texto de un error listo para la terminal: puede llevar nombres
+// de archivo de un repo ajeno con secuencias de escape.
+func errText(err error) string { return safetext.Clean(err.Error()) }
 
 func formatChanges(b *strings.Builder, cs []gitsafe.Change) {
 	added, deleted := gitsafe.Totals(cs)

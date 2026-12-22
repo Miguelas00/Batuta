@@ -109,7 +109,7 @@ func (m model) startFlow(name, goal string) (tea.Model, tea.Cmd) {
 		err = p.Assign(m.app.Router)
 	}
 	if err != nil {
-		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+err.Error())))
+		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+errText(err))))
 	}
 	m.attachments = nil
 	m.review, m.reviewIdx, m.reviewExpand = p, 0, false
@@ -149,7 +149,7 @@ func (m model) handlePlanReady(msg planReadyMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	m.sessionTokens += msg.tokens
 	if msg.err != nil {
-		text := msg.err.Error()
+		text := errText(msg.err)
 		if strings.Contains(text, "context canceled") {
 			text = "planificación cancelada"
 		}
@@ -479,7 +479,7 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	if msg.err != nil {
-		text := msg.err.Error()
+		text := errText(msg.err)
 		if strings.Contains(text, "context canceled") {
 			text = "ejecución cancelada"
 		}
@@ -493,7 +493,7 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 	if r := msg.edit; r != nil {
 		switch {
 		case r.err != nil:
-			out.WriteString("\n" + stWarn.Render("  ⚠ no pude comprobar los cambios: "+r.err.Error()))
+			out.WriteString("\n" + stWarn.Render("  ⚠ no pude comprobar los cambios: "+errText(r.err)))
 		case len(r.changes) > 0:
 			out.WriteString("\n")
 			formatChanges(&out, r.changes)

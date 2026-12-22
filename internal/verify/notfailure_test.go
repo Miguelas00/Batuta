@@ -44,3 +44,12 @@ func TestRunBackgroundChild(t *testing.T) {
 		t.Fatalf("el proceso hijo sigue vivo: %q", st)
 	}
 }
+
+// Si la edición borró la subcarpeta donde se verifica, es un fallo, no una
+// herramienta sin instalar.
+func TestRunMissingDirFails(t *testing.T) {
+	r := Run(context.Background(), t.TempDir(), []Check{{Label: "x", Cmd: []string{"git", "version"}, Dir: "borrada"}}, time.Minute)
+	if r.OK || r.Output == "" {
+		t.Fatalf("%+v", r)
+	}
+}

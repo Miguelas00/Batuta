@@ -155,7 +155,7 @@ func TestExecutePassesResultsAndSaves(t *testing.T) {
 		t.Fatalf("prompt de redactar inesperado:\n%s", cl.prompts)
 	}
 	// Leer y revisar sí reciben el adjunto.
-	if len(ag.reqs) != 2 || !strings.Contains(ag.prompts[0], doc) || len(ag.reqs[0].AddDirs) != 1 {
+	if len(ag.reqs) != 2 || !strings.Contains(ag.prompts[0], doc) || len(ag.reqs[0].Files) != 1 || len(ag.reqs[0].AddDirs) != 0 { // está dentro del proyecto: no hace falta abrir su carpeta aparte
 		t.Fatalf("los pasos de Gemini deberían recibir el adjunto: %+v", ag.reqs)
 	}
 	for _, r := range run.Results {

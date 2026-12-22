@@ -54,7 +54,7 @@ func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 	case len(r.touched) > 0:
 		line = stWarn.Render("  ⚠ Sin commit automático: ") + stDim.Render(safetext.Clean(strings.Join(r.touched, ", "))+" cambió después de la edición (¿lo tocaste a mano?).")
 	case r.err != nil:
-		line = stWarn.Render("  ⚠ No pude hacer el commit automático: ") + stDim.Render(r.err.Error())
+		line = stWarn.Render("  ⚠ No pude hacer el commit automático: ") + stDim.Render(errText(r.err))
 	default:
 		if n := len(m.undo); n > 0 {
 			e := &m.undo[n-1]

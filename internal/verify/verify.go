@@ -67,6 +67,9 @@ const Untrusted = "proyecto sin aprobar"
 // devuelve los comandos de cada una con su Dir (ver ForChanges).
 func DetectTrusted(dir string, trusted bool) []Check {
 	cs := detectAll(dir, trusted)
+	for i := range cs { // llevan nombres de carpetas del repo y se enseñan en la terminal
+		cs[i].Label, cs[i].Blocked = safetext.Clean(cs[i].Label), safetext.Clean(cs[i].Blocked)
+	}
 	if !trusted {
 		for i := range cs {
 			if cs[i].Blocked == "" {
@@ -322,7 +325,8 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 		timedOut := cctx.Err() == context.DeadlineExceeded
 		cancel()
 		if ctx.Err() == nil && !timedOut {
-			if why := notAFailure(c, err, buf.String()); why != "" {
+			_, dirErr := os.Stat(cmd.Dir) // si la edición borró la subcarpeta, sí es un fallo
+			if why := notAFailure(c, err, buf.String()); why != "" && dirErr == nil {
 				res.Skipped = append(res.Skipped, c.Label+" ("+why+")")
 				continue
 			}
@@ -332,6 +336,9 @@ func Run(ctx context.Context, dir string, checks []Check, timeout time.Duration)
 		if err != nil {
 			res.OK = false
 			res.Output = Tail(safetext.Clean(buf.String()), 6000)
+			if res.Output == "" { // no llegó ni a arrancar
+				res.Output = safetext.Clean(err.Error())
+			}
 			if timedOut {
 				res.Output = fmt.Sprintf("(se agotó el tiempo: %s)\n%s", timeout, res.Output)
 			} else if ctx.Err() != nil {

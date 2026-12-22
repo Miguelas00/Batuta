@@ -85,6 +85,8 @@ func TestCommitChanges(t *testing.T) {
 // Si el commit falla en un repo sin ningún commit, los archivos nuevos no se
 // quedan en el índice como «intent-to-add».
 func TestCommitFailsWithoutHEAD(t *testing.T) {
+	SetTrusted(true)
+	defer SetTrusted(false)
 	dir := t.TempDir()
 	run(t, dir, "init", "-q")
 	write(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n")

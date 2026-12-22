@@ -51,7 +51,7 @@ func (m model) startCompact(echo string) (tea.Model, tea.Cmd) {
 		d, err = m.app.Decide(task)
 	}
 	if err != nil {
-		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+err.Error())))
+		return m, tea.Println(m.wrap(echo + "\n" + stErr.Render("  ✗ "+errText(err))))
 	}
 	convID := m.conv.ID
 	before := len(m.conv.Turns)
@@ -91,7 +91,7 @@ func (m model) handleCompact(r compactMsg) (tea.Model, tea.Cmd) {
 		if errors.Is(r.err, context.Canceled) {
 			return m, tea.Println(m.wrap(stWarn.Render("  Compactación cancelada.")))
 		}
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude compactar: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude compactar: " + errText(r.err))))
 	}
 	if r.summary == "" {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ el resumen llegó vacío; se mantiene la conversación tal cual.")))
@@ -109,7 +109,7 @@ func (m model) handleCompact(r compactMsg) (tea.Model, tea.Cmd) {
 	var saveWarn string
 	if m.convs != nil {
 		if err := m.convs.Save(m.conv); err != nil {
-			saveWarn = "\n  " + stWarn.Render("⚠ no pude guardar la conversación compactada: "+err.Error())
+			saveWarn = "\n  " + stWarn.Render("⚠ no pude guardar la conversación compactada: "+errText(err))
 		}
 	}
 	m.calls++

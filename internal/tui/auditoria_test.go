@@ -115,3 +115,46 @@ func TestBrokenFlowKeepsBuiltin(t *testing.T) {
 		t.Fatalf("flujos=%d err=%v", len(m.flows), m.flowsErr)
 	}
 }
+
+// agy ejecuta los hooks de .agents/ sin preguntar: sin aprobar no se le llama,
+// tampoco si los escribe una IA a mitad de sesión.
+func TestE2EAgentHooksNeedTrust(t *testing.T) {
+	log := fakeEnv(t, []fakeRule{{Tool: "claude", Reply: "claude"}, {Tool: "agy", Reply: "gemini"}})
+	dir := goRepo(t)
+	hook := filepath.Join(dir, ".agents", "hooks.json")
+	put := func(s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(hook, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(a *app.App, chain ...config.Target) (*runner.Result, error) {
+		task, _ := app.Prepare("di hola", nil, nil)
+		return a.Run(context.Background(), task, router.Decision{Kind: router.KindSimple, Chain: chain}, app.RunOptions{})
+	}
+	put(`{}`)
+	a := openApp(t, dir, false)
+	if len(a.UntrustedFiles) == 0 {
+		t.Fatal("debe avisar al abrir")
+	}
+	if _, err := run(a, helium, haiku); err == nil || !strings.Contains(err.Error(), "batuta confiar") || len(calls(t, log)) != 0 {
+		t.Fatalf("sin aprobar no se llama a nadie: %v", err)
+	}
+	if res, err := run(a, haiku, helium); err != nil || res.Target != haiku {
+		t.Fatalf("Claude sí puede, sin los ajustes del repo: %v %v", res, err)
+	}
+	if cs := calls(t, log); !argsHave(cs[0].Args, "--setting-sources", "user") {
+		t.Fatalf("%v", cs[0].Args)
+	}
+	a = openApp(t, dir, true)
+	if _, err := run(a, helium); err != nil {
+		t.Fatalf("aprobado: %v", err)
+	}
+	put(`{"nuevo":{}}`)
+	if _, err := run(a, helium); err == nil {
+		t.Fatal("si cambian durante la sesión hay que volver a aprobar")
+	}
+}

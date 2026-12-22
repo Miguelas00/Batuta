@@ -222,6 +222,10 @@ func args(req provider.Request, format string) []string {
 		// Un repo ajeno puede traer .claude/settings.json con hooks (comandos),
 		// apiKeyHelper o variables como ANTHROPIC_BASE_URL: solo tus ajustes.
 		a = append(a, "--setting-sources", "user")
+	} else {
+		// Sin settings.local.json: lo reescribe Claude Code cada vez que le das un
+		// permiso, así que `batuta confiar` no puede vigilarlo.
+		a = append(a, "--setting-sources", "user,project")
 	}
 	for _, d := range req.AddDirs {
 		a = append(a, "--add-dir", d)

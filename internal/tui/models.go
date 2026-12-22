@@ -80,7 +80,7 @@ func refreshModelDataCmd() tea.Cmd {
 func (m model) handleModelData(msg modelDataMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case errors.Is(msg.err, aadata.ErrKey):
-		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ " + msg.err.Error())))
+		return m, tea.Println(m.wrap(stWarn.Render("  ⚠ " + errText(msg.err))))
 	case msg.updated:
 		return m, tea.Println(stDim.Render("  Puntuaciones de los modelos al día (Artificial Analysis)."))
 	}

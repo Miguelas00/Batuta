@@ -147,7 +147,7 @@ func (m model) savedCommand(name, arg, echo string) (tea.Model, tea.Cmd) {
 		if f := strings.Fields(arg); len(f) == 2 && (f[0] == "borrar" || f[0] == "rm") {
 			err := gitsafe.Drop(m.app.WorkDir, gitsafe.KindSaved, f[1])
 			if err != nil {
-				return out(stErr.Render("  ✗ no pude borrar «" + f[1] + "»: " + err.Error()))
+				return out(stErr.Render("  ✗ no pude borrar «" + f[1] + "»: " + errText(err)))
 			}
 			return out(stOK.Render("  🗑 Borrada la foto «" + f[1] + "»."))
 		}
@@ -160,7 +160,7 @@ func (m model) savedCommand(name, arg, echo string) (tea.Model, tea.Cmd) {
 func (m model) handleSaved(r savedMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude guardar: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude guardar: " + errText(r.err))))
 	}
 	return m, tea.Println(m.wrap("  " + stOK.Render("💾 Guardado como «"+r.name+"».") +
 		stDim.Render(" /volver "+r.name+" vuelve aquí; /guardados los lista.")))
@@ -172,7 +172,7 @@ func (m model) handleVolver(r volverMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no hay ninguna foto «" + r.name + "». /guardados las lista.")))
 	}
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude volver a «" + r.name + "»: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude volver a «" + r.name + "»: " + errText(r.err))))
 	}
 	if len(r.files) == 0 {
 		return m, tea.Println(m.wrap(stDim.Render("  Ya estabas en «" + r.name + "»: nada que cambiar.")))
@@ -189,7 +189,7 @@ func (m model) handleVolver(r volverMsg) (tea.Model, tea.Cmd) {
 func (m model) handleSavedList(r savedListMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + errText(r.err))))
 	}
 	if len(r.list) == 0 {
 		return m, tea.Println(m.wrap(stDim.Render("  No hay fotos guardadas. /guardar [nombre] guarda el estado actual del proyecto.")))

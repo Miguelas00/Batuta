@@ -35,7 +35,7 @@ func TestProjectSettingsNeverPaid(t *testing.T) {
 		}
 		for _, dir := range []string{root, sub} {
 			a := args(provider.Request{WorkDir: dir}, "json")
-			if got := slices.Contains(a, "--setting-sources"); got != paid {
+			if got := slices.Contains(a, "user"); got != paid {
 				t.Errorf("%s en %s: solo ajustes del usuario = %v, quería %v", body, dir, got, paid)
 			}
 		}

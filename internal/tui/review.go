@@ -91,7 +91,7 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + errText(r.err))))
 	}
 	if strings.TrimSpace(r.diff) == "" { // nada que mandar: no se gasta una llamada
 		switch {
@@ -112,7 +112,7 @@ func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 		d, err = m.app.Decide(task)
 	}
 	if err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + errText(err))))
 	}
 	header := renderDecision(d)
 	if r.auto {
