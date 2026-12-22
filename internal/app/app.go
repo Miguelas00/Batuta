@@ -99,9 +99,8 @@ func New(ctx context.Context) (*App, error) {
 	gitsafe.SetTrusted(false)
 	if trusted {
 		// Primero la lista y luego la aprobación: lo que cambie entre medias no cuela.
-		ps, err := gitsafe.Programs(wd)
-		if err == nil && trust.IsTrusted(stateDir, wd) {
-			gitsafe.SetTrusted(true, ps...)
+		if gitsafe.TrustCurrent(wd) != nil || !trust.IsTrusted(stateDir, wd) {
+			gitsafe.SetTrusted(false)
 		}
 	}
 	if !trusted {

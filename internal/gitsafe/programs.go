@@ -1,11 +1,13 @@
 package gitsafe
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -32,6 +34,30 @@ var approved atomic.Pointer[approval]
 // con qué programas (los de Programs).
 func SetTrusted(ok bool, programs ...string) { approved.Store(&approval{ok, programs}) }
 
+// TrustCurrent aprueba los programas y los hooks de commit que hay ahora en dir.
+// Si alguno cambia o aparece otro, deja de valer.
+func TrustCurrent(dir string) error {
+	ps, err := Programs(dir)
+	if err != nil {
+		return err
+	}
+	hs, err := commitHooks(dir)
+	if err != nil {
+		return err
+	}
+	SetTrusted(true, append(ps, hs...)...)
+	return nil
+}
+
+// commitHooks: los hooks que ejecutaría un commit, con el hash de su contenido.
+func commitHooks(dir string) ([]string, error) {
+	root, err := Root(dir)
+	if err != nil {
+		return nil, nil
+	}
+	return activeHooks(root, "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "pre-auto-gc", "post-rewrite")
+}
+
 func current() approval {
 	if a := approved.Load(); a != nil && a.ok {
 		return *a
@@ -42,9 +68,9 @@ func current() approval {
 // programKeys: opciones de git que son programas y que se ejecutan (o pueden
 // hacerlo) al añadir, mirar el estado, hacer un commit o pedir un objeto que
 // falta en un clon parcial. Comprobado con git 2.56.
-const programKeys = `^(filter\..*\.(clean|smudge|process)|hook\..*\.command|core\.(fsmonitor|sshcommand|gitproxy|askpass)` +
+var programKeys = regexp.MustCompile(`(?s)^(filter\..*\.(clean|smudge|process)|hook\..*\.command|core\.(fsmonitor|sshcommand|gitproxy|askpass)` +
 	`|gpg\.(.*\.)?(program|defaultkeycommand)|credential\.(.*\.)?helper|remote\..*\.(uploadpack|vcs)|protocol\.(.*\.)?allow` +
-	`|diff\.(external|.*\.(command|textconv)))$`
+	`|diff\.(external|.*\.(command|textconv)))$`)
 
 // Programs lista los programas que git ejecutaría por orden del propio
 // repositorio de dir o de sus submódulos (no los de tu configuración global,
@@ -54,6 +80,9 @@ func Programs(dir string) ([]string, error) {
 	if err != nil {
 		return nil, nil
 	}
+	if !within(root, dir) { // core.worktree lleva a otra carpeta: no se revisaría este repo
+		return []string{"core.worktree = " + root}, nil
+	}
 	return programsIn(root, "", map[string]bool{})
 }
 
@@ -62,18 +91,17 @@ func programsIn(root, prefix string, seen map[string]bool) ([]string, error) {
 		return nil, nil
 	}
 	seen[root] = true
-	cmd := exec.Command("git", "config", "--show-scope", "-z", "--get-regexp", programKeys)
+	cmd := exec.Command("git", "config", "--show-scope", "-z", "--list")
 	cmd.Dir = root
 	out, err := cmd.Output()
-	var exit *exec.ExitError
-	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) { // 1 = no hay ninguna
+	if err != nil {
 		return nil, err
 	}
 	var ps []string
 	f := strings.Split(string(out), "\x00") // ámbito, clave\nvalor, ámbito…
 	for i := 0; i+1 < len(f); i += 2 {
 		key, val, _ := strings.Cut(f[i+1], "\n")
-		if (f[i] != "local" && f[i] != "worktree") || val == "" {
+		if (f[i] != "local" && f[i] != "worktree") || val == "" || !programKeys.MatchString(key) { // se filtra aquí: el regexp de git depende del idioma
 			continue
 		}
 		if key == "core.fsmonitor" && (val == "true" || val == "false") {
@@ -100,7 +128,7 @@ func programsIn(root, prefix string, seen map[string]bool) ([]string, error) {
 			continue // sin descargar
 		}
 		sroot, err := Root(sub)
-		if err != nil {
+		if err != nil || !within(sroot, sub) || !within(sub, sroot) { // tiene que ser él mismo, no otro repo
 			return nil, fmt.Errorf("no pude revisar el submódulo %q", rel)
 		}
 		more, err := programsIn(sroot, prefix+filepath.ToSlash(rel)+": ", seen)
@@ -131,6 +159,17 @@ func submodules(root string) ([]string, error) {
 	return out, nil
 }
 
+// within: path es root o está dentro (resolviendo enlaces).
+func within(root, path string) bool {
+	r, err1 := filepath.EvalSymlinks(root)
+	p, err2 := filepath.EvalSymlinks(path)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	rel, err := filepath.Rel(r, p)
+	return err == nil && filepath.IsLocal(rel)
+}
+
 // activeHooks: cuáles de esos hooks tiene el repositorio.
 func activeHooks(dir string, names ...string) ([]string, error) {
 	cmd := exec.Command("git", "rev-parse", "--git-path", "hooks")
@@ -145,9 +184,14 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 	}
 	var hs []string
 	for _, n := range names {
-		st, err := os.Stat(filepath.Join(base, n))
+		p := filepath.Join(base, n)
+		st, err := os.Stat(p)
 		if err == nil && !st.IsDir() && (runtime.GOOS == "windows" || st.Mode()&0o111 != 0) {
-			hs = append(hs, "hook "+n)
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil, err
+			}
+			hs = append(hs, fmt.Sprintf("hook %s (sha256 %x)", n, sha256.Sum256(b)))
 		}
 	}
 	return hs, nil
@@ -159,6 +203,10 @@ func checkPrograms(dir string) error {
 	if err != nil {
 		return err
 	}
+	return checkApproved(ps)
+}
+
+func checkApproved(ps []string) error {
 	ok := current().programs
 	for _, p := range ps {
 		if !slices.Contains(ok, p) {

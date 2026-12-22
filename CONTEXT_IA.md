@@ -348,7 +348,7 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
-- **2026-12-22** — **Cuarta auditoría** (`fix/auditoria-4`, cinco rondas). Seguridad: hooks, MCP y
+- **2026-12-22** — **Cuarta auditoría** (`fix/auditoria-4`, seis rondas). Seguridad: hooks, MCP y
   plugins de un repo sin aprobar (ver §2, «Programas de un repo»); `apiKeyHelper` o claves en `.claude/settings.json` del
   proyecto (regla nº 1) → Claude solo con los ajustes del usuario; secuencias de escape en respuestas, errores, rutas y
   etiquetas (`internal/safetext`). Fallos: una edición cancelada o fallida ya se puede deshacer; sesión caducada de Claude

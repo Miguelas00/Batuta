@@ -95,6 +95,9 @@ func TestCommitFailsWithoutHEAD(t *testing.T) {
 	if err := os.Chmod(filepath.Join(dir, ".git", "hooks", "pre-commit"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := TrustCurrent(dir); err != nil {
+		t.Fatal(err)
+	}
 	write(t, filepath.Join(dir, "nuevo.txt"), "x\n")
 	if _, err := CommitChanges(dir, []Change{{Path: "nuevo.txt", Status: 'A'}}, "msg"); err == nil {
 		t.Fatal("el commit debía fallar")

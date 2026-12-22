@@ -68,7 +68,7 @@ func Root(dir string) (string, error) {
 	if err != nil {
 		return "", ErrNotRepo
 	}
-	return strings.TrimSpace(out), nil
+	return strings.TrimSuffix(strings.TrimSuffix(out, "\n"), "\r"), nil // solo el final: un nombre puede acabar en espacio
 }
 
 // IsRepo dice si dir está dentro de un repositorio git.

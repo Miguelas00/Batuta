@@ -61,7 +61,10 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 		if ps, err := Programs(filepath.Join(dir)); err != nil || len(ps) != 1 {
 			t.Fatalf("%s: %v %v", name, ps, err)
 		}
-		SetTrusted(true, "hook "+name) // ni aprobado hacen falta para una foto
+		if err := TrustCurrent(dir); err != nil {
+			t.Fatal(err)
+		}
+		// ni aprobado hacen falta para una foto
 		s, err := Take(dir)
 		if err == nil {
 			err = Keep(s, KindSaved, "z", "", 0)
@@ -79,7 +82,9 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 	if _, err := CommitChanges(dir, cs, "m"); !errors.Is(err, ErrUntrusted) || ran(mark) {
 		t.Fatalf("commit: err=%v ejecutado=%v", err, ran(mark))
 	}
-	SetTrusted(true)
+	if err := TrustCurrent(dir); err != nil {
+		t.Fatal(err)
+	}
 	_, err = CommitChanges(dir, cs, "m")
 	SetTrusted(false)
 	if err != nil || !ran(mark) {

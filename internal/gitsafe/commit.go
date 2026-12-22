@@ -76,6 +76,13 @@ func CommitChanges(root string, cs []Change, msg string) (string, error) {
 	if err := checkPrograms(root); err != nil {
 		return "", err
 	}
+	hs, err := commitHooks(root)
+	if err != nil {
+		return "", err
+	}
+	if err := checkApproved(hs); err != nil {
+		return "", err
+	}
 	var added []string
 	for _, c := range cs {
 		if c.Status == 'A' {
