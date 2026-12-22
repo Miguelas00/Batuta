@@ -1,32 +1,23 @@
-// syncmodelos actualiza las puntuaciones de internal/config/modelinfo.go con la
-// API gratuita de datos de Artificial Analysis (/api/v2/language/models/free).
-// No es una API de pago ni llama a ninguna IA: solo descarga puntuaciones.
-//
-// Cambia únicamente los números que llegan de la API; lo demás (TaskMin, los
-// modelos que la API no devuelve, los comentarios) se queda como estaba.
-//
-//	AA_API_KEY=… go run ./tools/syncmodelos -n     # enseña los cambios, no escribe
-//	go run ./tools/syncmodelos -n pag1.json …      # lo mismo con respuestas guardadas
-package main
+package aadata
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 )
 
 const (
 	freeURL      = "https://artificialanalysis.ai/api/v2/language/models/free"
-	maxPages     = 20 // el nivel gratuito da 100 peticiones al día
+	maxPages     = 20 // hoy son 5; el nivel gratuito da 100 peticiones al día
 	maxBodyBytes = 16 << 20
 )
+
+// ErrKey: la clave no vale (mal copiada o borrada en la web).
+var ErrKey = errors.New("Artificial Analysis no acepta la clave: guarda otra con `batuta modelos clave`")
 
 // apiPage: solo los campos de la respuesta que se usan. Los que pueden venir a
 // null según el esquema oficial son punteros.
@@ -48,81 +39,6 @@ type apiModel struct {
 	Performance *struct {
 		TokS *float64 `json:"mean_output_tokens_per_second"`
 	} `json:"performance_v3"`
-}
-
-func main() {
-	out := flag.String("out", "internal/config/modelinfo.go", "archivo que se actualiza")
-	dry := flag.Bool("n", false, "enseñar los cambios sin escribir")
-	flag.Parse()
-	if err := run(*out, *dry, flag.Args()); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
-	}
-}
-
-func run(out string, dry bool, files []string) error {
-	var pages []apiPage
-	var err error
-	if len(files) > 0 {
-		pages, err = readFiles(files)
-	} else {
-		key := strings.TrimSpace(os.Getenv("AA_API_KEY"))
-		if key == "" {
-			return errors.New("falta AA_API_KEY (clave gratuita de Artificial Analysis)")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		pages, err = fetchAll(ctx, freeURL, key)
-	}
-	if err != nil {
-		return err
-	}
-	src, err := os.ReadFile(out)
-	if err != nil {
-		return err
-	}
-	version, models, err := join(pages)
-	if err != nil {
-		return err
-	}
-	sc, skipped := extract(models)
-	for _, s := range skipped {
-		fmt.Fprintln(os.Stderr, "sin usar:", s)
-	}
-	if len(sc.models) == 0 {
-		return errors.New("no reconozco ningún modelo de Batuta en la respuesta: ¿ha cambiado el formato?")
-	}
-	updated, changes, err := update(src, sc, version, time.Now().UTC().Format("2006-01-02"))
-	if err != nil {
-		return err
-	}
-	if len(changes) == 0 {
-		fmt.Println("Sin cambios.")
-		return nil
-	}
-	for _, c := range changes {
-		fmt.Println("-", c)
-	}
-	if dry {
-		return nil
-	}
-	return os.WriteFile(out, updated, 0o644)
-}
-
-func readFiles(files []string) ([]apiPage, error) {
-	var pages []apiPage
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			return nil, err
-		}
-		p, err := parsePage(b)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
-		}
-		pages = append(pages, p)
-	}
-	return pages, nil
 }
 
 func parsePage(b []byte) (apiPage, error) {
@@ -159,7 +75,10 @@ func fetchAll(ctx context.Context, url, key string) ([]apiPage, error) {
 			return nil, err
 		}
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("página %d: HTTP %d", n, resp.StatusCode)
+			if resp.StatusCode == http.StatusUnauthorized {
+				return nil, ErrKey
+			}
+			return nil, fmt.Errorf("Artificial Analysis respondió HTTP %d", resp.StatusCode)
 		}
 		p, err := parsePage(body)
 		if err != nil {

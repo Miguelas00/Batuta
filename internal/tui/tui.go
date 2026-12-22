@@ -217,7 +217,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, tea.Println(m.transcript()))
 			}
 			// Modelos nuevos o desaparecidos: en segundo plano, sin hacer esperar.
-			return m, tea.Batch(tea.Sequence(cmds...), m.watchModelsCmd())
+			return m, tea.Batch(tea.Sequence(cmds...), m.watchModelsCmd(), refreshModelDataCmd())
 		}
 		return m, nil
 
@@ -276,6 +276,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleDiff(msg)
 	case modelNewsMsg:
 		return m.handleModelNews(msg)
+	case modelDataMsg:
+		return m.handleModelData(msg)
 	case reviewDiffMsg:
 		return m.handleReviewDiff(msg)
 	case compactMsg:
@@ -859,7 +861,7 @@ func modelsText(a *app.App) string {
 			fmt.Fprintf(&b, "    %s %s%s\n", pad(id, 32), stDim.Render(mo.Name), note)
 		}
 	}
-	b.WriteString(stDim.Render("  IA = Intelligence Index de Artificial Analysis (" + config.InfoDate + ", docs/modelos.md)\n"))
+	b.WriteString(stDim.Render("  IA = Intelligence Index de Artificial Analysis (" + config.DataDate() + ", docs/modelos.md)\n"))
 	b.WriteString(stDim.Render("  Escribe /usar o @ para elegir una con el menú."))
 	return b.String()
 }

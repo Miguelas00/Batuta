@@ -2,10 +2,9 @@
 
 > Source: [Artificial Analysis](https://artificialanalysis.ai) (Intelligence Index v5.1).
 >
-> Los datos que usa Batuta están en `internal/config/modelinfo.go` (los menús ordenan con ellos y muestran
-> «IA 57 · 121 tok/s»). La inteligencia y la velocidad las actualiza `tools/syncmodelos` con la **API oficial gratuita**
-> de Artificial Analysis; ver [Actualización](#actualización). Las tablas de esta página son una **foto copiada a mano
-> el 2026-12-19**, con la que se decidió el reparto: no se actualizan solas y pueden no coincidir con `modelinfo.go`.
+> Las tablas de esta página son una **foto copiada a mano el 2026-12-19**, con la que se decidió el reparto. Es también
+> la tabla de respaldo de Batuta (`internal/config/modelinfo.go`): los menús ordenan con ella y muestran
+> «IA 57 · 121 tok/s». Con una clave gratuita, Batuta la pone al día solo en tu PC; ver [Actualización](#actualización).
 >
 > Lo que de verdad decide el reparto es **tu uso real**: mira `batuta uso`.
 
@@ -101,27 +100,28 @@ suponíamos**, así que Neon y Carbon se reservan para revisar y para cuando Cla
 
 ## Actualización
 
-`tools/syncmodelos` lee `https://artificialanalysis.ai/api/v2/language/models/free` (100 peticiones al día, clave
-gratuita en `AA_API_KEY`) y cambia en `modelinfo.go` solo la inteligencia y los tok/s que lleguen con valor. Se quedan
-como estaban los min/tarea (no están en el nivel gratuito) y los modelos que la API no devuelve. Nunca toca `defaults.yaml`.
-
-- Si la API pasa a otra versión del índice, se para: es otra escala y hay que revisarlo a mano (`InfoIndexVersion`).
-- El rango de Claude solo cambia si llegan los niveles low y max de la misma versión.
-- Lo que no reconoce con seguridad no lo usa, y lo enseña como «sin usar».
+Con una clave gratuita de Artificial Analysis, Batuta descarga las puntuaciones al abrirse, en segundo plano y como mucho
+una vez por semana, de su **API oficial gratuita** (`/api/v2/language/models/free`):
 
 ```bash
-go run ./tools/syncmodelos -n                    # enseña los cambios sin escribir (necesita AA_API_KEY)
-go run ./tools/syncmodelos -n pag1.json pag2.json # lo mismo con respuestas ya guardadas
+batuta modelos clave          # guarda la clave (una sola vez) y descarga los datos
+batuta modelos                # actualiza ahora
+batuta modelos clave quitar   # borra la clave
 ```
 
-El workflow `sync-models` lo ejecuta cada lunes, pasa `go vet` y los tests, y abre una PR. Sin el secreto `AA_API_KEY`
-no hace nada.
+La clave se crea en https://artificialanalysis.ai/api-key-management-redirect (plan Free, sin pagar nada).
 
-**⚠ Condiciones de uso** ([Data Platform Terms](https://artificialanalysiscdn.com/legal/ProDataPlatformTerms.pdf) v1.1,
-que cubren también el nivel gratuito): piden atribución («Source: Artificial Analysis (artificialanalysis.ai)» con enlace) y
-limitan el uso gratuito a **uso interno**. En contenido público solo permiten citar datos sueltos, no reproducirlos «in a
-structured, tabular, or machine-readable format» (§2.3). Este repositorio es público, así que **no configures el
-secreto sin permiso de Artificial Analysis** (https://artificialanalysis.ai/data-api#contact).
+- **Dónde se guarda**: los datos en `~/.local/state/batuta/puntuaciones.json` (unos pocos KB: solo los modelos que conoce
+  Batuta) y la clave en `~/.config/batuta/artificialanalysis.key`, que solo puede leer tu usuario. También vale la variable
+  `AA_API_KEY`. La clave solo se envía a Artificial Analysis; a las CLIs de IA no les llega esa variable.
+- **Sin clave o sin internet** se usan los últimos datos descargados o la tabla de respaldo.
+- Lo que la API no devuelve se queda como estaba. Si pasa a otra versión del índice, no se mezclan las dos escalas.
+- El rango de Claude solo cambia si llegan los niveles low y max de la misma versión.
+- Solo cambian los menús: el reparto (`defaults.yaml`) no se toca nunca.
+
+**Por qué no se publican los datos**: las [condiciones](https://artificialanalysiscdn.com/legal/ProDataPlatformTerms.pdf)
+(v1.1) cubren también el nivel gratuito. Permiten el uso interno y citar datos sueltos con atribución, pero no reproducirlos
+en público «in a structured, tabular, or machine-readable format» (§2.3). Por eso no hay un workflow que los suba al repo.
 
 ## Fuentes
 

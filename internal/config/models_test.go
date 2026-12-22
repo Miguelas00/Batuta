@@ -17,21 +17,7 @@ func TestShortModel(t *testing.T) {
 	}
 }
 
-// fixedModelInfo pone una tabla fija: la de verdad la actualiza syncmodelos y
-// sus números no deben romper los tests.
-func fixedModelInfo(t *testing.T) {
-	oldInfo, oldRange := modelInfo, claudeRange
-	t.Cleanup(func() { modelInfo, claudeRange = oldInfo, oldRange })
-	modelInfo = map[string]ModelInfo{
-		"neon-xhigh": {59, 126, 20.9}, "neon-high": {57, 121, 14.1}, "neon-medium": {51, 122, 7.8},
-		"carbon-high": {55, 86, 25.8}, "helium-high": {50, 0, 0}, "helium-medium": {40, 0, 0},
-		"helium-low": {25, 0, 0}, "hydrogen-low": {22, 176, 1.5},
-	}
-	claudeRange = map[string][2]int{"opus": {32, 55}, "sonnet": {23, 52}, "haiku": {17, 34}}
-}
-
 func TestModelRank(t *testing.T) {
-	fixedModelInfo(t)
 	// Por Intelligence Index (Artificial Analysis v5.1); Claude por el punto medio de su rango.
 	order := []string{"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-carbon-high", "gemini-4-neon-medium",
 		"gemini-helium-high", "opus", "gemini-helium-medium", "sonnet", "haiku", "gemini-4-hydrogen-low",
@@ -82,7 +68,6 @@ func TestMissingModels(t *testing.T) {
 }
 
 func TestInfoLabel(t *testing.T) {
-	fixedModelInfo(t)
 	cases := map[Target]string{
 		{Provider: "agy", Model: "gemini-4-neon-high"}:   "IA 57 · 121 tok/s",
 		{Provider: "agy", Model: "gemini-helium-low"}:    "IA 25",
@@ -120,5 +105,34 @@ func TestAutoCommitMessage(t *testing.T) {
 	}
 	if err := (&Config{AutoCommitMsg: "otro"}).Validate([]string{"claude", "agy"}); err == nil {
 		t.Fatal("valor desconocido")
+	}
+}
+
+func TestUseModelData(t *testing.T) {
+	t.Cleanup(func() { downloaded.Store(nil) })
+	UseModelData(ModelData{Date: "2027-01-01", IndexVersion: InfoIndexVersion,
+		Models: map[string]ModelInfo{"neon-high": {Index: 70}, "helium-low": {TokS: 215}, "raro": {TokS: 9}},
+		Claude: map[string][2]int{"opus": {80, 90}}})
+	neon, _ := Info(Target{Provider: "agy", Model: "gemini-4-neon-high"})
+	if want := (ModelInfo{70, modelInfo["neon-high"].TokS, modelInfo["neon-high"].TaskMin}); neon != want {
+		t.Errorf("lo que no llega se conserva: %+v, quiero %+v", neon, want)
+	}
+	if got := InfoLabel(Target{Provider: "agy", Model: "gemini-helium-low"}); got != "IA 25 · 215 tok/s" {
+		t.Errorf("helium-low: %q", got)
+	}
+	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); !ok {
+		t.Error("un modelo que no llega debe seguir en la tabla")
+	}
+	if _, ok := Info(Target{Provider: "agy", Model: "raro"}); ok {
+		t.Error("sin puntuación no se añade")
+	}
+	if ModelRank("opus") >= ModelRank("gemini-4-neon-xhigh") || DataDate() != "2027-01-01" {
+		t.Error("debe ordenar con los datos descargados")
+	}
+
+	// Otra versión del índice: no se mezclan las dos escalas.
+	UseModelData(ModelData{IndexVersion: "6.0", Models: map[string]ModelInfo{"neon-high": {Index: 30}}})
+	if _, ok := Info(Target{Provider: "agy", Model: "gemini-4-carbon-high"}); ok {
+		t.Error("con otra versión no se usan las puntuaciones viejas")
 	}
 }

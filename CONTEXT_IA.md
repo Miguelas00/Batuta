@@ -139,7 +139,7 @@ internal/modelwatch/            lista de modelos de cada CLI: avisa de nuevos y 
 internal/repomap/              mapa del proyecto (archivos y funciones públicas) para Gemini al editar
 demos/fase-N.sh / .tape         demo reproducible de cada fase (vhs → GIF)
 docs/flujos.md                  cómo crear flujos propios; docs/ejemplos/ con flujos de ejemplo
-tools/syncmodelos/              actualiza modelinfo.go con la API gratuita de Artificial Analysis (workflow sync-models)
+internal/aadata/                puntuaciones de Artificial Analysis (API gratuita, semanal, solo en local)
 docs/modelos.md                 inteligencia y velocidad de cada modelo (Artificial Analysis) y pruebas del reparto
 PLAN.md                         plan de ataque por fases
 CONTEXT_IA.md                   ESTE archivo
@@ -339,12 +339,11 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
-- **2026-12-22** — **Datos de modelos con la API gratuita de Artificial Analysis** (`feat/sync-modelos-aa`, PR #41):
-  `tools/syncmodelos` + workflow semanal `sync-models` que abre una PR (nunca toca `defaults.yaml`). Cambia solo los números
-  que llegan (`go/ast`); conserva TaskMin y los modelos ausentes; se para si cambia la versión del índice. Los tests de
-  `internal/config` usan una tabla fija para que una actualización no los rompa. Comprobado con la
-  respuesta real (5 páginas) en modo `-n`. ⚠ Las condiciones del nivel gratuito no permiten publicar los datos en formato
-  estructurado y el repo es público: no configurar `AA_API_KEY` hasta aclararlo.
+- **2026-12-22** — **Puntuaciones de Artificial Analysis al día** (`feat/sync-modelos-aa`, PR #41): `internal/aadata`
+  descarga la API gratuita (`/api/v2/language/models/free`) una vez por semana al abrir la TUI y la guarda en
+  `~/.local/state/batuta/puntuaciones.json`; `config.UseModelData` la pone por encima de la tabla de respaldo. Clave con
+  `batuta modelos clave`. Nunca toca `defaults.yaml`. Descartado un workflow que abría una PR semanal: las condiciones del
+  nivel gratuito no permiten publicar los datos y el repo es público. Los tests ya no dependen del orden de las puntuaciones.
 - **2026-12-22** — **Release v0.4.0** tras las PR #38 (tests con CLI falsa) y #39 (`/deshacer [archivo…]`, `/compactar`).
   Siguiente paso acordado: usar Batuta unos días antes de añadir más; luego, el flujo de programar nuevo y podar comandos
   que no se usen (hay 25).

@@ -30,10 +30,10 @@ var (
 // va al final.
 func ModelRank(m string) int {
 	short := ShortModel(m)
-	if i, ok := modelInfo[short]; ok {
+	if i, ok := currentData().Models[short]; ok {
 		return 100 - i.Index
 	}
-	if r, ok := claudeRange[short]; ok {
+	if r, ok := currentData().Claude[short]; ok {
 		return 100 - (r[0]+r[1])/2
 	}
 	family, effort, _ := strings.Cut(short, "-")

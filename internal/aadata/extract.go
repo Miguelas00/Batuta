@@ -1,7 +1,6 @@
-package main
+package aadata
 
 import (
-	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -12,7 +11,6 @@ import (
 // score: lo que se saca de un modelo de la API (0 = no lo trae).
 type score struct {
 	index, tokS int
-	slug        string // de dónde sale, para poder revisarlo
 }
 
 type scores struct {
@@ -57,13 +55,9 @@ type candidate struct {
 	exact   bool // el paréntesis del nombre es solo el esfuerzo, sin coletillas
 }
 
-// extract traduce los modelos de la API a las claves de modelinfo.go. También
-// devuelve los que son de familias conocidas pero no se pueden usar.
-func extract(models []apiModel) (scores, []string) {
-	var skipped []string
-	skip := func(m apiModel, why string) {
-		skipped = append(skipped, fmt.Sprintf("%s (%q): %s", m.Slug, m.Name, why))
-	}
+// extract traduce los modelos de la API a las claves de config.modelInfo. Lo que
+// no reconoce con seguridad no se usa.
+func extract(models []apiModel) scores {
 	found := map[string][]candidate{}
 	versions := map[string][]int{} // versiones vistas de cada alias de Claude
 
@@ -80,11 +74,10 @@ func extract(models []apiModel) (scores, []string) {
 		}
 		effort := effortOf(m.Name, rest)
 		if effort == "" {
-			skip(m, "no está claro el esfuerzo")
 			continue
 		}
 		c := candidate{
-			score:   score{index: positive(m.Evaluations.Index), slug: m.Slug},
+			score:   score{index: positive(m.Evaluations.Index)},
 			version: number(major)*100 + number(minor),
 			exact:   strings.Contains(strings.ToLower(m.Name), "("+effort+")"),
 		}
@@ -92,7 +85,6 @@ func extract(models []apiModel) (scores, []string) {
 			c.tokS = positive(m.Performance.TokS)
 		}
 		if c.index == 0 && c.tokS == 0 {
-			skip(m, "sin datos")
 			continue
 		}
 		key := family + "-" + effort
@@ -109,8 +101,6 @@ func extract(models []apiModel) (scores, []string) {
 	for key, cs := range found {
 		if s, ok := pick(cs); ok {
 			all[key] = s
-		} else {
-			skipped = append(skipped, key+": varias entradas y no se sabe cuál es la buena")
 		}
 	}
 	out := scores{models: map[string]score{}, claude: map[string][2]score{}}
@@ -133,8 +123,7 @@ func extract(models []apiModel) (scores, []string) {
 			}
 		}
 	}
-	slices.Sort(skipped)
-	return out, skipped
+	return out
 }
 
 // pick elige entre varias entradas de la misma clave: la versión más nueva y,

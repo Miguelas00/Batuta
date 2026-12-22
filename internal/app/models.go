@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
+	"github.com/Miguelas00/Batuta/internal/aadata"
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/modelwatch"
 	"github.com/Miguelas00/Batuta/internal/provider"
@@ -65,4 +67,29 @@ func (a *App) UsedTargets(flowTargets []config.Target) []config.Target {
 		}
 	}
 	return slices.DeleteFunc(ts, a.Cfg.IsDisabled)
+}
+
+// LoadModelData usa las puntuaciones descargadas, si hay.
+func LoadModelData() {
+	if d := aadata.Load(usage.DefaultDir()); d.Usable() {
+		config.UseModelData(d.ForConfig())
+	}
+}
+
+// RefreshModelData descarga las puntuaciones de Artificial Analysis si toca (una
+// vez por semana, o siempre con force) y empieza a usarlas. Sin clave no hace
+// nada, salvo con force, que da aadata.ErrNoKey.
+func RefreshModelData(ctx context.Context, force bool) (updated bool, err error) {
+	key, err := aadata.Key()
+	if err != nil {
+		if errors.Is(err, aadata.ErrNoKey) && !force {
+			return false, nil
+		}
+		return false, err
+	}
+	updated, err = aadata.Refresh(ctx, usage.DefaultDir(), key, time.Now(), force)
+	if updated {
+		LoadModelData()
+	}
+	return updated, err
 }
