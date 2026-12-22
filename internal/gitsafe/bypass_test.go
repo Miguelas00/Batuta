@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -67,6 +68,62 @@ func TestProgramsBypass(t *testing.T) {
 		t.Error("carpeta de hooks acabada en salto de línea: no se ha detectado")
 	}
 
+	// Un clon parcial al que le falta el árbol: mirarlo no puede lanzar la
+	// descarga, que ejecutaría el programa de core.sshCommand.
+	dir = repo()
+	lazy := filepath.Join(t.TempDir(), "marca")
+	tree, err := git(dir, nil, "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree = oneLine(tree)
+	if err := os.Remove(filepath.Join(dir, ".git", "objects", tree[:2], tree[2:])); err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range [][2]string{{"core.repositoryformatversion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
+		{"remote.origin.url", "ssh://x/y"}, {"core.sshCommand", "touch " + lazy + ";:"}} {
+		run(t, dir, "config", kv[0], kv[1])
+	}
+	found("clon parcial", dir)
+	if _, err := os.Stat(lazy); err == nil {
+		t.Error("clon parcial: la revisión ha ejecutado core.sshCommand")
+	}
+
+	// El programa que git consulta al limpiar objetos (también tras un commit).
+	dir = repo()
+	run(t, dir, "config", "gc.recentObjectsHook", "algo")
+	found("gc.recentObjectsHook", dir)
+
+	// Un repo anidado sin añadir: con diff.submodule=diff, git entraría en él y
+	// usaría su configuración.
+	dir = repo()
+	run(t, dir, "config", "diff.submodule", "diff")
+	sub := filepath.Join(dir, "sub")
+	nested := filepath.Join(t.TempDir(), "marca")
+	run(t, dir, "init", "-q", sub)
+	run(t, sub, "config", "user.name", "t")
+	run(t, sub, "config", "user.email", "t@t")
+	write(t, filepath.Join(sub, "b.txt"), "uno\n")
+	run(t, sub, "add", "-A")
+	run(t, sub, "commit", "-qm", "x")
+	SetTrusted(false)
+	s1, err := Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(sub, "b.txt"), "dos\n")
+	write(t, filepath.Join(sub, ".gitattributes"), "* diff=m\n")
+	run(t, sub, "add", "-A")
+	run(t, sub, "commit", "-qm", "y")
+	run(t, sub, "config", "diff.m.textconv", "sh -c 'touch "+nested+"; cat \"$0\"'")
+	run(t, sub, "config", "diff.external", "touch "+nested+"; :")
+	if d, err := s1.Diff(); err != nil || strings.Contains(d, "+dos") {
+		t.Errorf("el diff ha entrado en el repo anidado: %v\n%s", err, d)
+	}
+	if _, err := os.Stat(nested); err == nil {
+		t.Error("el diff ha ejecutado un programa del repo anidado")
+	}
+
 	// Un nombre de filtro que no es UTF-8 válido.
 	dir = repo()
 	t.Setenv("LC_ALL", "C.UTF-8")
@@ -96,7 +153,7 @@ func TestProgramsBypass(t *testing.T) {
 	}
 	put("touch " + mark)
 	write(t, filepath.Join(dir, "a.txt"), "tres\n")
-	_, err := CommitChanges(dir, cs, "m")
+	_, err = CommitChanges(dir, cs, "m")
 	if _, serr := os.Stat(mark); !errors.Is(err, ErrPrograms) || serr == nil {
 		t.Fatalf("hook cambiado: err=%v ejecutado=%v", err, serr == nil)
 	}

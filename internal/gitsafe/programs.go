@@ -70,7 +70,7 @@ func current() approval {
 // hacerlo) al añadir, mirar el estado, hacer un commit o pedir un objeto que
 // falta en un clon parcial. Comprobado con git 2.56.
 var programKeys = regexp.MustCompile(`(?s)^(filter\..*\.(clean|smudge|process)|hook\..*\.command|core\.(fsmonitor|sshcommand|gitproxy|askpass)` +
-	`|gpg\.(.*\.)?(program|defaultkeycommand)|credential\.(.*\.)?helper|remote\..*\.(uploadpack|vcs)|protocol\.(.*\.)?allow` +
+	`|gc\.recentobjectshook|gpg\.(.*\.)?(program|defaultkeycommand)|credential\.(.*\.)?helper|remote\..*\.(uploadpack|vcs)|protocol\.(.*\.)?allow` +
 	`|diff\.(external|.*\.(command|textconv)))$`)
 
 // Programs lista los programas que git ejecutaría por orden del propio
@@ -147,8 +147,13 @@ func submodules(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	head, err := git(root, nil, "ls-tree", "-r", "-z", headTree(root))
+	// Sin descargar lo que falte en un clon parcial: la descarga ejecuta los
+	// programas del repo, que aún se están revisando.
+	head, err := git(root, []string{"GIT_NO_LAZY_FETCH=1"}, "ls-tree", "-r", "-z", "HEAD")
 	if err != nil {
+		if _, noHead := git(root, nil, "show-ref", "--head", "--verify", "-q", "HEAD"); noHead == nil {
+			return nil, err // hay commits, pero no se pueden leer
+		}
 		head = "" // sin commits
 	}
 	var out []string
