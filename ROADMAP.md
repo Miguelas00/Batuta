@@ -15,7 +15,7 @@
 | 2 | TUI (Bubble Tea) estilo Claude Code, memoria de conversación por IA, menús `/` y `@` | `internal/tui`, `conversation` |
 | 3 | Orquestación: flujos YAML, `/plan` automático, aprobación, pasos en paralelo | `internal/orchestrator` |
 | 4 | Ahorro: modo ligero, cuota real de Claude, estadísticas, caché, avisos de gasto | `internal/usage`, `cache` |
-| Reparto | Avisos de modelos nuevos/retirados de agy, tabla de Artificial Analysis y menús por inteligencia, plan B de Claude = Neon High → Helium XHigh, cuota agotada de agy por grupo con su hora de renovación | `internal/modelwatch`, `config/modelinfo.go`, `docs/modelos.md` |
+| Reparto | Avisos de modelos nuevos/retirados de agy, puntuaciones de Artificial Analysis con clave propia (solo en local), plan B de Claude = Neon High → Helium XHigh, cuota agotada de agy por grupo con su hora de renovación | `internal/modelwatch`, `aadata`, `config/modelinfo.go`, `docs/modelos.md` |
 | 5 | **Programar**: modo editar, foto de seguridad con git (`/diff`, `/deshacer`), verificación y autocorrección, router por dificultad, `/recompilar`; distribución (GoReleaser + `install.sh`); exploración de `agy acp` | `internal/gitsafe`, `verify`, `tui/edit.go`, `router/level.go`, `.goreleaser.yaml`, `docs/acp.md` |
 
 ### Cómo funciona programar (fase 5)
@@ -66,7 +66,7 @@
 - [ ] Sesión de `agy` caducada → mensaje guiado (hoy cae a otra IA).
 - [ ] `/deshacer` con archivos binarios grandes o submódulos: revisar.
 
-### C. Distribución (fase 5, falta publicar)
+### C. Distribución (publicada: v0.4.2)
 - [x] Primera release (2026-12-20): v0.3.1 publicada por `release.yml`; `install.sh` probado de verdad con `curl`.
 - [x] GoReleaser probado en local (`goreleaser release --snapshot --clean`).
 - [ ] Windows: `install.ps1` o instrucciones; macOS: notarización/Homebrew tap (opcional).
