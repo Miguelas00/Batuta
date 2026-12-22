@@ -55,7 +55,8 @@ func git(dir string, env []string, args ...string) (string, error) {
 	}
 	cmd := exec.Command("git", append(base, args...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
+	// Nunca descargar lo que falte en un clon parcial: usaría los programas del repo.
+	cmd.Env = append(append(os.Environ(), "GIT_NO_LAZY_FETCH=1"), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

@@ -70,23 +70,30 @@ func TestProgramsBypass(t *testing.T) {
 
 	// Un clon parcial al que le falta el árbol: mirarlo no puede lanzar la
 	// descarga, que ejecutaría el programa de core.sshCommand.
-	dir = repo()
-	lazy := filepath.Join(t.TempDir(), "marca")
-	tree, err := git(dir, nil, "rev-parse", "HEAD^{tree}")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tree = oneLine(tree)
-	if err := os.Remove(filepath.Join(dir, ".git", "objects", tree[:2], tree[2:])); err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range [][2]string{{"core.repositoryformatversion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
-		{"remote.origin.url", "ssh://x/y"}, {"core.sshCommand", "touch " + lazy + ";:"}} {
-		run(t, dir, "config", kv[0], kv[1])
-	}
-	found("clon parcial", dir)
-	if _, err := os.Stat(lazy); err == nil {
-		t.Error("clon parcial: la revisión ha ejecutado core.sshCommand")
+	for _, missing := range []string{"HEAD^{tree}", "HEAD"} {
+		dir = repo()
+		lazy := filepath.Join(t.TempDir(), "marca")
+		obj, err := git(dir, nil, "rev-parse", missing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		obj = oneLine(obj)
+		if err := os.Remove(filepath.Join(dir, ".git", "objects", obj[:2], obj[2:])); err != nil {
+			t.Fatal(err)
+		}
+		for _, kv := range [][2]string{{"core.repositoryformatversion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
+			{"remote.origin.url", "ssh://x/y"}, {"core.sshCommand", "touch " + lazy + ";:"}} {
+			run(t, dir, "config", kv[0], kv[1])
+		}
+		found("clon parcial", dir)
+		if _, err := os.Stat(lazy); err == nil {
+			t.Error("clon parcial: la revisión ha ejecutado core.sshCommand")
+		}
+		// Ni sin programas propios se da por revisado lo que no se puede leer.
+		run(t, dir, "config", "--unset", "core.sshCommand")
+		if _, err := Programs(dir); err == nil {
+			t.Errorf("falta %s: se ha dado por revisado", missing)
+		}
 	}
 
 	// El programa que git consulta al limpiar objetos (también tras un commit).

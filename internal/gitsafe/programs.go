@@ -147,12 +147,11 @@ func submodules(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Sin descargar lo que falte en un clon parcial: la descarga ejecuta los
-	// programas del repo, que aún se están revisando.
-	head, err := git(root, []string{"GIT_NO_LAZY_FETCH=1"}, "ls-tree", "-r", "-z", "HEAD")
+	head, err := git(root, nil, "ls-tree", "-r", "-z", "HEAD")
 	if err != nil {
-		if _, noHead := git(root, nil, "show-ref", "--head", "--verify", "-q", "HEAD"); noHead == nil {
-			return nil, err // hay commits, pero no se pueden leer
+		// rev-parse no abre el commit: si HEAD tiene uno, es que no se puede leer.
+		if _, noHead := git(root, nil, "rev-parse", "--verify", "-q", "HEAD"); noHead == nil {
+			return nil, err
 		}
 		head = "" // sin commits
 	}
