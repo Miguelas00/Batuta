@@ -96,7 +96,14 @@ func New(ctx context.Context) (*App, error) {
 	for name, p := range ps {
 		installed[name] = p.Available(ctx) == nil // incluye el bloqueo de APIs de pago
 	}
-	gitsafe.SetTrusted(trusted)
+	gitsafe.SetTrusted(false)
+	if trusted {
+		// Primero la lista y luego la aprobación: lo que cambie entre medias no cuela.
+		ps, err := gitsafe.Programs(wd)
+		if err == nil && trust.IsTrusted(stateDir, wd) {
+			gitsafe.SetTrusted(true, ps...)
+		}
+	}
 	if !trusted {
 		ps, err := trust.Programs(wd)
 		if err != nil {
@@ -207,9 +214,9 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 	if t.WorkDir != "" {
 		wd = t.WorkDir
 	}
-	d, trusted, err := a.checkPrograms(wd, d)
-	if err != nil {
-		return nil, err
+	r.Allow = func(c config.Target, req *provider.Request) (err error) {
+		req.Untrusted, err = a.checkPrograms(wd, c)
+		return err
 	}
 	req := provider.Request{
 		Prompt: t.FullPrompt, WorkDir: wd, AddDirs: t.Dirs, ReadOnly: t.ReadOnly,
@@ -217,7 +224,7 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 		Light:     t.Light && a.Cfg.LightModeOn(),
 		Cacheable: t.Cacheable, Files: t.Files,
 		Minimal:   a.Cfg.ClaudeMinimal(),
-		Untrusted: !trusted,
+		Untrusted: true, // lo decide Allow antes de cada intento
 	}
 	// Adjuntos de fuera del proyecto: la IA recibe una copia en una carpeta
 	// temporal, no acceso a toda su carpeta (--add-dir).
@@ -239,44 +246,37 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 	return r.Run(ctx, d, req)
 }
 
-// checkPrograms mira, justo antes de cada llamada, si en la carpeta de trabajo
+// checkPrograms mira, justo antes de cada intento, si en la carpeta de trabajo
 // hay hooks, servidores o filtros sin aprobar (del repo, o que haya escrito una
 // IA en esta misma sesión). Claude sabe ignorarlos (Request.Untrusted); agy no,
 // así que no se le llama. Los de git los ejecutaría cualquiera de las dos.
-func (a *App) checkPrograms(wd string, d router.Decision) (router.Decision, bool, error) {
+func (a *App) checkPrograms(wd string, t config.Target) (untrusted bool, err error) {
 	ps, err := trust.Programs(wd)
 	if err != nil {
-		return d, false, fmt.Errorf("no pude comprobar si el proyecto es seguro: %w", err)
+		return true, fmt.Errorf("no pude comprobar si el proyecto es seguro: %w", err)
 	}
 	if len(ps) == 0 {
-		return d, a.ProjectTrusted, nil
+		return !a.ProjectTrusted, nil
 	}
 	if a.ProjectTrusted && wd == a.WorkDir && trust.IsTrusted(usage.DefaultDir(), wd) {
-		return d, true, nil
+		return false, nil
 	}
-	blocked := func(tool string) error {
+	for _, tool := range []string{"git", t.Provider} {
+		if tool == "claude" {
+			continue
+		}
 		var names []string
 		for _, p := range ps {
 			if p.Tool == tool {
 				names = append(names, trust.SanitizeDisplay(p.Name))
 			}
 		}
-		if len(names) == 0 {
-			return nil
+		if len(names) > 0 {
+			return true, fmt.Errorf("este proyecto haría que %s ejecutara programas (%s) y no los has aprobado: revísalos con `batuta confiar`",
+				tool, strings.Join(names, ", "))
 		}
-		return fmt.Errorf("este proyecto haría que %s ejecutara programas (%s) y no los has aprobado: revísalos con `batuta confiar`",
-			tool, strings.Join(names, ", "))
 	}
-	if err := blocked("git"); err != nil {
-		return d, false, err
-	}
-	if err := blocked("agy"); err != nil {
-		if len(d.Chain) == 0 || d.Chain[0].Provider == "agy" {
-			return d, false, err // no se pasa a Claude sin decirlo: gastaría su cuota
-		}
-		d.Chain = slices.DeleteFunc(slices.Clone(d.Chain), func(t config.Target) bool { return t.Provider == "agy" })
-	}
-	return d, false, nil
+	return true, nil
 }
 
 // RunOptions son ajustes de una ejecución.

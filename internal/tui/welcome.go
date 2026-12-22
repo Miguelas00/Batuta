@@ -11,6 +11,7 @@ import (
 
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // logo: una batuta dirigiendo dos notas (naranja = Claude, azul = Gemini).
@@ -60,7 +61,7 @@ func (m model) welcome() string {
 		mode = stManual.Render("manual: ") + providerStyle(m.forced.String()).Render(m.forced.String())
 	}
 	left.WriteString(stDim.Render(pad("Modo", 14)) + mode + "\n")
-	left.WriteString(stDim.Render(pad("Carpeta", 14)) + prettyDir(m.app.WorkDir) + "\n")
+	left.WriteString(stDim.Render(pad("Carpeta", 14)) + safetext.Clean(prettyDir(m.app.WorkDir)) + "\n")
 	if q := m.quotaBadge(); q != "" {
 		left.WriteString(stDim.Render(pad("Cuota", 14)) + q + "\n")
 	}

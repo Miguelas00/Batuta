@@ -2,10 +2,12 @@ package gitsafe
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 )
@@ -15,23 +17,53 @@ import (
 // y git los ejecuta al sacar una foto o al mirar el estado.
 
 // ErrPrograms: el repo trae programas de git y el proyecto no está aprobado.
-var ErrPrograms = errors.New("la configuración de git de este repositorio ejecuta programas y el proyecto no está aprobado: revísalo con `batuta confiar`")
+var ErrPrograms = errors.New("la configuración de git de este repositorio ejecuta programas que no has aprobado: revísalos con `batuta confiar`")
 
-var trusted atomic.Bool
+// approval: lo que aprobó el usuario para el proyecto abierto. Se guarda la lista
+// y no solo un sí: un programa que aparezca después no está aprobado.
+type approval struct {
+	ok       bool
+	programs []string
+}
 
-// SetTrusted dice si el usuario aprobó el proyecto abierto (`batuta confiar`).
-func SetTrusted(ok bool) { trusted.Store(ok) }
+var approved atomic.Pointer[approval]
+
+// SetTrusted dice si el usuario aprobó el proyecto abierto (`batuta confiar`) y
+// con qué programas (los de Programs).
+func SetTrusted(ok bool, programs ...string) { approved.Store(&approval{ok, programs}) }
+
+func current() approval {
+	if a := approved.Load(); a != nil && a.ok {
+		return *a
+	}
+	return approval{}
+}
+
+// programKeys: opciones de git que son programas y que se ejecutan (o pueden
+// hacerlo) al añadir, mirar el estado, hacer un commit o pedir un objeto que
+// falta en un clon parcial. Comprobado con git 2.56.
+const programKeys = `^(filter\..*\.(clean|smudge|process)|hook\..*\.command|core\.(fsmonitor|sshcommand|gitproxy|askpass)` +
+	`|gpg\.(.*\.)?(program|defaultkeycommand)|credential\.(.*\.)?helper|remote\..*\.(uploadpack|vcs)|protocol\.(.*\.)?allow` +
+	`|diff\.(external|.*\.(command|textconv)))$`
 
 // Programs lista los programas que git ejecutaría por orden del propio
-// repositorio de dir (no los de tu configuración global, p.ej. git-lfs).
+// repositorio de dir o de sus submódulos (no los de tu configuración global,
+// p.ej. git-lfs).
 func Programs(dir string) ([]string, error) {
-	dir, err := Root(dir) // core.hooksPath relativo parte de la raíz
+	root, err := Root(dir) // core.hooksPath relativo parte de la raíz
 	if err != nil {
 		return nil, nil
 	}
-	cmd := exec.Command("git", "config", "--show-scope", "-z", "--get-regexp",
-		`^(filter\..*\.(clean|smudge|process)|core\.fsmonitor|gpg\.(.*\.)?program)$`)
-	cmd.Dir = dir
+	return programsIn(root, "", map[string]bool{})
+}
+
+func programsIn(root, prefix string, seen map[string]bool) ([]string, error) {
+	if seen[root] {
+		return nil, nil
+	}
+	seen[root] = true
+	cmd := exec.Command("git", "config", "--show-scope", "-z", "--get-regexp", programKeys)
+	cmd.Dir = root
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) { // 1 = no hay ninguna
@@ -47,11 +79,56 @@ func Programs(dir string) ([]string, error) {
 		if key == "core.fsmonitor" && (val == "true" || val == "false") {
 			continue // el monitor propio de git, no un programa del repo
 		}
-		ps = append(ps, key+" = "+val)
+		ps = append(ps, prefix+key+" = "+val)
 	}
 	// Los hooks que saltan con solo leer el estado o guardar una foto.
-	hooks, err := activeHooks(dir, "post-index-change", "reference-transaction")
-	return append(ps, hooks...), err
+	hooks, err := activeHooks(root, "post-index-change", "reference-transaction")
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hooks {
+		ps = append(ps, prefix+h)
+	}
+	// «git add» y «git status» entran en los submódulos, que tienen su propia config.
+	subs, err := submodules(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, rel := range subs {
+		sub := filepath.Join(root, rel)
+		if _, err := os.Lstat(filepath.Join(sub, ".git")); err != nil {
+			continue // sin descargar
+		}
+		sroot, err := Root(sub)
+		if err != nil {
+			return nil, fmt.Errorf("no pude revisar el submódulo %q", rel)
+		}
+		more, err := programsIn(sroot, prefix+filepath.ToSlash(rel)+": ", seen)
+		if err != nil {
+			return nil, err
+		}
+		ps = append(ps, more...)
+	}
+	return ps, nil
+}
+
+// submodules: rutas de los submódulos del índice y del último commit.
+func submodules(root string) ([]string, error) {
+	idx, err := git(root, nil, "ls-files", "-s", "-z")
+	if err != nil {
+		return nil, err
+	}
+	head, err := git(root, nil, "ls-tree", "-r", "-z", headTree(root))
+	if err != nil {
+		head = "" // sin commits
+	}
+	var out []string
+	for _, l := range strings.Split(idx+head, "\x00") {
+		if _, p, ok := strings.Cut(l, "\t"); ok && strings.HasPrefix(l, "160000 ") && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // activeHooks: cuáles de esos hooks tiene el repositorio.
@@ -76,14 +153,17 @@ func activeHooks(dir string, names ...string) ([]string, error) {
 	return hs, nil
 }
 
-// checkPrograms falla si git ejecutaría programas de un repo sin aprobar.
+// checkPrograms falla si git ejecutaría programas del repo que no están aprobados.
 func checkPrograms(dir string) error {
-	if trusted.Load() {
-		return nil
-	}
 	ps, err := Programs(dir)
-	if err == nil && len(ps) > 0 {
-		err = ErrPrograms
+	if err != nil {
+		return err
 	}
-	return err
+	ok := current().programs
+	for _, p := range ps {
+		if !slices.Contains(ok, p) {
+			return ErrPrograms
+		}
+	}
+	return nil
 }

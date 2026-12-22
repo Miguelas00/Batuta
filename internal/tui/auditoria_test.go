@@ -9,6 +9,7 @@ import (
 
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/orchestrator"
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/router"
@@ -156,5 +157,29 @@ func TestE2EAgentHooksNeedTrust(t *testing.T) {
 	put(`{"nuevo":{}}`)
 	if _, err := run(a, helium); err == nil {
 		t.Fatal("si cambian durante la sesión hay que volver a aprobar")
+	}
+}
+
+// Un repo ajeno no puede colar secuencias de escape con nombres de archivo ni
+// con las etiquetas de sus fotos guardadas.
+func TestRepoNamesCleaned(t *testing.T) {
+	dir := goRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "a\x1b]52;c;cm0=\x07.txt"), nil, 0o644); err != nil {
+		t.Skip("el sistema no admite ese nombre")
+	}
+	for _, s := range pathSuggestions("a", dir) {
+		if strings.ContainsAny(s.label, "\x1b\x07") {
+			t.Fatalf("%q", s.label)
+		}
+	}
+	s, err := gitsafe.Take(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gitsafe.Keep(s, gitsafe.KindUndo, "x", "malo\x1b]0;t\x07", 1); err != nil {
+		t.Fatal(err)
+	}
+	if us := loadUndo(dir); len(us) != 1 || strings.ContainsAny(us[0].label, "\x1b\x07") {
+		t.Fatalf("%+v", us)
 	}
 }

@@ -28,6 +28,9 @@ type Runner struct {
 	// Before permite ajustar la petición para cada destino antes de lanzarla
 	// (p.ej. reanudar la sesión de esa IA y darle el contexto que no ha visto).
 	Before func(t config.Target, req *provider.Request)
+	// Allow se llama justo antes de cada intento; un error para la tarea (p.ej. el
+	// proyecto tiene programas sin aprobar). Puede ajustar la petición.
+	Allow func(t config.Target, req *provider.Request) error
 	// OnEvent recibe la respuesta en vivo (si el proveedor lo soporta).
 	OnEvent func(t config.Target, e provider.Event)
 	// Cache: si no es nil, reutiliza respuestas idénticas de peticiones Cacheable.
@@ -54,6 +57,11 @@ func (r *Runner) Run(ctx context.Context, d router.Decision, req provider.Reques
 		}
 		attempt := req // copia: lo que se ajuste para un destino no afecta al siguiente
 		attempt.Model = t.Model
+		if r.Allow != nil {
+			if err := r.Allow(t, &attempt); err != nil {
+				return nil, err
+			}
+		}
 		if r.Before != nil {
 			r.Before(t, &attempt)
 		}

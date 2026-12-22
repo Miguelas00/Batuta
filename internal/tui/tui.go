@@ -714,13 +714,13 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 			return out(stErr.Render("  ✗ es una carpeta: elige un archivo de dentro"))
 		}
 		if app.IsSecretFile(p) && name != "adjuntar!" {
-			return out(stWarn.Render("  ⚠ "+filepath.Base(p)+" parece tener claves o contraseñas: no lo adjunto (la IA es otro proveedor).") +
+			return out(stWarn.Render("  ⚠ "+safetext.Clean(filepath.Base(p))+" parece tener claves o contraseñas: no lo adjunto (la IA es otro proveedor).") +
 				stDim.Render("\n  Si de verdad quieres mandárselo: /adjuntar! "+arg))
 		}
 		if !slices.Contains(m.attachments, p) {
 			m.attachments = append(m.attachments, p)
 		}
-		return out(stOK.Render("  📎 Adjuntado: ") + filepath.Base(p) + stDim.Render(" ("+humanSize(st.Size())+") · se enviará con tu próximo mensaje"))
+		return out(stOK.Render("  📎 Adjuntado: ") + safetext.Clean(filepath.Base(p)) + stDim.Render(" ("+humanSize(st.Size())+") · se enviará con tu próximo mensaje"))
 	case "quitar":
 		if len(m.attachments) == 0 {
 			return out(stDim.Render("  No hay archivos adjuntos."))
@@ -1187,7 +1187,7 @@ func truncate(s string, n int) string {
 func attachmentNames(paths []string) string {
 	names := make([]string, len(paths))
 	for i, p := range paths {
-		names[i] = filepath.Base(p)
+		names[i] = safetext.Clean(filepath.Base(p))
 	}
 	return strings.Join(names, ", ")
 }

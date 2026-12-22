@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // Las fotos que se guardan (con /guardar y la pila de /deshacer) se apuntan
@@ -100,7 +102,7 @@ func List(dir, kind string) ([]Kept, error) {
 		}
 		unix, _ := strconv.ParseInt(f[1], 10, 64)
 		subject, body, _ := strings.Cut(strings.TrimSpace(f[3]), "\n")
-		k := Kept{Name: f[0], Label: subject, Time: time.Unix(unix, 0), Snap: Snapshot{Root: root, Tree: f[2]}}
+		k := Kept{Name: f[0], Label: safetext.Clean(subject), Time: time.Unix(unix, 0), Snap: Snapshot{Root: root, Tree: f[2]}}
 		for _, l := range strings.Split(body, "\n") {
 			l = strings.TrimSpace(l)
 			if v, ok := strings.CutPrefix(l, "archivos: "); ok {

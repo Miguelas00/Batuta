@@ -40,8 +40,16 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 	if _, err := Take(dir); !errors.Is(err, ErrPrograms) || ran(mark) {
 		t.Fatalf("filtro: err=%v ejecutado=%v", err, ran(mark))
 	}
-	SetTrusted(true)
-	_, err := Take(dir)
+	ps, err := Programs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	SetTrusted(true) // aprobado antes de que apareciera el filtro
+	if _, err := Take(dir); !errors.Is(err, ErrPrograms) || ran(mark) {
+		t.Fatalf("filtro nuevo: err=%v ejecutado=%v", err, ran(mark))
+	}
+	SetTrusted(true, ps...)
+	_, err = Take(dir)
 	SetTrusted(false)
 	if err != nil || !ran(mark) { // git-crypt, git-lfs…: aprobado, funciona como siempre
 		t.Fatalf("aprobado: err=%v ejecutado=%v", err, ran(mark))
@@ -53,7 +61,7 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 		if ps, err := Programs(filepath.Join(dir)); err != nil || len(ps) != 1 {
 			t.Fatalf("%s: %v %v", name, ps, err)
 		}
-		SetTrusted(true) // ni aprobado hacen falta para una foto
+		SetTrusted(true, "hook "+name) // ni aprobado hacen falta para una foto
 		s, err := Take(dir)
 		if err == nil {
 			err = Keep(s, KindSaved, "z", "", 0)
@@ -68,7 +76,7 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 	hook(dir, "pre-commit", mark)
 	write(t, filepath.Join(dir, "a.txt"), "dos\n")
 	cs := []Change{{Path: "a.txt", Status: 'M'}}
-	if _, err := CommitChanges(dir, cs, "m"); !errors.Is(err, ErrPrograms) || ran(mark) {
+	if _, err := CommitChanges(dir, cs, "m"); !errors.Is(err, ErrUntrusted) || ran(mark) {
 		t.Fatalf("commit: err=%v ejecutado=%v", err, ran(mark))
 	}
 	SetTrusted(true)
@@ -76,6 +84,26 @@ func TestRepoProgramsNeedTrust(t *testing.T) {
 	SetTrusted(false)
 	if err != nil || !ran(mark) {
 		t.Fatalf("commit aprobado: err=%v ejecutado=%v", err, ran(mark))
+	}
+	// Hooks y firma definidos en .git/config, y la config de un submódulo.
+	for _, key := range []string{"hook.x.command", "gpg.ssh.defaultKeyCommand", "core.sshCommand"} {
+		dir, _ = setup()
+		run(t, dir, "config", key, "algo")
+		if _, err := Take(dir); !errors.Is(err, ErrPrograms) {
+			t.Fatalf("%s: %v", key, err)
+		}
+	}
+	dir, mark = setup()
+	lib, _ := setup()
+	run(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib")
+	if _, err := Take(dir); err != nil {
+		t.Fatalf("submódulo normal: %v", err)
+	}
+	run(t, filepath.Join(dir, "lib"), "config", "filter.m.clean", "sh -c 'touch "+mark+"; cat'")
+	write(t, filepath.Join(dir, "lib", ".gitattributes"), "* filter=m\n")
+	write(t, filepath.Join(dir, "lib", "a.txt"), "dos\n")
+	if _, err := Take(dir); !errors.Is(err, ErrPrograms) || ran(mark) {
+		t.Fatalf("submódulo: err=%v ejecutado=%v", err, ran(mark))
 	}
 	// Un archivo llamado «commit» no reactiva los hooks.
 	SetTrusted(true)

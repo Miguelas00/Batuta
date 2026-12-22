@@ -16,6 +16,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/orchestrator"
 	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 	"github.com/Miguelas00/Batuta/internal/usage"
 	"github.com/Miguelas00/Batuta/internal/verify"
 )
@@ -240,7 +241,7 @@ func (m model) reviewView(w int) string {
 	if len(p.Files) > 0 {
 		var names []string
 		for _, f := range p.Files {
-			names = append(names, filepath.Base(f))
+			names = append(names, safetext.Clean(filepath.Base(f)))
 		}
 		rows = append(rows, "", stDim.Render("📎 Adjuntos: "+strings.Join(names, ", ")+" (solo los reciben los pasos marcados)"))
 	}

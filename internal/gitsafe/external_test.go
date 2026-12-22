@@ -32,6 +32,8 @@ func TestExternalDiffAndNestedRuns(t *testing.T) {
 	run("add", "-A")
 	run("commit", "-qm", "x")
 	run("config", "diff.external", "echo EXTERNO")
+	SetTrusted(true, "diff.external = echo EXTERNO")
+	defer SetTrusted(false)
 	s, err := Take(dir)
 	if err != nil {
 		t.Fatal(err)

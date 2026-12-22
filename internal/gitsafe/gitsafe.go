@@ -48,7 +48,7 @@ func subcommand(args []string) string {
 func git(dir string, env []string, args ...string) (string, error) {
 	// Sin fsmonitor: es un programa que elige la configuración del repositorio.
 	base := []string{"-c", "core.fsmonitor=false"}
-	if !trusted.Load() || subcommand(args) != "commit" { // tus hooks solo hacen falta al hacer un commit
+	if !current().ok || subcommand(args) != "commit" { // tus hooks solo hacen falta al hacer un commit
 		base = append(base, "-c", "core.hooksPath="+os.DevNull)
 	}
 	cmd := exec.Command("git", append(base, args...)...)

@@ -20,6 +20,8 @@ func gitT(t *testing.T, dir string, args ...string) string {
 }
 
 func TestCommitChanges(t *testing.T) {
+	SetTrusted(true)
+	defer SetTrusted(false)
 	dir := t.TempDir()
 	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
 		t.Skip("sin git")
