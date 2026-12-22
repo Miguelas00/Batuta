@@ -214,15 +214,8 @@ func (m model) startFix(r editReportMsg, attempt, tries int, b *strings.Builder)
 	}
 	note := ""
 	// Último intento y la IA era Gemini: subir a Sonnet (una sola llamada) si hay cuota.
-	if attempt == tries && tries >= 2 && target.Provider == "agy" && m.app.Router.Installed["claude"] {
-		esc := config.Target{Provider: "claude", Model: "sonnet"}
-		out := false
-		if m.app.Store != nil {
-			_, out = m.app.Store.ExhaustedUntil(esc)
-		}
-		if !out && !m.app.Cfg.IsDisabled(esc) {
-			target, note = esc, " (subo a Sonnet: el último intento)"
-		}
+	if t, up := m.app.FixTarget(target, attempt, tries); up {
+		target, note = t, " (subo a Sonnet: el último intento)"
 	}
 	task, err := app.Prepare(verify.FixPrompt(r.vres, attempt, tries), nil, &target)
 	if err != nil {

@@ -1,41 +1,58 @@
 # Programar algo en el proyecto actual.
-# Ahorro: Gemini analiza el código (leer mucho es barato con él); Sonnet solo
-# implementa con ese análisis; Gemini revisa el resultado.
+# Ahorro: Gemini lee el código (leer mucho es barato con él); Claude solo
+# planifica, en modo ligero (sin herramientas, solo con el análisis: ~7k tokens);
+# Gemini implementa siguiendo el plan; Batuta compila y pasa los tests, y si
+# fallan Gemini lo corrige en su misma sesión (el último intento, Sonnet);
+# Gemini revisa al final. Si sigue fallando, el plan se para sin revisar.
 name: programar
-description: Programar en este proyecto · Gemini analiza el código, Sonnet implementa, Gemini revisa
+description: Programar en este proyecto · Gemini analiza, Claude planifica, Gemini implementa y se verifica, Gemini revisa
 steps:
   - id: analizar
     title: Analizar el código
     kind: read
-    use: [agy:gemini-helium-high]
+    use: [agy:gemini-helium-high, agy:gemini-4-neon-medium]
     files: true
     prompt: |
       Vamos a hacer este cambio en el proyecto de la carpeta actual: «{{peticion}}»
-      NO modifiques nada. Explora el código y prepara un informe para quien lo vaya a implementar:
-      - Archivos y funciones relevantes (con rutas), y cómo encaja el cambio.
+      NO modifiques nada. Explora el código y prepara un informe para quien vaya a planificar el cambio
+      (no verá el código, solo tu informe):
+      - Archivos y funciones relevantes (con rutas) y el código clave que haya que tocar, citado.
       - Convenciones del proyecto (estilo, tests, cómo se compila).
       - Riesgos o casos límite a tener en cuenta.
       Sé concreto y breve.
 
+  - id: planificar
+    title: Planificar el cambio
+    kind: plan
+    needs: [analizar]
+    prompt: |
+      Planifica cómo implementar este cambio: «{{peticion}}»
+      No ves el proyecto: usa solo el análisis del paso anterior. Escribe un plan corto y concreto para otra IA
+      que lo implementará: qué archivos tocar, qué cambiar en cada uno, qué tests añadir o actualizar y qué
+      casos límite cubrir. Si el análisis no basta para algo, dilo en vez de inventarlo.
+
   - id: implementar
     title: Implementar el cambio
     kind: code
-    needs: [analizar]
+    use: [agy:gemini-helium-high, agy:gemini-4-neon-medium, claude:sonnet]
+    needs: [analizar, planificar]
     edits: true
+    verify: true
     show: true
     prompt: |
       Implementa este cambio en el proyecto de la carpeta actual: «{{peticion}}»
-      Usa el análisis del paso anterior para ir directo a los archivos relevantes.
-      Sigue las convenciones del proyecto, añade o actualiza tests si el proyecto los tiene, y compila/ejecuta
-      los tests si puedes. Al terminar, resume qué archivos has cambiado y por qué.
+      Sigue el plan del paso anterior y usa el análisis para ir directo a los archivos.
+      Sigue las convenciones del proyecto y añade o actualiza tests si el proyecto los tiene.
+      No ejecutes comandos: al terminar, Batuta compila y pasa los tests, y te avisará si algo falla.
+      Al terminar, resume qué archivos has cambiado y por qué.
 
   - id: revisar
     title: Revisar los cambios
     kind: review
-    use: [agy:gemini-4-neon-medium]
-    needs: [implementar]
+    use: [agy:gemini-4-neon-medium, agy:gemini-helium-high]
+    needs: [planificar, implementar]
     show: true
     prompt: |
       Revisa el cambio descrito en el paso anterior (puedes leer los archivos modificados del proyecto).
-      NO modifiques nada. Señala solo problemas reales: errores, casos límite sin cubrir, tests que faltan.
-      Si está bien, dilo en una línea.
+      Si el proyecto tiene tests, Batuta ya ha comprobado que pasan. NO modifiques nada. Comprueba que cumple el plan y señala solo problemas
+      reales: errores, casos límite sin cubrir, tests que faltan. Si está bien, dilo en una línea.

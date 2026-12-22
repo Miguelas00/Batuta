@@ -61,7 +61,7 @@ compartir cuentas ni ofrecerlo como servicio en la nube con suscripciones ajenas
 | Integración con IAs | Ejecutar CLIs oficiales en modo no interactivo con salida JSON | Cumple ToS, no depende de APIs, parseo fiable. |
 | Proveedores iniciales | `claude` (Claude Code) y `agy` (Antigravity) | Son las suscripciones que tenemos. Gemini CLI no se usa por ahora. |
 | Unidad de routing | **(proveedor, modelo)** | `agy` también da Claude Sonnet/Opus con la cuota de Google → si se agota Claude Code, se puede seguir con Claude vía agy. |
-| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini tiene más cuota que Claude Pro (aunque la de Gemini 4 es pequeña) y cuesta menos por llamada; Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-19 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
+| Estrategia de reparto | **Universidad y planificar → Opus** (plan B: Gemini Neon High, luego Helium XHigh); **programar difícil y redactar → Sonnet** (plan B: Gemini Neon High, luego Helium XHigh); **revisar → Gemini Neon Medium**; **todo lo demás → Gemini Helium** (low/medium/high según tarea; plan B: otra familia de Gemini) | Gemini cuesta menos por llamada y su cuota va aparte de la de Claude (el tamaño de cada una no está medido: ver §7); Claude Pro es justo y su cuota es de toda la cuenta. `high` solo como plan B de Claude (piensa de más). Claude 5.5 de agy responde, pero su cuota no está comprobada → desactivado por defecto. (Reparto revisado el 2026-12-18 al desaparecer Gemini Flash y el 2026-12-19 con datos de Artificial Analysis y una prueba real: ver docs/modelos.md.) |
 | Memoria de conversación | Cada IA **reanuda su propia sesión** (`--resume` / `--conversation`); a la que entra a mitad se le pasa **solo lo que se perdió** (máx. ~16k caracteres, mensajes recortados a 2.500) | No reenviar nunca la conversación entera: ahorra tokens. Verificado con Claude y agy. |
 | Seguimientos | Un mensaje sin tipo claro ("hazlo más corto") **sigue con la misma IA** | Evita cambios de IA innecesarios (cada cambio cuesta pasar contexto). |
 | Universidad | Hace falta una palabra **fuerte** (práctica, memoria, TFG, TFM, enunciado, rúbrica, entregable); "asignatura", "profesor"… solo suman | Una mención suelta ("mi asignatura favorita") no debe gastar Opus. |
@@ -276,6 +276,12 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
   `v*` sin que el usuario lo pida.**
 
+**Cuotas (revisado el 2026-12-22)**: no hay datos para decir qué suscripción da más. El «Gemini 4 tiene poca cuota» salió
+de pruebas en las que la cuota también se gastaba fuera de Batuta (app, otras sesiones), y esas pruebas usaron estados
+temporales: el `usage.jsonl` real casi no tiene llamadas. Para medirlo: usar Batuta unos días y comparar `batuta uso` con
+el % de la app de Antigravity y `/cuota` de Claude. ⛔ Antigravity ofrece «AI Credits» de pago al agotar la cuota:
+deben seguir **desactivados** en la cuenta (Batuta no puede controlarlo desde la CLI).
+
 **Pendiente inmediato**: nada. Las pruebas gastan la cuota real del usuario: avisar antes de las que gasten mucho de
 Gemini 4 y usar Helium para las rutinarias.
 
@@ -338,6 +344,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Flujo `programar` nuevo** (`feat/programar-verificado`): Gemini Helium High analiza, Claude planifica
+  en modo ligero (solo con el análisis, sin ver el proyecto), Gemini implementa siguiendo el plan y Batuta verifica al
+  acabar el paso (`verify: true`, `Hooks.Verify` desde la TUI con la foto de git). Si falla, Gemini corrige en su misma
+  sesión y el último intento va a Sonnet (`app.FixTarget`, compartido con el chat); si sigue fallando, el plan se para
+  sin gastar la revisión. Gemini Neon Medium revisa al final. La verificación del último paso se reutiliza (no pasa los
+  tests dos veces). La CLI (`batuta flujo`) no verifica (sin foto). Tests con IAs falsas y con la CLI falsa (`go test`
+  real). **Cuotas revisadas**: «Gemini 4 tiene poca cuota» no está medido (ver §7).
 - **2026-12-22** — **Release v0.4.0** tras las PR #38 (tests con CLI falsa) y #39 (`/deshacer [archivo…]`, `/compactar`).
   Siguiente paso acordado: usar Batuta unos días antes de añadir más; luego, el flujo de programar nuevo y podar comandos
   que no se usen (hay 25).
@@ -437,7 +450,7 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
   que Carbon High con la mitad de tokens y tiempo → **plan B de Opus = Neon High, luego Helium XHigh**. **Fallo
   encontrado**: agy sin cuota sale con código 3 y Batuta no lo reconocía (se paraba en vez de pasar a la siguiente IA).
   Arreglado: `IsQuotaMessage`, el cooldown sale del «Resets in…» del mensaje y la cuota de agy se apunta por grupo
-  (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó tras ~0,65 M tokens ese día (+~0,26 M el anterior), probablemente la ventana semanal: es pequeña; ojo con las pruebas, que gastan la cuota real del usuario.
+  (`agy:gemini-4`, `agy:gemini-helium`, `agy:claude`). La cuota de Gemini 4 se agotó tras ~0,65 M tokens de Batuta ese día (+~0,26 M el anterior); *corregido el 2026-12-22*: no prueba que sea pequeña, porque también se gastaba fuera de Batuta. Ojo con las pruebas, que gastan la cuota real del usuario.
 - **2026-12-19** — **Fase 2 del plan** (`feat/ranking`): la TUI apunta en `usage.jsonl` el resultado final de cada edición
   verificada (`event: verificacion`, `verified: ok|fallo`, `fixes`), a nombre de la IA y la regla de la edición original
   (no de la que autocorrigió). `batuta ranking [-dias 30]` y `/ranking`: por regla y modelo, llamadas, tokens y tiempo

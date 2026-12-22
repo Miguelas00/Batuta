@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/verify"
 )
 
 // fakeAI responde "<proveedor>:<modelo> hizo: <primera línea de la tarea>" y
@@ -167,7 +169,7 @@ func TestExecutePassesResultsAndSaves(t *testing.T) {
 }
 
 func TestEditsOnlyWhenStepAllows(t *testing.T) {
-	a, cl, _ := testApp(t)
+	a, cl, ag := testApp(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	flows, _ := LoadFlows(a.WorkDir)
 	f, _ := FindFlow(flows, "programar")
@@ -176,8 +178,133 @@ func TestEditsOnlyWhenStepAllows(t *testing.T) {
 	if _, err := Execute(context.Background(), a, p, Hooks{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(cl.reqs) != 1 || !cl.reqs[0].AllowEdits {
-		t.Fatal("el paso implementar (Sonnet) debería poder editar")
+	// Claude solo planifica: en modo ligero y sin editar.
+	if len(cl.reqs) != 1 || cl.reqs[0].AllowEdits || !cl.reqs[0].Light {
+		t.Fatalf("planificar (Claude) debería ir ligero y sin editar: %+v", cl.reqs)
+	}
+	edits := 0
+	for _, r := range ag.reqs {
+		if r.AllowEdits {
+			edits++
+		}
+	}
+	if len(ag.reqs) != 3 || edits != 1 {
+		t.Fatalf("Gemini analiza, implementa (el único que edita) y revisa: %d llamadas, %d editan", len(ag.reqs), edits)
+	}
+}
+
+// fixAI es como fakeAI pero devuelve un id de sesión por IA (para comprobar
+// que la autocorrección reanuda la sesión del paso).
+type fixAI struct{ fakeAI }
+
+func (f *fixAI) Run(ctx context.Context, req provider.Request) (*provider.Response, error) {
+	r, err := f.fakeAI.Run(ctx, req)
+	if r != nil {
+		r.SessionID = f.name + "-sesion"
+	}
+	return r, err
+}
+
+// programarPlan: el flujo programar con IAs falsas y un Verify que falla las
+// primeras `fails` veces.
+func programarPlan(t *testing.T, fails int) (*app.App, *Plan, *fixAI, *fixAI, Hooks, *int, *[]string) {
+	t.Helper()
+	a, _, _ := testApp(t)
+	cl, ag := &fixAI{fakeAI{name: "claude"}}, &fixAI{fakeAI{name: "agy"}}
+	a.Providers = map[string]provider.Provider{"claude": cl, "agy": ag}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	flows, _ := LoadFlows(a.WorkDir)
+	f, _ := FindFlow(flows, "programar")
+	p, err := f.Plan("Añade un endpoint", nil, a.WorkDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Assign(a.Router)
+	calls := 0
+	var fixes []string
+	h := Hooks{
+		Verify: func(context.Context) *verify.Result {
+			calls++
+			if calls <= fails {
+				return &verify.Result{Label: "go test ./...", Output: "FAIL: TestEndpoint", Ran: 1}
+			}
+			return &verify.Result{OK: true, Label: "go test ./...", Ran: 1}
+		},
+		OnFix: func(_, attempt, tries int, tg config.Target, up bool, _ verify.Result) {
+			fixes = append(fixes, fmt.Sprintf("%d/%d %s %v", attempt, tries, tg, up))
+		},
+	}
+	return a, p, cl, ag, h, &calls, &fixes
+}
+
+func TestProgramarVerifiesAndFixesInSameSession(t *testing.T) {
+	a, p, cl, ag, h, calls, fixes := programarPlan(t, 1)
+	run, err := Execute(context.Background(), a, p, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *calls != 2 || len(*fixes) != 1 || (*fixes)[0] != "1/2 agy:gemini-helium-high false" {
+		t.Fatalf("verificaciones %d, arreglos %v", *calls, *fixes)
+	}
+	// analizar, implementar, arreglo, revisar = 4 llamadas a Gemini; Claude solo planifica.
+	if len(ag.reqs) != 4 || len(cl.reqs) != 1 {
+		t.Fatalf("llamadas: agy %d, claude %d", len(ag.reqs), len(cl.reqs))
+	}
+	fix := ag.reqs[2]
+	if !fix.AllowEdits || fix.SessionID != "agy-sesion" || !strings.Contains(fix.Prompt, "FAIL: TestEndpoint") {
+		t.Fatalf("el arreglo debería editar, reanudar la sesión y llevar el fallo: %+v", fix)
+	}
+	var impl StepResult
+	for _, r := range run.Results {
+		if r.Step.ID == "implementar" {
+			impl = r
+		}
+	}
+	if impl.Verify == nil || !impl.Verify.OK || len(impl.Fixes) != 1 || !strings.Contains(impl.Res.Text, "Autocorrección 1") {
+		t.Fatalf("resultado de implementar: %+v", impl)
+	}
+}
+
+func TestProgramarEscalatesToSonnetThenStops(t *testing.T) {
+	a, p, cl, ag, h, calls, fixes := programarPlan(t, 99)
+	run, err := Execute(context.Background(), a, p, h)
+	if err == nil || !strings.Contains(err.Error(), "sigue fallando") {
+		t.Fatalf("debería parar si sigue fallando: %v", err)
+	}
+	want := []string{"1/2 agy:gemini-helium-high false", "2/2 claude:sonnet true"}
+	if strings.Join(*fixes, ",") != strings.Join(want, ",") || *calls != 3 {
+		t.Fatalf("arreglos %v (verificaciones %d)", *fixes, *calls)
+	}
+	// Sonnet empieza sesión nueva: recibe la petición original y no reanuda la de Gemini.
+	son := cl.reqs[len(cl.reqs)-1]
+	if son.Model != "sonnet" || son.SessionID != "" || !son.AllowEdits || !strings.Contains(son.Prompt, "Añade un endpoint") {
+		t.Fatalf("petición a Sonnet: %+v", son)
+	}
+	// No se revisa algo que no funciona.
+	for _, r := range ag.reqs {
+		if strings.Contains(r.Prompt, "Revisar los cambios") {
+			t.Fatal("no debería revisar si la verificación falla")
+		}
+	}
+	for _, r := range run.Results {
+		if r.Step.ID == "implementar" && (r.File == "" || r.Verify == nil || r.Verify.OK) {
+			t.Fatalf("implementar debería guardar su salida y el fallo: %+v", r)
+		}
+	}
+}
+
+func TestVerifyNeedsEditsAndHook(t *testing.T) {
+	a, p, _, ag, _, _, _ := programarPlan(t, 99)
+	if _, err := Execute(context.Background(), a, p, Hooks{}); err != nil { // la CLI: sin hook, sin verificar
+		t.Fatal(err)
+	}
+	if len(ag.reqs) != 3 {
+		t.Fatalf("sin hook no hay arreglos: %d llamadas a Gemini", len(ag.reqs))
+	}
+	f := Flow{Name: "x", Steps: []FlowStep{{ID: "a", Kind: "code", Verify: true, Prompt: "x"}}}
+	pl, err := f.Plan("x", nil, a.WorkDir)
+	if err != nil || pl.Steps[0].Verify {
+		t.Fatal("verify sin edits no debe activarse")
 	}
 }
 
