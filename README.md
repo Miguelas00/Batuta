@@ -14,18 +14,21 @@ automática, y siempre puedes elegir tú. Está pensado sobre todo para **progra
 - **Programa con red de seguridad**: foto con git antes de editar, compila y pasa los tests después, la IA corrige sus
   fallos sola y `/deshacer` vuelve atrás.
 - **Ahorra cuota**: modo ligero, caché, avisos de tareas caras y deja de usar Claude antes de llegar a su límite.
-- **Trabajos de varios pasos**: Gemini lee el material, Claude redacta, Gemini revisa.
+- **Trabajos de varios pasos**: Gemini lee el material, Claude redacta o planifica, Gemini implementa o revisa.
 
 ## Instalación
 
 Necesitas `claude` (Claude Code) y/o `agy` (Antigravity) instalados y con sesión iniciada.
 
-Con una sola orden (descarga el binario de la [última release](https://github.com/Miguelas00/Batuta/releases/latest)
-para Linux, macOS o Windows y comprueba su SHA-256):
+En Linux y macOS, con una sola orden (descarga el binario de la
+[última release](https://github.com/Miguelas00/Batuta/releases/latest) y comprueba su SHA-256):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Miguelas00/Batuta/main/install.sh | sh
 ```
+
+En Windows, descarga el `.zip` de la [última release](https://github.com/Miguelas00/Batuta/releases/latest) y pon
+`batuta.exe` en una carpeta de tu PATH (aún no hay instalador).
 
 Si tienes Go, también vale `go install github.com/Miguelas00/Batuta/cmd/batuta@latest` (queda en `~/go/bin`). Para
 actualizar, repite la misma orden.
@@ -67,6 +70,9 @@ ni pasa los tests tras editar (ver [Seguridad](#seguridad)).
 - Claude usa alias (`opus`, `sonnet`, `haiku`), que siempre apuntan a su último modelo. Si agy saca un modelo nuevo o
   retira uno que usan tus reglas, Batuta te avisa al abrirse, pero nunca cambia las reglas solo.
 - Para qué se usa cada modelo y por qué el reparto es así: [docs/modelos.md](docs/modelos.md).
+- **Puntuaciones en los menús** (opcional): con una clave gratuita de [Artificial Analysis](https://artificialanalysis.ai),
+  `batuta modelos clave` descarga la inteligencia y la velocidad de cada modelo, y Batuta las actualiza sola una vez por
+  semana al abrir la interfaz. Se guardan solo en tu PC y no cambian el reparto. No es una API de pago ni llama a ninguna IA.
 
 ## Uso
 
@@ -76,11 +82,12 @@ Escribe `/` para ver los comandos y `@` para elegir IA. `Esc` cancela lo que est
 | Comando | Para qué |
 |---|---|
 | `/usar <ia>` · `/auto` | fijar una IA para toda la conversación · volver a que elija Batuta |
-| `/modelos` · `/ruta <texto>` | IAs y modelos disponibles (ordenados por inteligencia) · qué IA elegiría |
+| `/modelos` · `/ruta <texto>` | IAs y modelos disponibles (con sus puntuaciones, si las has activado) · qué IA elegiría |
 | `/nueva` · `/reanudar` · `/limpiar` | conversación nueva · retomar una anterior · limpiar la pantalla |
+| `/compactar` | resumir una conversación larga y seguir en sesiones limpias, para ahorrar cuota |
 | `/adjuntar <archivo>` · `/quitar` | adjuntar archivos al próximo mensaje (la IA los lee del disco) |
 | `/plan <tarea>` · `/flujo <nombre> <tarea>` | trabajos de varios pasos |
-| `/editar on\|off` · `/diff` · `/deshacer` | modo editar · ver el último cambio · deshacerlo |
+| `/editar on\|off` · `/diff` · `/deshacer [archivo…]` | modo editar · ver el último cambio · deshacerlo (entero o solo esos archivos) |
 | `/guardar [nombre]` · `/volver <nombre>` · `/guardados` | guardar el estado del proyecto · volver a él · ver los guardados |
 | `/verificar` · `/revisar [en qué fijarse]` | compilar y pasar los tests · que Gemini revise el último cambio |
 | `/uso` · `/cuota` | gasto por IA · estado de las cuotas |
@@ -93,7 +100,7 @@ batuta "Resume esto" -f informe.md             # con adjuntos (→ Gemini Helium
 batuta "@claude:haiku traduce: hola"           # eligiendo IA y modelo
 batuta route "Revisa este código"              # qué IA elegiría, sin gastar nada
 batuta providers                               # CLIs y modelos (marca los nuevos y avisa de los retirados)
-batuta modelos clave                           # clave gratuita de Artificial Analysis: puntuaciones al día cada semana
+batuta modelos [clave [quitar]]                # actualizar ya las puntuaciones · guardar o borrar la clave
 batuta uso [-dias 7]                           # gasto por IA, modelo, tipo y día
 batuta quota [mark <ia> 5h | reset [<ia>]]     # cuotas
 batuta config [init]                           # ver las reglas que se usan · crear tu configuración
@@ -132,12 +139,14 @@ Dentro de un repositorio git, el modo editar viene activado:
 ```bash
 batuta flujos                                          # memoria, investigar, programar…
 batuta flujo memoria -f enunciado.pdf "Práctica 3"     # Gemini lee → Claude Opus redacta → Gemini revisa
+batuta flujo programar "Añade un modo oscuro"          # Gemini analiza → Claude planifica → Gemini implementa y revisa
 batuta plan "Investiga X y escríbeme un informe"       # Batuta divide la tarea en pasos
 ```
 
 Antes de empezar ves el plan con la IA de cada paso y lo que va a gastar (←→ cambia la IA de un paso, Enter lo lanza).
 Los pasos independientes van en paralelo, y la IA cara nunca recibe el material completo, solo el resumen del paso
-anterior. Puedes crear tus propios flujos: [docs/flujos.md](docs/flujos.md).
+anterior. En la interfaz, `/flujo programar` además compila y pasa los tests tras implementar, y Gemini corrige lo que
+falle (el último intento, Sonnet); con `batuta flujo` desde la línea de comandos no se verifica. Puedes crear tus propios flujos: [docs/flujos.md](docs/flujos.md).
 
 ## Ahorro y cuotas
 
