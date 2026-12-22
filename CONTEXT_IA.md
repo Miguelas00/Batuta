@@ -342,8 +342,8 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 - **2026-12-22** — **Datos de modelos con la API gratuita de Artificial Analysis** (`feat/sync-modelos-aa`, PR #41):
   `tools/syncmodelos` + workflow semanal `sync-models` que abre una PR (nunca toca `defaults.yaml`). Cambia solo los números
   que llegan (`go/ast`); conserva TaskMin y los modelos ausentes; se para si cambia la versión del índice. Los tests de
-  `internal/config` usan una tabla fija para que una actualización no los rompa. Hecho con el esquema OpenAPI oficial; **falta
-  comprobarlo con una respuesta real**. ⚠ Las condiciones del nivel gratuito no permiten publicar los datos en formato
+  `internal/config` usan una tabla fija para que una actualización no los rompa. Comprobado con la
+  respuesta real (5 páginas) en modo `-n`. ⚠ Las condiciones del nivel gratuito no permiten publicar los datos en formato
   estructurado y el repo es público: no configurar `AA_API_KEY` hasta aclararlo.
 - **2026-12-22** — **Release v0.4.0** tras las PR #38 (tests con CLI falsa) y #39 (`/deshacer [archivo…]`, `/compactar`).
   Siguiente paso acordado: usar Batuta unos días antes de añadir más; luego, el flujo de programar nuevo y podar comandos
