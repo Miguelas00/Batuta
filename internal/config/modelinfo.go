@@ -2,18 +2,23 @@ package config
 
 import "strings"
 
-// ModelInfo: datos públicos de un modelo, copiados a mano de Artificial
-// Analysis (Intelligence Index v5.1, 2026-12-19). Ver docs/modelos.md.
-// Sus términos no permiten leer la web con programas: se actualiza a mano.
+// ModelInfo: datos de un modelo. Fuente: Artificial Analysis
+// (https://artificialanalysis.ai). La primera tabla se copió a mano; Index y
+// TokS los actualiza tools/syncmodelos con su API oficial gratuita
+// (/api/v2/language/models/free). TaskMin no está en el nivel gratuito: se
+// mantiene a mano. Condiciones de uso y detalles: docs/modelos.md.
 type ModelInfo struct {
 	Index   int     // Intelligence Index (0 = no se sabe)
 	TokS    int     // velocidad de salida, tokens/s (0 = no se sabe)
 	TaskMin float64 // minutos por tarea del índice (0 = no se sabe)
 }
 
-// BEGIN GENERATED (tools/syncmodelos)
-// InfoDate: cuándo se actualizaron los datos.
+// InfoDate: última vez que cambió algún dato.
 const InfoDate = "2026-12-19"
+
+// InfoIndexVersion: versión del Intelligence Index. Cada versión es otra
+// escala: si la API pasa a otra, syncmodelos se para y hay que revisarlo.
+const InfoIndexVersion = "5.1"
 
 // modelInfo, por nombre corto ("neon-xhigh"). Claude va aparte: Batuta no le
 // pasa --effort, así que su nivel depende de tu configuración de Claude Code.
@@ -30,8 +35,6 @@ var modelInfo = map[string]ModelInfo{
 // claudeRange: Intelligence Index de cada alias de Claude, del esfuerzo más
 // bajo (low) al más alto (max). Para ordenar se usa el punto medio.
 var claudeRange = map[string][2]int{"opus": {32, 55}, "sonnet": {23, 52}, "haiku": {17, 34}}
-
-// END GENERATED (tools/syncmodelos)
 
 // Info devuelve los datos conocidos de un destino.
 func Info(t Target) (ModelInfo, bool) {

@@ -1,13 +1,16 @@
 name: sync-models
-# Actualiza una vez por semana los datos de inteligencia/velocidad de
-# internal/config/modelinfo.go usando la API gratuita de Artificial Analysis
-# y abre una PR para revisión. Nunca cambia el reparto (defaults.yaml) solo.
+# Cada lunes actualiza las puntuaciones de internal/config/modelinfo.go con la
+# API gratuita de Artificial Analysis (tools/syncmodelos) y abre una PR para
+# revisarla. Nunca cambia el reparto (defaults.yaml) ni mergea nada.
+# Sin el secreto AA_API_KEY no hace nada. Antes de configurarlo, lee las
+# condiciones de uso en docs/modelos.md.
 on:
   schedule:
     - cron: "0 8 * * 1" # lunes a las 08:00 UTC
   workflow_dispatch:
 permissions:
   contents: read
+concurrency: sync-models
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -15,49 +18,63 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Comprobar secreto AA_API_KEY
+      - name: Comprobar el secreto AA_API_KEY
         id: check
         env:
           AA_API_KEY: ${{ secrets.AA_API_KEY }}
         run: |
-          if [ -z "$AA_API_KEY" ]; then
-            echo "AA_API_KEY no está configurado en Secrets: nada que hacer."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
+          if [ -n "$AA_API_KEY" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "AA_API_KEY no está configurado: nada que hacer."
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.check.outputs.configured == 'true'
+        with: { ref: main }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.check.outputs.configured == 'true'
         with: { go-version-file: go.mod }
       - name: Actualizar modelinfo.go
+        id: update
         if: steps.check.outputs.configured == 'true'
         env:
           AA_API_KEY: ${{ secrets.AA_API_KEY }}
         run: |
-          go run ./tools/syncmodelos
-          go test -race ./internal/config/...
-      - name: Abrir o actualizar PR si hay cambios
-        if: steps.check.outputs.configured == 'true'
+          go run ./tools/syncmodelos > "$RUNNER_TEMP/cambios.md"
+          cat "$RUNNER_TEMP/cambios.md"
+          if ! git diff --quiet -- internal/config/modelinfo.go; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # Una PR abierta con GITHUB_TOKEN no dispara ci.yml: se comprueba aquí.
+      - name: Comprobar (vet y tests)
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Abrir o actualizar la PR
+        if: steps.update.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if git diff --quiet internal/config/modelinfo.go; then
-            echo "Sin cambios en modelinfo.go."
-            exit 0
-          fi
           branch="chore/sync-modelos-aa"
+          body="$RUNNER_TEMP/pr.md"
+          {
+            echo "Actualización semanal de \`internal/config/modelinfo.go\`. No cambia el reparto (\`defaults.yaml\`)."
+            echo "\`go vet ./...\` y \`go test -race ./...\` han pasado en el workflow sync-models."
+            echo
+            cat "$RUNNER_TEMP/cambios.md"
+            echo
+            echo "Source: [Artificial Analysis](https://artificialanalysis.ai)"
+          } > "$body"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$branch"
-          git add internal/config/modelinfo.go
-          git commit -m "Modelos: actualizar puntuaciones de Artificial Analysis"
+          git switch -C "$branch"
+          git commit -m "Modelos: actualizar datos de Artificial Analysis" -- internal/config/modelinfo.go
           git push --force origin "$branch"
-          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
-            echo "PR ya abierta y actualizada."
+          number="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$body"
           else
             gh pr create --base main --head "$branch" \
-              --title "Modelos: actualizar datos de Artificial Analysis" \
-              --body "Actualización automática semanal de \`internal/config/modelinfo.go\` con la API gratuita de datos de Artificial Analysis. No cambia el reparto (\`defaults.yaml\`)."
+              --title "Modelos: actualizar datos de Artificial Analysis" --body-file "$body"
           fi

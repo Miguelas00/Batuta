@@ -17,7 +17,21 @@ func TestShortModel(t *testing.T) {
 	}
 }
 
+// fixedModelInfo pone una tabla fija: la de verdad la actualiza syncmodelos y
+// sus números no deben romper los tests.
+func fixedModelInfo(t *testing.T) {
+	oldInfo, oldRange := modelInfo, claudeRange
+	t.Cleanup(func() { modelInfo, claudeRange = oldInfo, oldRange })
+	modelInfo = map[string]ModelInfo{
+		"neon-xhigh": {59, 126, 20.9}, "neon-high": {57, 121, 14.1}, "neon-medium": {51, 122, 7.8},
+		"carbon-high": {55, 86, 25.8}, "helium-high": {50, 0, 0}, "helium-medium": {40, 0, 0},
+		"helium-low": {25, 0, 0}, "hydrogen-low": {22, 176, 1.5},
+	}
+	claudeRange = map[string][2]int{"opus": {32, 55}, "sonnet": {23, 52}, "haiku": {17, 34}}
+}
+
 func TestModelRank(t *testing.T) {
+	fixedModelInfo(t)
 	// Por Intelligence Index (Artificial Analysis v5.1); Claude por el punto medio de su rango.
 	order := []string{"gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-carbon-high", "gemini-4-neon-medium",
 		"gemini-helium-high", "opus", "gemini-helium-medium", "sonnet", "haiku", "gemini-4-hydrogen-low",
@@ -68,6 +82,7 @@ func TestMissingModels(t *testing.T) {
 }
 
 func TestInfoLabel(t *testing.T) {
+	fixedModelInfo(t)
 	cases := map[Target]string{
 		{Provider: "agy", Model: "gemini-4-neon-high"}:   "IA 57 · 121 tok/s",
 		{Provider: "agy", Model: "gemini-helium-low"}:    "IA 25",

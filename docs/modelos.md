@@ -1,9 +1,11 @@
 # Modelos de Batuta: inteligencia y velocidad
 
-> Datos copiados **a mano** el **2026-12-19**. Los términos de uso de Artificial Analysis no permiten leer su web
-> con programas y no tiene una API pública, así que Batuta no los descarga solo: se revisan a mano de vez en cuando.
-> Los mismos números están en `internal/config/modelinfo.go`, que es lo que usan los menús para ordenar y mostrar
-> «IA 57 · 121 tok/s». Si los actualizas, cambia los dos sitios.
+> Source: [Artificial Analysis](https://artificialanalysis.ai) (Intelligence Index v5.1).
+>
+> Los datos que usa Batuta están en `internal/config/modelinfo.go` (los menús ordenan con ellos y muestran
+> «IA 57 · 121 tok/s»). La inteligencia y la velocidad las actualiza `tools/syncmodelos` con la **API oficial gratuita**
+> de Artificial Analysis; ver [Actualización](#actualización). Las tablas de esta página son una **foto copiada a mano
+> el 2026-12-19**, con la que se decidió el reparto: no se actualizan solas y pueden no coincidir con `modelinfo.go`.
 >
 > Lo que de verdad decide el reparto es **tu uso real**: mira `batuta uso`.
 
@@ -96,6 +98,30 @@ ese día (contando caché) y unos 0,26 millones el día anterior. No sabemos qu�
 de 5 horas, así que probablemente la semanal (la app de Antigravity muestra el % de cada una). Las pruebas se hicieron
 con la cuenta del usuario, así que gastaron su cuota real. Una hora después **Helium también se agotó**, con la misma hora de renovación: puede que sea una cuota común de Gemini con límites distintos por familia. Conclusión: **es una cuota más pequeña de lo que
 suponíamos**, así que Neon y Carbon se reservan para revisar y para cuando Claude no tiene cuota.
+
+## Actualización
+
+`tools/syncmodelos` lee `https://artificialanalysis.ai/api/v2/language/models/free` (100 peticiones al día, clave
+gratuita en `AA_API_KEY`) y cambia en `modelinfo.go` solo la inteligencia y los tok/s que lleguen con valor. Se quedan
+como estaban los min/tarea (no están en el nivel gratuito) y los modelos que la API no devuelve. Nunca toca `defaults.yaml`.
+
+- Si la API pasa a otra versión del índice, se para: es otra escala y hay que revisarlo a mano (`InfoIndexVersion`).
+- El rango de Claude solo cambia si llegan los niveles low y max de la misma versión.
+- Lo que no reconoce con seguridad no lo usa, y lo enseña como «sin usar».
+
+```bash
+go run ./tools/syncmodelos -n                    # enseña los cambios sin escribir (necesita AA_API_KEY)
+go run ./tools/syncmodelos -n pag1.json pag2.json # lo mismo con respuestas ya guardadas
+```
+
+El workflow `sync-models` lo ejecuta cada lunes, pasa `go vet` y los tests, y abre una PR. Sin el secreto `AA_API_KEY`
+no hace nada.
+
+**⚠ Condiciones de uso** ([Data Platform Terms](https://artificialanalysiscdn.com/legal/ProDataPlatformTerms.pdf) v1.1,
+que cubren también el nivel gratuito): piden atribución («Source: Artificial Analysis (artificialanalysis.ai)» con enlace) y
+limitan el uso gratuito a **uso interno**. En contenido público solo permiten citar datos sueltos, no reproducirlos «in a
+structured, tabular, or machine-readable format» (§2.3). Este repositorio es público, así que **no configures el
+secreto sin permiso de Artificial Analysis** (https://artificialanalysis.ai/data-api#contact).
 
 ## Fuentes
 

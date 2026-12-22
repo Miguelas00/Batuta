@@ -74,7 +74,7 @@
 - [ ] Nuevas IAs **solo si hay suscripción**: ❌ Codex (sin ChatGPT), ❌ Ollama (el PC no soporta modelos locales), ❌ Gemini CLI (probado, no funciona). Cada adaptador debe pasar `nopaid.go`.
 
 ### E. Reparto (2026-12-19)
-- [ ] Revisar `docs/modelos.md` a mano de vez en cuando (Artificial Analysis no permite descargarlo con programas).
+- [ ] Activar `sync-models` (datos de Artificial Analysis cada lunes): falta aclarar si se pueden publicar en un repo público (docs/modelos.md).
 
 ### G. Plan 2 (2026-12-19)
 - [x] Auditoría de seguridad (2026-12-20): 3 PR (críticos, seguridad, fallos y release). Pendiente conocido: el prompt de agy va en un argumento (`--print=`), visible en `/proc` para otros usuarios del equipo; agy no lee el prompt por stdin.
