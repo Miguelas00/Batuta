@@ -29,7 +29,7 @@ var commands = []command{
 	{[]string{"reanudar", "resume"}, "<conversación>", "retoma una conversación guardada"},
 	{[]string{"editar", "edit"}, "[on|off]", "activa/desactiva que la IA edite archivos (con git: foto de seguridad)"},
 	{[]string{"diff"}, "", "muestra lo que cambió la última edición"},
-	{[]string{"deshacer", "undo"}, "[archivo…]", "deshace la última edición de la IA (o solo los archivos indicados)"},
+	{[]string{"deshacer", "undo"}, "", "deshace la última edición de la IA (o /deshacer <archivo…> para solo algunos)"},
 	{[]string{"guardar", "save"}, "[nombre]", "guarda una foto del proyecto tal como está (sin commit), para volver a ella"},
 	{[]string{"volver", "restore"}, "<nombre>", "vuelve a una foto guardada (/deshacer lo revierte)"},
 	{[]string{"guardados", "saves"}, "[borrar <nombre>]", "lista las fotos guardadas (o borra una)"},

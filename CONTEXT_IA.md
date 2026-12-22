@@ -337,6 +337,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-22** — **Comodidad en la TUI: `/deshacer [archivo…]` y `/compactar`** (`feat/tui-comodidad`):
+  `gitsafe.Snapshot.RestoreFiles` y `SelectChanges` permiten revertir solo archivos concretos de la última edición
+  (soporta espacios/comillas, rutas relativas a `WorkDir` o a la raíz, symlinks sin seguir la hoja, `archivo → carpeta`
+  y `carpeta → archivo`, aviso de archivos omitidos y de autocommit intacto, y mantiene la foto en la pila). `/compactar`
+  (`internal/tui/compact.go`, `Conversation.Transcript`/`Compact`) resume conversaciones largas en modo ligero (respetando
+  `/usar`) y limpia las sesiones de Claude/Gemini para abrir sesión nueva con solo ese resumen como contexto. Revisado en
+  5 rondas independientes hasta 0 errores.
 - **2026-12-21** — **Tests con CLI falsa** (`test/cli-falsa`): el binario de los tests hace de `claude` y `agy`
   (`internal/tui/fakecli_test.go`, en Go: vale para Linux, macOS y Windows). Sigue un guion por test, apunta los argumentos
   y contesta con el JSON real, también `auth status` y `models`. `drive()` ejecuta la TUI de verdad (tareas, verificación,
