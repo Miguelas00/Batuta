@@ -278,6 +278,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleModelNews(msg)
 	case reviewDiffMsg:
 		return m.handleReviewDiff(msg)
+	case compactMsg:
+		return m.handleCompact(msg)
 	case verifyOnlyMsg:
 		return m.handleVerifyOnly(msg)
 	case rebuildMsg:
@@ -619,6 +621,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "nueva":
 		m.conv, m.lastTarget = conversation.New(m.app.WorkDir), ""
 		return out(stOK.Render("  Conversación nueva. La anterior queda guardada (/reanudar para volver)."))
+	case "compactar":
+		return m.startCompact(echo)
 	case "reanudar":
 		if arg == "" {
 			return out(stDim.Render("  Escribe /reanudar y elige una conversación del menú."))
@@ -683,6 +687,9 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 			return out(stDim.Render("  No hay ediciones que deshacer."))
 		}
 		m = m.startBusy("deshaciendo")
+		if arg != "" {
+			return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoFilesCmd(arg), m.spin.Tick))
+		}
 		return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(m.undoCmd(), m.spin.Tick))
 	case "diff":
 		if len(m.undo) == 0 {
@@ -1018,6 +1025,9 @@ func bar(u float64, n int) string {
 }
 
 func (m model) convLabel() string {
+	if len(m.conv.Turns) == 1 {
+		return "compactada"
+	}
 	n := len(m.conv.Turns) / 2
 	switch n {
 	case 0:

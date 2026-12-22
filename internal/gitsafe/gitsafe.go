@@ -191,6 +191,76 @@ func (s Snapshot) Restore() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return restoreChanges(s.Root, s.Tree, changes)
+}
+
+// RestoreFiles devuelve solo los archivos indicados (rutas relativas a la raíz
+// del repo) al estado de la foto, dejando el resto del proyecto como está.
+// Devuelve las rutas restauradas y las que no habían cambiado (missing).
+func (s Snapshot) RestoreFiles(only []string) (restored, missing []string, err error) {
+	changes, err := s.Changes()
+	if err != nil {
+		return nil, nil, err
+	}
+	selected, missing := SelectChanges(changes, only)
+	if len(selected) == 0 {
+		return nil, missing, fmt.Errorf("ninguno de esos archivos cambió desde la foto")
+	}
+	restored, err = restoreChanges(s.Root, s.Tree, selected)
+	return restored, missing, err
+}
+
+// SelectChanges filtra changes por las rutas pedidas (normalizadas a slash) y
+// devuelve los cambios que encajan y las rutas que no estaban en changes.
+// Si un archivo pedido se convirtió en carpeta (a → a/x), incluye también los
+// archivos nuevos dentro de esa carpeta para que `git restore` pueda recuperarlo.
+func SelectChanges(changes []Change, only []string) (selected []Change, missing []string) {
+	byPath := make(map[string]Change, len(changes))
+	for _, c := range changes {
+		byPath[filepath.ToSlash(c.Path)] = c
+	}
+	seen := map[string]bool{}
+	var needPaths []string
+	for _, raw := range only {
+		p := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(raw)), "./")
+		if p == "" || p == "." {
+			continue
+		}
+		if c, ok := byPath[p]; ok {
+			if !seen[p] {
+				seen[p] = true
+				selected = append(selected, c)
+				if c.Status != 'A' {
+					needPaths = append(needPaths, p)
+				}
+			}
+		} else {
+			missing = append(missing, raw)
+		}
+	}
+	if len(needPaths) > 0 {
+		for _, c := range changes {
+			if c.Status != 'A' {
+				continue
+			}
+			cp := filepath.ToSlash(c.Path)
+			if seen[cp] {
+				continue
+			}
+			for _, p := range needPaths {
+				// archivo → carpeta (p/x) o carpeta → archivo (cp es padre de p).
+				if strings.HasPrefix(cp, p+"/") || strings.HasPrefix(p, cp+"/") {
+					seen[cp] = true
+					selected = append(selected, c)
+					break
+				}
+			}
+		}
+	}
+	return selected, missing
+}
+
+func restoreChanges(root, tree string, changes []Change) ([]string, error) {
 	var touched []string
 	// Dos pasadas: primero se borra lo nuevo y luego se recupera lo demás. Así,
 	// si la IA convirtió un archivo en carpeta (a → a/b), «a» se puede restaurar.
@@ -198,18 +268,18 @@ func (s Snapshot) Restore() ([]string, error) {
 		if c.Status != 'A' {
 			continue
 		}
-		full := filepath.Join(s.Root, c.Path)
+		full := filepath.Join(root, c.Path)
 		if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
 			return touched, err
 		}
-		removeEmptyParents(s.Root, filepath.Dir(full))
+		removeEmptyParents(root, filepath.Dir(full))
 		touched = append(touched, c.Path)
 	}
 	for _, c := range changes {
 		if c.Status == 'A' {
 			continue
 		}
-		if _, err := git(s.Root, nil, "--literal-pathspecs", "restore", "--source="+s.Tree, "--worktree", "--", c.Path); err != nil {
+		if _, err := git(root, nil, "--literal-pathspecs", "restore", "--source="+tree, "--worktree", "--", c.Path); err != nil {
 			return touched, err
 		}
 		touched = append(touched, c.Path)

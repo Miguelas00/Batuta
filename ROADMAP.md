@@ -42,7 +42,9 @@
 - [x] **Revisión del diff** (`/revisar [foco]`, 2026-12-19): Gemini Neon revisa en solo lectura la última edición (o lo no commiteado);
       `revisar_tras_editar: true` la lanza sola tras cada edición verificada. Probado en real: encontró 3 problemas ciertos.
 - [x] **Contexto de proyecto automático**: mapa del repo para Gemini al editar (`mapa_repo`, plan 2).
-- [ ] **Vista de diff mejor** (por archivo, colapsable) y **aprobar/rechazar por archivo** (`/deshacer archivo`).
+- [x] **Aprobar/rechazar por archivo** (`/deshacer [archivo…]`, 2026-12-22): restaura solo los archivos pedidos y mantiene el resto de la edición en la pila.
+- [x] **Compactar conversaciones largas** (`/compactar`, 2026-12-22): resume en modo ligero y abre sesiones limpias para ahorrar cuota.
+- [ ] **Vista de diff mejor** (por archivo, colapsable).
 - [x] **Checkpoints con nombre** (`/guardar`, `/volver`) y pila de deshacer persistente (plan 2).
 - [x] **Autocommit opcional** tras verificar con éxito (`autocommit: true`), mensaje generado por la IA (plan 2).
 - [ ] **Escalado inteligente**: si Gemini falla verificaciones repetidas en la misma sesión, subir la dificultad de las siguientes tareas.

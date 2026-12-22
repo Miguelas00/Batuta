@@ -81,10 +81,12 @@ type verifyOnlyMsg struct {
 }
 type undoDoneMsg struct {
 	files      []string
+	missing    []string // archivos pedidos que no habían cambiado
 	label      string
 	err        error
 	saved      string // foto automática del estado de antes de deshacer
 	commitNote string // qué pasó con el commit automático
+	partial    bool   // solo algunos archivos: no se saca la foto de la pila ni se mueve HEAD
 }
 type diffMsg struct {
 	text, tree string
@@ -281,6 +283,137 @@ func (m model) undoCmd() tea.Cmd {
 	}
 }
 
+func (m model) undoFilesCmd(rawArg string) tea.Cmd {
+	e := m.undo[len(m.undo)-1]
+	wd := m.app.WorkDir
+	return func() tea.Msg {
+		changes, err := e.snap.Changes()
+		if err != nil {
+			return undoDoneMsg{label: e.label, partial: true, err: err}
+		}
+		changed := make(map[string]bool, len(changes))
+		for _, c := range changes {
+			changed[filepath.ToSlash(c.Path)] = true
+		}
+		// Resolver enlaces simbólicos (git rev-parse los resuelve, os.Getwd no).
+		root := e.snap.Root
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
+		wdReal := wd
+		if w, err := filepath.EvalSymlinks(wd); err == nil {
+			wdReal = w
+		}
+		// Resolver solo ancestros existentes (nunca la hoja: si a.txt → b.txt es un
+		// enlace simbólico creado por la IA, /deshacer a.txt debe borrar el enlace,
+		// no restaurar b.txt).
+		evalParent := func(p string) string {
+			p = filepath.Clean(p)
+			dir := filepath.Dir(p)
+			tail := filepath.Base(p)
+			for {
+				if r, err := filepath.EvalSymlinks(dir); err == nil {
+					return filepath.Join(r, tail)
+				}
+				parent := filepath.Dir(dir)
+				if parent == dir {
+					return filepath.Clean(p)
+				}
+				tail = filepath.Join(filepath.Base(dir), tail)
+				dir = parent
+			}
+		}
+		relToRoot := func(abs string) (string, bool) {
+			abs = evalParent(abs)
+			r, err := filepath.Rel(root, abs)
+			if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+				return "", false
+			}
+			return filepath.ToSlash(r), true
+		}
+		norm := func(p string) string {
+			if filepath.IsAbs(p) {
+				if r, ok := relToRoot(p); ok {
+					return r
+				}
+				return filepath.ToSlash(filepath.Clean(p))
+			}
+			// Aceptar tanto rutas relativas a WorkDir (p.ej. "a.go" desde sub/)
+			// como rutas relativas a la raíz del repo tal como las enseña Batuta ("sub/a.go", "README.md").
+			if r, ok := relToRoot(filepath.Join(wdReal, p)); ok && changed[r] {
+				return r
+			}
+			clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(p)), "./")
+			if changed[clean] {
+				return clean
+			}
+			if r, ok := relToRoot(filepath.Join(wdReal, p)); ok {
+				return r
+			}
+			return clean
+		}
+		// Si el argumento entero (sin partir por espacios) coincide con un archivo
+		// con espacios en el nombre, usarlo tal cual; si no, partir respetando comillas.
+		raw := strings.TrimSpace(rawArg)
+		var paths []string
+		if sel, _ := gitsafe.SelectChanges(changes, []string{norm(raw)}); len(sel) > 0 {
+			paths = []string{norm(raw)}
+		} else {
+			for _, p := range splitPaths(raw) {
+				paths = append(paths, norm(p))
+			}
+		}
+		// Comprobar antes de guardar la foto automática para no ensuciar /guardados ante un typo.
+		if sel, _ := gitsafe.SelectChanges(changes, paths); len(sel) == 0 {
+			return undoDoneMsg{label: e.label, partial: true, err: errors.New("ninguno de esos archivos cambió desde la foto")}
+		}
+		saved := autoSave(e.snap, "antes de deshacer archivos de «"+truncate(e.label, 30)+"»")
+		files, missing, err := e.snap.RestoreFiles(paths)
+		var commitNote string
+		if err == nil && e.commit != "" {
+			commitNote = "el commit automático " + short(e.commit) + " sigue en la rama (`/deshacer` sin argumentos lo quita entero)"
+		}
+		return undoDoneMsg{files: files, missing: missing, label: e.label, saved: saved, commitNote: commitNote, partial: true, err: err}
+	}
+}
+
+// splitPaths parte una lista de rutas respetando comillas simples/dobles y \.
+func splitPaths(s string) []string {
+	var out []string
+	var cur strings.Builder
+	var quote rune
+	esc := false
+	flush := func() {
+		if cur.Len() > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+		}
+	}
+	for _, r := range s {
+		switch {
+		case esc:
+			cur.WriteRune(r)
+			esc = false
+		case r == '\\' && quote != '\'':
+			esc = true
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == ' ' || r == '\t':
+			flush()
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	flush()
+	return out
+}
+
 func (m model) diffCmd() tea.Cmd {
 	e := m.undo[len(m.undo)-1]
 	return func() tea.Msg {
@@ -368,17 +501,24 @@ func (m model) handleUndoDone(r undoDoneMsg) (tea.Model, tea.Cmd) {
 	if r.err != nil {
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude deshacer: " + r.err.Error())))
 	}
-	if e := m.undo[len(m.undo)-1]; e.ref != "" {
-		_ = gitsafe.Drop(e.snap.Root, gitsafe.KindUndo, e.ref)
+	if !r.partial {
+		if e := m.undo[len(m.undo)-1]; e.ref != "" {
+			_ = gitsafe.Drop(e.snap.Root, gitsafe.KindUndo, e.ref)
+		}
+		m.undo = m.undo[:len(m.undo)-1]
 	}
-	m.undo = m.undo[:len(m.undo)-1]
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s %d archivo%s restaurado%s", stOK.Render("↶ Deshecho:"), len(r.files), plural(len(r.files)), plural(len(r.files)))
 	if r.label != "" {
 		b.WriteString(stDim.Render("  («" + truncate(r.label, 60) + "»)"))
 	}
 	fileList(&b, r.files)
-	if len(m.undo) > 0 {
+	if len(r.missing) > 0 {
+		b.WriteString("\n  " + stWarn.Render("Sin cambios en esta edición (omitidos): "+strings.Join(r.missing, ", ")))
+	}
+	if r.partial {
+		b.WriteString("\n  " + stDim.Render("El resto de la edición sigue ahí; `/deshacer` sin argumentos lo revierte todo."))
+	} else if len(m.undo) > 0 {
 		b.WriteString("\n  " + stDim.Render(fmt.Sprintf("Quedan %d cambio%s más que se pueden deshacer.", len(m.undo), plural(len(m.undo)))))
 	}
 	if r.commitNote != "" {
