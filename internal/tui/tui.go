@@ -175,6 +175,9 @@ type model struct {
 	reviewExpand bool
 	flow         *flowRun // plan en ejecución
 
+	// Reparto (/reparto): nil = cerrado
+	reparto *repartoState
+
 	// Programar (fase 5): modo editar, deshacer y autocorrección
 	edit       bool // la IA puede editar archivos
 	inRepo     bool // la carpeta es un repo git (hay red de seguridad)
@@ -341,6 +344,9 @@ func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Plan esperando aprobación: las teclas son para la pantalla del plan.
 	if m.review != nil {
 		return m.handleReviewKey(k)
+	}
+	if m.reparto != nil {
+		return m.handleRepartoKey(k)
 	}
 	if m.confirm != nil {
 		return m.handleConfirmKey(k)
@@ -769,6 +775,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "auto":
 		m.forced = nil
 		return out(stOK.Render("  Modo automático: Batuta elige la IA en cada mensaje."))
+	case "reparto":
+		return m.openReparto()
 	case "usar":
 		t, err := parseForced(arg, m.app.Router.Installed, m.app.Cfg.Disabled)
 		if err != nil {
@@ -937,6 +945,9 @@ func (m model) View() string {
 	// 0. Plan esperando aprobación: ocupa la zona de abajo.
 	if m.review != nil {
 		return m.reviewView(w)
+	}
+	if m.reparto != nil {
+		return m.repartoView(w)
 	}
 	if m.confirm != nil {
 		return m.confirmView(w)
