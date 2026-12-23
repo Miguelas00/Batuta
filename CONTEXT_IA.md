@@ -273,8 +273,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.4.4** (2026-12-23, 6 plataformas + `checksums.txt`; `/reparto` y «Quién hizo qué»). También siguen
-  publicadas la v0.4.3 y la v0.4.2 (esta, sin los arreglos de seguridad de la cuarta auditoría); las anteriores se borraron, v0.3.2 a v0.4.1 por llevar cifras de Artificial Analysis en el binario (sus
+- **Release actual: v0.4.4** (2026-12-23, 6 plataformas + `checksums.txt`; `/reparto` y «Quién hizo qué»). También sigue
+  publicada la v0.4.3; las anteriores se borraron, v0.3.2 a v0.4.1 por llevar cifras de Artificial Analysis en el binario (sus
   etiquetas de git siguen). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
