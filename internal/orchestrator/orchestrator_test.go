@@ -260,7 +260,7 @@ func TestProgramarVerifiesAndFixesInSameSession(t *testing.T) {
 			impl = r
 		}
 	}
-	if impl.Verify == nil || !impl.Verify.OK || len(impl.Fixes) != 1 || !strings.Contains(impl.Res.Text, "Autocorrección 1") {
+	if impl.Verify == nil || !impl.Verify.OK || len(impl.Fixes) != 1 || impl.Fixes[0].Target != "agy:gemini-helium-high" || !strings.Contains(impl.Res.Text, "Autocorrección 1") {
 		t.Fatalf("resultado de implementar: %+v", impl)
 	}
 }
