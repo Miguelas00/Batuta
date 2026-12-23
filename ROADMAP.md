@@ -66,7 +66,7 @@
 - [ ] Sesión de `agy` caducada → mensaje guiado (hoy cae a otra IA).
 - [ ] `/deshacer` con archivos binarios grandes o submódulos: revisar.
 
-### C. Distribución (publicada: v0.4.3)
+### C. Distribución (publicada: v0.4.4)
 - [x] Primera release (2026-12-20): v0.3.1 publicada por `release.yml`; `install.sh` probado de verdad con `curl`.
 - [x] GoReleaser probado en local (`goreleaser release --snapshot --clean`).
 - [ ] Windows: `install.ps1` o instrucciones; macOS: notarización/Homebrew tap (opcional).
