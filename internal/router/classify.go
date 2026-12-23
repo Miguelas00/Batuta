@@ -78,6 +78,10 @@ func isRAM(words []string, i int) bool {
 	for j >= 0 && slices.Contains(ramSkip, words[j]) {
 		j--
 	}
+	// "usa la memoria de ejemplo" habla de un documento; "uso de la memoria", no.
+	if between := words[j+1 : i]; slices.Contains(between, "la") && !slices.Contains(between, "de") {
+		return false
+	}
 	return j >= 0 && slices.ContainsFunc(ramBefore, func(st string) bool {
 		if strings.HasPrefix(st, "us") { // "uso" entero: "usos", "usuario"… no cuentan
 			return words[j] == st
