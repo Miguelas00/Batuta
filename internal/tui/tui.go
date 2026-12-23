@@ -175,6 +175,12 @@ type model struct {
 	reviewExpand bool
 	flow         *flowRun // plan en ejecución
 
+	// Reparto (/reparto): nil = cerrado
+	reparto *repartoState
+
+	// Resumen «Quién hizo qué» de la petición en curso.
+	jobs []job
+
 	// Programar (fase 5): modo editar, deshacer y autocorrección
 	edit       bool // la IA puede editar archivos
 	inRepo     bool // la carpeta es un repo git (hay red de seguridad)
@@ -228,6 +234,30 @@ func (m model) Init() tea.Cmd { return textarea.Blink }
 // --- actualización ---
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	nm, ok := next.(model)
+	if !ok {
+		return next, cmd
+	}
+	if rep, ok := msg.(editReportMsg); ok && rep.err == nil && len(rep.changes) > 0 {
+		nm.renameLastJob("Responder", "Editar")
+	}
+	if nm.busy || nm.flow != nil || nm.review != nil || nm.confirm != nil || len(nm.jobs) == 0 {
+		return nm, cmd
+	}
+	jobs := nm.jobs
+	nm.jobs = nil
+	if len(jobs) <= 1 {
+		return nm, cmd
+	}
+	summary := tea.Println(jobsSummary(jobs, max(20, nm.width)))
+	if cmd == nil {
+		return nm, summary
+	}
+	return nm, tea.Sequence(cmd, summary)
+}
+
+func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -341,6 +371,9 @@ func (m model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Plan esperando aprobación: las teclas son para la pantalla del plan.
 	if m.review != nil {
 		return m.handleReviewKey(k)
+	}
+	if m.reparto != nil {
+		return m.handleRepartoKey(k)
 	}
 	if m.confirm != nil {
 		return m.handleConfirmKey(k)
@@ -629,6 +662,20 @@ func (m model) handleResult(r resultMsg) (tea.Model, tea.Cmd) {
 	m.byTarget[res.Target.String()] += tokens
 	m.calls++
 	m.lastTarget = res.Target.String()
+	what := "Responder"
+	switch {
+	case m.fix != nil:
+		what = fmt.Sprintf("Corregir (%d)", m.fix.attempt)
+	case r.task.Fresh: // /revisar (a mano o tras editar)
+		what = "Revisar"
+	}
+	m.addJob(job{
+		what:   what,
+		target: res.Target.String(),
+		tokens: tokens,
+		dur:    res.Duration,
+		cached: res.Cached,
+	})
 
 	userText := r.task.Prompt
 	if len(r.task.Files) > 0 {
@@ -769,6 +816,8 @@ func (m model) runCommand(name, arg string) (tea.Model, tea.Cmd) {
 	case "auto":
 		m.forced = nil
 		return out(stOK.Render("  Modo automático: Batuta elige la IA en cada mensaje."))
+	case "reparto":
+		return m.openReparto()
 	case "usar":
 		t, err := parseForced(arg, m.app.Router.Installed, m.app.Cfg.Disabled)
 		if err != nil {
@@ -937,6 +986,9 @@ func (m model) View() string {
 	// 0. Plan esperando aprobación: ocupa la zona de abajo.
 	if m.review != nil {
 		return m.reviewView(w)
+	}
+	if m.reparto != nil {
+		return m.repartoView(w)
 	}
 	if m.confirm != nil {
 		return m.confirmView(w)

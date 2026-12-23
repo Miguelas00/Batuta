@@ -80,6 +80,7 @@
 
 ### E. Reparto (2026-12-19)
 - [x] Puntuaciones de Artificial Analysis al día, solo en el PC de cada uno (`batuta modelos clave`; docs/modelos.md).
+- [x] `/reparto` (2026-12-23): elegir en un menú la IA principal de cada tipo de tarea, y resumen «Quién hizo qué» al acabar.
 
 ### G. Plan 2 (2026-12-19)
 - [x] Auditoría de seguridad (2026-12-20): 3 PR (críticos, seguridad, fallos y release). Pendiente conocido: el prompt de agy va en un argumento (`--print=`), visible en `/proc` para otros usuarios del equipo; agy no lee el prompt por stdin.

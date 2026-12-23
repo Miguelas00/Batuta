@@ -23,6 +23,7 @@ var commands = []command{
 	{[]string{"ayuda", "help", "?"}, "", "muestra la ayuda"},
 	{[]string{"usar", "use", "model", "provider"}, "<ia>", "fija una IA para los siguientes mensajes (modo manual)"},
 	{[]string{"auto"}, "", "vuelve al modo automático: Batuta elige la IA"},
+	{[]string{"reparto", "routing"}, "", "elige la IA principal de cada tipo de tarea (se guarda)"},
 	{[]string{"plan"}, "<petición>", "divide un trabajo grande en pasos y reparte las IAs (lo apruebas antes)"},
 	{[]string{"flujo", "flow"}, "<nombre> <petición>", "ejecuta un flujo de varios pasos: memoria, investigar, programar…"},
 	{[]string{"nueva", "new"}, "", "empieza una conversación nueva"},

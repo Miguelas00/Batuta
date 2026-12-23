@@ -10,15 +10,17 @@ import (
 
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
+	"github.com/Miguelas00/Batuta/internal/runner"
 	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 type autoCommitMsg struct {
 	hash, msg string
-	dirty     []string // archivos que ya tenían cambios tuyos: no se hizo commit
-	touched   []string // archivos que cambiaron después de la edición (¿a mano?): no se hizo commit
-	noUndo    bool     // el commit se hizo, pero no se pudo apuntar para /deshacer tras reabrir
-	review    bool     // la edición pasó la verificación: toca /revisar si está activo
+	msgRes    *runner.Result // llamada a la IA para el mensaje del commit (nil si no hubo o falló)
+	dirty     []string       // archivos que ya tenían cambios tuyos: no se hizo commit
+	touched   []string       // archivos que cambiaron después de la edición (¿a mano?): no se hizo commit
+	noUndo    bool           // el commit se hizo, pero no se pudo apuntar para /deshacer tras reabrir
+	review    bool           // la edición pasó la verificación: toca /revisar si está activo
 	err       error
 }
 
@@ -38,7 +40,7 @@ func (m model) startAutoCommit(r editReportMsg) (model, tea.Cmd) {
 	a, snap, after, cs, request := m.app, r.snap, r.after, r.changes, m.lastPrompt
 	work := func() tea.Msg {
 		msg := autoCommitMsg{review: review}
-		msg.hash, msg.msg, msg.dirty, msg.touched, msg.err = autoCommit(ctx, a, snap, after, cs, request)
+		msg.hash, msg.msg, msg.msgRes, msg.dirty, msg.touched, msg.err = autoCommit(ctx, a, snap, after, cs, request)
 		return msg
 	}
 	return m, tea.Batch(work, m.spin.Tick)
@@ -46,6 +48,20 @@ func (m model) startAutoCommit(r editReportMsg) (model, tea.Cmd) {
 
 func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
+	if r.msgRes != nil {
+		tokens := r.msgRes.Usage.Total()
+		target := r.msgRes.Target.String()
+		m.sessionTokens += tokens
+		m.byTarget[target] += tokens
+		m.calls++
+		m.addJob(job{
+			what:   "Mensaje del commit",
+			target: target,
+			tokens: tokens,
+			dur:    r.msgRes.Duration,
+			cached: r.msgRes.Cached,
+		})
+	}
 	var line string
 	switch {
 	case len(r.dirty) > 0:
@@ -77,19 +93,19 @@ func (m model) handleAutoCommit(r autoCommitMsg) (tea.Model, tea.Cmd) {
 }
 
 // autoCommit hace el commit de la edición (snap → after) si nadie más ha tocado esos archivos.
-func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, cs []gitsafe.Change, request string) (hash, msg string, dirty, touched []string, err error) {
+func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, cs []gitsafe.Change, request string) (hash, msg string, msgRes *runner.Result, dirty, touched []string, err error) {
 	var ps []string
 	for _, c := range cs {
 		ps = append(ps, c.Path)
 	}
 	if secret := app.SecretPaths(snap.Root, ps); len(secret) > 0 {
-		return "", "", nil, nil, fmt.Errorf("%s parece tener claves: no hago commit ni se lo enseño a la IA", safetext.Clean(strings.Join(secret, ", ")))
+		return "", "", nil, nil, nil, fmt.Errorf("%s parece tener claves: no hago commit ni se lo enseño a la IA", safetext.Clean(strings.Join(secret, ", ")))
 	}
 	if dirty, err = snap.DirtyBefore(cs); err != nil || len(dirty) > 0 {
 		return
 	}
 	if after.Tree == "" {
-		return "", "", nil, nil, errors.New("no tengo la foto de después de la edición")
+		return "", "", nil, nil, nil, errors.New("no tengo la foto de después de la edición")
 	}
 	// ¿Tocaste esos archivos durante la verificación? Entonces ni se pide el mensaje.
 	changed := func() ([]string, error) {
@@ -109,7 +125,7 @@ func autoCommit(ctx context.Context, a *app.App, snap, after gitsafe.Snapshot, c
 	fallback := "Batuta: " + truncate(strings.Join(strings.Fields(request), " "), 60)
 	msg = fallback
 	if a.Cfg.AutoCommitAIMessage() {
-		msg = a.CommitMessage(ctx, request, diff, fallback)
+		msg, msgRes = a.CommitMessage(ctx, request, diff, fallback)
 	}
 	if err = ctx.Err(); err != nil {
 		return

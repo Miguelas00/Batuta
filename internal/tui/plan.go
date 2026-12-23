@@ -26,6 +26,9 @@ import (
 type planReadyMsg struct {
 	plan   *orchestrator.Plan
 	tokens int
+	target string
+	dur    time.Duration
+	cached bool
 	err    error
 }
 
@@ -135,13 +138,19 @@ func (m model) startAutoPlan(goal string) (tea.Model, tea.Cmd) {
 	run := func() tea.Msg {
 		p, res, err := orchestrator.AutoPlan(ctx, a, goal, files)
 		tokens := 0
+		var target string
+		var dur time.Duration
+		var cached bool
 		if res != nil {
 			tokens = res.Usage.Total()
+			target = res.Target.String()
+			dur = res.Duration
+			cached = res.Cached
 		}
 		if err == nil {
 			err = p.Assign(a.Router)
 		}
-		return planReadyMsg{plan: p, tokens: tokens, err: err}
+		return planReadyMsg{plan: p, tokens: tokens, target: target, dur: dur, cached: cached, err: err}
 	}
 	return m, tea.Sequence(tea.Println(m.wrap(echo)), tea.Batch(run, m.spin.Tick))
 }
@@ -155,6 +164,15 @@ func (m model) handlePlanReady(msg planReadyMsg) (tea.Model, tea.Cmd) {
 			text = "planificación cancelada"
 		}
 		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + text)))
+	}
+	if msg.tokens > 0 || msg.cached {
+		m.addJob(job{
+			what:   "Planificar los pasos",
+			target: msg.target,
+			tokens: msg.tokens,
+			dur:    msg.dur,
+			cached: msg.cached,
+		})
 	}
 	m.review, m.reviewIdx, m.reviewExpand = msg.plan, 0, false
 	return m, tea.Println(m.wrap(stDim.Render(fmt.Sprintf("  Plan listo (%s tokens para planificarlo): revísalo abajo y pulsa Enter para empezar.", thousands(msg.tokens)))))
@@ -472,6 +490,31 @@ func (m model) handleFlowDone(msg flowDoneMsg) (tea.Model, tea.Cmd) {
 			}
 			total += r.Res.Usage.Total()
 			last = &msg.run.Results[i]
+			title := ""
+			if r.Step != nil {
+				title = safetext.Clean(r.Step.Title)
+			}
+			fixTokens := 0
+			var fixDur time.Duration
+			for _, fx := range r.Fixes {
+				fixTokens += fx.Tokens
+				fixDur += fx.Duration
+			}
+			m.addJob(job{
+				what:   title,
+				target: r.Res.Target.String(),
+				tokens: max(0, r.Res.Usage.Total()-fixTokens),
+				dur:    max(0, r.Res.Duration-fixDur),
+				cached: r.Res.Cached,
+			})
+			for j, fx := range r.Fixes {
+				m.addJob(job{
+					what:   fmt.Sprintf("  Corregir (%d)", j+1),
+					target: fx.Target,
+					tokens: fx.Tokens,
+					dur:    fx.Duration,
+				})
+			}
 			if r.Step.Show {
 				out.WriteString("\n" + stDim.Render("● ") + stBold.Render(r.Step.Title) + stDim.Render(" · ") +
 					providerStyle(r.Res.Target.String()).Render(r.Res.Target.String()) + "\n" + m.markdown(r.Res.Text) + "\n")

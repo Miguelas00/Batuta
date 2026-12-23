@@ -25,6 +25,13 @@ const stepTimeout = 20 * time.Minute
 // dentro del prompt; si es más largo se recorta y se indica el archivo.
 const maxInlineChars = 24000
 
+// Fix es un intento de autocorrección de un paso que edita.
+type Fix struct {
+	Target   string
+	Tokens   int
+	Duration time.Duration
+}
+
 // StepResult es lo que produjo un paso.
 type StepResult struct {
 	Step *Step
@@ -33,7 +40,7 @@ type StepResult struct {
 	File string // dónde se guardó su salida
 	// Verify: última verificación de un paso con Verify (nil = no se verificó).
 	Verify *verify.Result
-	Fixes  []string // IAs que hicieron cada intento de autocorrección
+	Fixes  []Fix // intentos de autocorrección (sus tokens y tiempo se suman a Res)
 }
 
 // Run es una ejecución de un plan.
@@ -187,10 +194,10 @@ func runStep(ctx context.Context, a *app.App, p *Plan, i int, s *Step, prompt, d
 // último intento, Sonnet si la IA era Gemini. El texto y los tokens de los
 // arreglos se suman a res. Error si sigue fallando: el plan se para y no se
 // gasta cuota revisando algo que no funciona.
-func verifyAndFix(ctx context.Context, a *app.App, p *Plan, i int, s *Step, res *runner.Result, h Hooks) (*verify.Result, []string, error) {
+func verifyAndFix(ctx context.Context, a *app.App, p *Plan, i int, s *Step, res *runner.Result, h Hooks) (*verify.Result, []Fix, error) {
 	tries := a.Cfg.AutoFixTries()
 	target, session := res.Target, res.SessionID
-	var fixes []string
+	var fixes []Fix
 	for attempt := 1; ; attempt++ {
 		vr := h.Verify(ctx)
 		if err := ctx.Err(); err != nil {
@@ -237,7 +244,11 @@ func verifyAndFix(ctx context.Context, a *app.App, p *Plan, i int, s *Step, res 
 		if err != nil {
 			return vr, fixes, fmt.Errorf("autocorrección %d con %s: %w", attempt, t, err)
 		}
-		fixes = append(fixes, fr.Target.String())
+		fixes = append(fixes, Fix{
+			Target:   fr.Target.String(),
+			Tokens:   fr.Usage.Total(),
+			Duration: fr.Duration,
+		})
 		res.Text += fmt.Sprintf("\n\n---\n**Autocorrección %d (%s)** tras fallar `%s`:\n\n%s", attempt, fr.Target, vr.Label, fr.Text)
 		u := &res.Usage
 		u.InputTokens += fr.Usage.InputTokens

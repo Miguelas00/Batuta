@@ -348,6 +348,13 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-23** — **`/reparto` y «Quién hizo qué»** (`feat/reparto-y-resumen`). `/reparto` elige con las flechas la IA
+  principal de cada tipo de tarea y la guarda en `~/.config/batuta/reparto.yaml` (`internal/config/reparto.go`). Se aplica como
+  una regla nueva justo antes de la que ya encajaba (`SetReparto`): los planes B siguen, `entrada-enorme` conserva su
+  prioridad y las reglas de un proyecto aprobado mandan. Los pasos de flujos con `use:` no cambian. Al acabar una petición
+  con más de una llamada, la TUI imprime quién hizo cada parte (`internal/tui/jobs.go`; punto único en `Update`). Los
+  tokens del mensaje del commit automático ya cuentan en la sesión. «Uso de memoria» (o «memoria RAM», «gasta
+  memoria»…) es programar, no universidad. Hecho a medias con agy (Helium Medium).
 - **2026-12-23** — **Release v0.4.3** con la cuarta auditoría (PR #47). **Snyk** no analiza `go.mod` («Failed to process
   go.mod») desde la PR #31, que subió Go a 1.27.5: falla el control de las PR que tocan `go.mod`, y en Projects se queda el
   último resultado bueno (0 avisos) sin avisar. Causa probable, sin confirmar: no admite esa versión de Go. No volver a

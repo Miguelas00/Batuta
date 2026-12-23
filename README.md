@@ -82,6 +82,7 @@ Escribe `/` para ver los comandos y `@` para elegir IA. `Esc` cancela lo que est
 | Comando | Para qué |
 |---|---|
 | `/usar <ia>` · `/auto` | fijar una IA para toda la conversación · volver a que elija Batuta |
+| `/reparto` | elegir con las flechas la IA principal de cada tipo de tarea (se guarda para siempre) |
 | `/modelos` · `/ruta <texto>` | IAs y modelos disponibles (con sus puntuaciones, si las has activado) · qué IA elegiría |
 | `/nueva` · `/reanudar` · `/limpiar` | conversación nueva · retomar una anterior · limpiar la pantalla |
 | `/compactar` | resumir una conversación larga y seguir en sesiones limpias, para ahorrar cuota |
@@ -164,6 +165,9 @@ falle (el último intento, Sonnet); con `batuta flujo` desde la línea de comand
 - `batuta uso` enseña cuánto has gastado por IA, modelo, tipo de tarea y día.
 
 ## Configuración
+
+Para cambiar solo qué IA hace cada tipo de tarea, usa `/reparto`: lo guarda en `~/.config/batuta/reparto.yaml` y mantiene
+los planes B. Tiene prioridad sobre tu `config.yaml`, pero no sobre las reglas de un proyecto aprobado.
 
 `batuta config init` crea `~/.config/batuta/config.yaml`; un proyecto puede tener su propio `.batuta/config.yaml`.
 `batuta config` enseña qué archivos se han cargado y las reglas que se usan. Todas las opciones, con su explicación,

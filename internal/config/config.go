@@ -123,6 +123,12 @@ type Config struct {
 	AutoCommitMsg string `yaml:"autocommit_mensaje"`
 	// Sources son los archivos que se han cargado (para mostrarlos).
 	Sources []string `yaml:"-"`
+	// BaseRules son las reglas de defaults + config global, sin reparto.
+	BaseRules []Rule `yaml:"-"`
+	// ProjectRules son las reglas del proyecto aprobado, si las hay.
+	ProjectRules []Rule `yaml:"-"`
+	// Reparto son las elecciones del usuario guardadas en reparto.yaml.
+	Reparto map[string]Target `yaml:"-"`
 	// Untrusted son archivos de proyecto (.batuta/config.yaml) ignorados porque
 	// el usuario aún no ha confiado en este repositorio (`batuta confiar`).
 	Untrusted []string `yaml:"-"`
@@ -154,6 +160,7 @@ func LoadTrusted(projectDir string, trusted bool) (*Config, error) {
 	}
 	cfg.Sources = []string{"(por defecto)"}
 	global, project := Paths(projectDir)
+	var projectRules []Rule
 	for i, p := range []string{global, project} {
 		if p == "" {
 			continue
@@ -180,8 +187,25 @@ func LoadTrusted(projectDir string, trusted bool) (*Config, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p, err)
 		}
+		if i == 1 {
+			projectRules = slices.Clone(over.Rules)
+		}
 		cfg = Merge(cfg, over)
 		cfg.Sources = append(cfg.Sources, p)
+	}
+	cfg.ProjectRules = projectRules
+	cfg.BaseRules = slices.Clone(cfg.Rules[len(projectRules):])
+	if rp := RepartoPath(); rp != "" {
+		rep, err := LoadReparto(rp)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Stat(rp); err == nil {
+			cfg.Sources = append(cfg.Sources, rp)
+		}
+		cfg.SetReparto(rep)
+	} else {
+		cfg.SetReparto(nil)
 	}
 	return cfg, nil
 }
