@@ -10,6 +10,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/conversation"
 	"github.com/Miguelas00/Batuta/internal/orchestrator"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // suggestion es una fila del menú que aparece al escribir "/" o "@".
@@ -195,14 +196,14 @@ func pathSuggestions(arg, workDir string) []suggestion {
 			}
 		}
 		if isDir {
-			dirs = append(dirs, suggestion{label: name + "/", desc: "carpeta", fill: "/adjuntar " + dirPart + name + "/"})
+			dirs = append(dirs, suggestion{label: safetext.Clean(name) + "/", desc: "carpeta", fill: "/adjuntar " + dirPart + name + "/"})
 			continue
 		}
 		desc := ""
 		if info, err := e.Info(); err == nil {
 			desc = humanSize(info.Size())
 		}
-		files = append(files, suggestion{label: name, desc: desc, fill: "/adjuntar " + dirPart + name, run: true})
+		files = append(files, suggestion{label: safetext.Clean(name), desc: desc, fill: "/adjuntar " + dirPart + name, run: true})
 	}
 	out := append(dirs, files...)
 	if len(out) > 200 {

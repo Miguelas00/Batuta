@@ -14,6 +14,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,10 +37,26 @@ type Snapshot struct {
 	Tree string // hash del árbol
 }
 
+// subcommand: el primer argumento que no es una opción (un archivo puede
+// llamarse «commit», así que no vale con buscarlo entre los argumentos).
+func subcommand(args []string) string {
+	if i := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }); i >= 0 {
+		return args[i]
+	}
+	return ""
+}
+
 func git(dir string, env []string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	// Sin fsmonitor: es un programa que elige la configuración del repositorio.
+	// Ni entrar en repos anidados al hacer un diff: usaría la configuración de ellos.
+	base := []string{"-c", "core.fsmonitor=false", "-c", "diff.submodule=short"}
+	if !current().ok || subcommand(args) != "commit" { // tus hooks solo hacen falta al hacer un commit
+		base = append(base, "-c", "core.hooksPath="+os.DevNull)
+	}
+	cmd := exec.Command("git", append(base, args...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
+	// Nunca descargar lo que falte en un clon parcial: usaría los programas del repo.
+	cmd.Env = append(append(os.Environ(), "GIT_NO_LAZY_FETCH=1"), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -53,7 +71,17 @@ func Root(dir string) (string, error) {
 	if err != nil {
 		return "", ErrNotRepo
 	}
-	return strings.TrimSpace(out), nil
+	return oneLine(out), nil
+}
+
+// oneLine quita solo el salto de línea que añade git: una ruta puede acabar en
+// espacio, y recortar de más llevaría a revisar otra carpeta.
+func oneLine(s string) string {
+	s = strings.TrimSuffix(s, "\n")
+	if runtime.GOOS == "windows" {
+		s = strings.TrimSuffix(s, "\r")
+	}
+	return s
 }
 
 // IsRepo dice si dir está dentro de un repositorio git.
@@ -68,6 +96,9 @@ func Take(dir string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	if err := checkPrograms(root); err != nil { // «git add» ejecuta los filtros del repo
+		return Snapshot{}, err
+	}
 	tmp, err := os.MkdirTemp("", "batuta-idx-")
 	if err != nil {
 		return Snapshot{}, err
@@ -75,7 +106,7 @@ func Take(dir string) (Snapshot, error) {
 	defer os.RemoveAll(tmp)
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
 	_, _ = git(root, env, "read-tree", "HEAD") // sin commits todavía: se ignora el error
-	if _, err := git(root, env, "add", "-A", "--", ".", ":(exclude).batuta/runs"); err != nil {
+	if _, err := git(root, env, "add", "-A", "--", ".", ":(exclude,glob)**/.batuta/runs/**"); err != nil {
 		return Snapshot{}, err
 	}
 	tree, err := git(root, env, "write-tree")
@@ -118,7 +149,7 @@ func (s Snapshot) ChangesTo(now Snapshot) ([]Change, error) {
 		return nil, nil
 	}
 	// -z: rutas tal cual, sin comillas ni escapes octales (práctica.md, "a b").
-	names, err := git(s.Root, nil, "diff", "--no-renames", "--name-status", "-z", s.Tree, now.Tree)
+	names, err := git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-status", "-z", s.Tree, now.Tree)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +164,7 @@ func (s Snapshot) ChangesTo(now Snapshot) ([]Change, error) {
 		idx[p] = len(out)
 		out = append(out, Change{Status: st[0], Path: p})
 	}
-	nums, err := git(s.Root, nil, "diff", "--no-renames", "--numstat", "-z", s.Tree, now.Tree)
+	nums, err := git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z", s.Tree, now.Tree)
 	if err == nil {
 		for _, l := range strings.Split(nums, "\x00") {
 			f := strings.SplitN(strings.TrimLeft(l, "\n"), "\t", 3)
@@ -158,7 +189,7 @@ func (s Snapshot) DiffWithout(exclude []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	args := []string{"diff", "--no-renames", "--color=never", s.Tree, now.Tree, "--", "."}
+	args := []string{"diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, now.Tree, "--", "."}
 	for _, p := range exclude {
 		args = append(args, ":(exclude,literal)"+p)
 	}
@@ -171,7 +202,7 @@ func (s Snapshot) Diff() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return git(s.Root, nil, "diff", "--no-renames", "--color=never", s.Tree, now.Tree)
+	return git(s.Root, nil, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, now.Tree)
 }
 
 // DiffPaths es el diff entre la foto y to, solo de las rutas de cs (lo que
@@ -180,7 +211,7 @@ func (s Snapshot) DiffPaths(to Snapshot, cs []Change) (string, error) {
 	if len(cs) == 0 {
 		return "", nil
 	}
-	args := append([]string{"--literal-pathspecs", "diff", "--no-renames", "--color=never", s.Tree, to.Tree, "--"}, paths(cs)...)
+	args := append([]string{"--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--color=never", s.Tree, to.Tree, "--"}, paths(cs)...)
 	return git(s.Root, nil, args...)
 }
 

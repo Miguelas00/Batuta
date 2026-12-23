@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,6 +146,18 @@ func fakeMain() int {
 	case "otro":
 		fmt.Fprintln(os.Stderr, "fallo inesperado de la CLI")
 		return 1
+	case "sesion": // la sesión que se quiere reanudar ya no existe (texto real de Claude Code)
+		if slices.Contains(args, "--conversation") {
+			fmt.Fprintln(os.Stderr, `error: conversation "x" not found`)
+			return 1
+		}
+		if slices.Contains(args, "--resume") {
+			fmt.Fprintln(os.Stderr, "No conversation found with session ID: x")
+			return 1
+		}
+	case "limite": // Claude sin cuota: código 1 y el motivo solo en el JSON
+		fmt.Println(`{"type":"result","subtype":"success","is_error":true,"result":"You've hit your session limit · resets 3pm"}`)
+		return 1
 	}
 	for p, content := range rule.Write {
 		full := filepath.Join(wd, filepath.FromSlash(p))
@@ -153,6 +166,10 @@ func fakeMain() int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+	}
+	if rule.Fail == "medias" { // editó algo y luego falló
+		fmt.Fprintln(os.Stderr, "se cortó a mitad")
+		return 1
 	}
 	session := rule.Session
 	if session == "" {

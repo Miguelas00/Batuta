@@ -16,7 +16,6 @@ var (
 	colErr    = lipgloss.AdaptiveColor{Light: "#B91C1C", Dark: "#F87171"}
 	colOK     = lipgloss.AdaptiveColor{Light: "#15803D", Dark: "#4ADE80"}
 
-	stTitle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(colAccent).Padding(0, 1)
 	stDim    = lipgloss.NewStyle().Foreground(colDim)
 	stUser   = lipgloss.NewStyle().Bold(true).Foreground(colAccent)
 	stWarn   = lipgloss.NewStyle().Foreground(colWarn)

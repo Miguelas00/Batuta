@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Miguelas00/Batuta/internal/config"
 )
@@ -139,7 +140,7 @@ func (r *Router) filter(d *Decision, candidates []config.Target) error {
 		default:
 			if r.Quota != nil {
 				if until, ok := r.Quota.ExhaustedUntil(t); ok {
-					d.Skipped = append(d.Skipped, Skip{t, "sin cuota hasta las " + until.Local().Format("15:04")})
+					d.Skipped = append(d.Skipped, Skip{t, "sin cuota hasta " + untilLabel(until)})
 					noQuota = append(noQuota, t)
 					continue
 				}
@@ -200,7 +201,10 @@ var overrideRe = regexp.MustCompile(`^@([a-z0-9_-]+)(?::([A-Za-z0-9._-]+))?$`)
 // prompt. Devuelve el destino (o nil) y el resto del prompt.
 func ParseOverride(prompt string) (*config.Target, string) {
 	trimmed := strings.TrimSpace(prompt)
-	first, rest, _ := strings.Cut(trimmed, " ")
+	first, rest := trimmed, ""
+	if i := strings.IndexFunc(trimmed, unicode.IsSpace); i >= 0 { // también un salto de línea
+		first, rest = trimmed[:i], trimmed[i:]
+	}
 	m := overrideRe.FindStringSubmatch(first)
 	if m == nil {
 		return nil, prompt
@@ -212,4 +216,13 @@ func ParseOverride(prompt string) (*config.Target, string) {
 // probablemente continúa lo anterior y debe seguir con la misma IA.
 func IsFollowUp(d Decision) bool {
 	return len(d.Keywords) == 0 && (d.Kind == KindSimple || d.Kind == KindGeneral)
+}
+
+// untilLabel: «las 18:00», o con el día si no es hoy (la cuota semanal).
+func untilLabel(t time.Time) string {
+	t = t.Local()
+	if now := time.Now(); t.YearDay() == now.YearDay() && t.Year() == now.Year() {
+		return "las " + t.Format("15:04")
+	}
+	return "el " + t.Format("02/01 a las 15:04")
 }

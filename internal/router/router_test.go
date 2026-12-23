@@ -186,3 +186,10 @@ func TestRoutePreferFollowUp(t *testing.T) {
 		t.Fatal("la preferencia no puede saltarse los desactivados")
 	}
 }
+
+func TestParseOverrideNewline(t *testing.T) {
+	tgt, rest := ParseOverride("@agy:gemini-helium-low\nhaz esto\ny esto")
+	if tgt == nil || tgt.Model != "gemini-helium-low" || rest != "haz esto\ny esto" {
+		t.Fatalf("%v %q", tgt, rest)
+	}
+}

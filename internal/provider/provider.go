@@ -125,6 +125,9 @@ var (
 	// ErrModel: la CLI no reconoce el modelo pedido (p.ej. lo han renombrado).
 	// Se pasa a la siguiente IA de la cadena, como con la cuota.
 	ErrModel = errors.New("modelo no disponible en esta CLI")
+	// ErrSession: la sesión que se quería reanudar ya no existe (Claude Code borra
+	// las suyas a los 30 días).
+	ErrSession = errors.New("la sesión que se quería continuar ya no existe")
 )
 
 // EditRules se añade al prompt cuando la IA puede editar archivos. En modo no

@@ -62,8 +62,8 @@ func TestRun(t *testing.T) {
 		t.Fatalf("timeout: %+v", slow)
 	}
 	missing := Run(context.Background(), d, Parse([]string{"comando-que-no-existe-xyz"}), time.Second)
-	if missing.OK {
-		t.Fatal("un comando inexistente es un fallo")
+	if missing.Ran != 0 || len(missing.Skipped) != 1 {
+		t.Fatalf("un comando inexistente no se cuenta como verificado, ni como fallo del código: %+v", missing)
 	}
 }
 

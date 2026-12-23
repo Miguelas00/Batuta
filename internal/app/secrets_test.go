@@ -156,3 +156,26 @@ func TestStageSymlinkDirOutside(t *testing.T) {
 		t.Fatalf("no debe abrirse repo/ext: %v", dirs)
 	}
 }
+
+// Un enlace de fuera del proyecto hacia un archivo de dentro también se copia:
+// si no, se abriría a la IA la carpeta de fuera entera.
+func TestStageOutsideLinkToInside(t *testing.T) {
+	proj, out := t.TempDir(), t.TempDir()
+	in, link := filepath.Join(proj, "a.txt"), filepath.Join(out, "a.txt")
+	if err := os.WriteFile(in, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(in, link); err != nil {
+		t.Skip("sin enlaces simbólicos")
+	}
+	dirs, _, cleanup, err := stageExposed([]string{link}, []string{out}, "lee "+link, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	for _, d := range dirs {
+		if d == out {
+			t.Fatalf("no debe abrir la carpeta de fuera: %v", dirs)
+		}
+	}
+}

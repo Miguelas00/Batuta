@@ -20,6 +20,8 @@ func gitT(t *testing.T, dir string, args ...string) string {
 }
 
 func TestCommitChanges(t *testing.T) {
+	SetTrusted(true)
+	defer SetTrusted(false)
 	dir := t.TempDir()
 	if err := exec.Command("git", "-C", dir, "init", "-q").Run(); err != nil {
 		t.Skip("sin git")
@@ -85,10 +87,15 @@ func TestCommitChanges(t *testing.T) {
 // Si el commit falla en un repo sin ningún commit, los archivos nuevos no se
 // quedan en el índice como «intent-to-add».
 func TestCommitFailsWithoutHEAD(t *testing.T) {
+	SetTrusted(true)
+	defer SetTrusted(false)
 	dir := t.TempDir()
 	run(t, dir, "init", "-q")
 	write(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n")
 	if err := os.Chmod(filepath.Join(dir, ".git", "hooks", "pre-commit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := TrustCurrent(dir); err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(dir, "nuevo.txt"), "x\n")

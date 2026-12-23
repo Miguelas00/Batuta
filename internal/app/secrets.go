@@ -124,7 +124,7 @@ func stageExposed(files, dirs []string, prompt, workDir string) ([]string, strin
 		if err != nil {
 			real = f
 		}
-		if !inside(workDir, real) {
+		if !inside(workDir, real) || !inside(workDir, filepath.Dir(f)) { // un enlace de fuera también se copia
 			outside = append(outside, f)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Miguelas00/Batuta/internal/cache"
 	"github.com/Miguelas00/Batuta/internal/config"
+	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/provider"
 	"github.com/Miguelas00/Batuta/internal/provider/agy"
 	"github.com/Miguelas00/Batuta/internal/provider/claude"
@@ -94,6 +95,25 @@ func New(ctx context.Context) (*App, error) {
 	installed := map[string]bool{}
 	for name, p := range ps {
 		installed[name] = p.Available(ctx) == nil // incluye el bloqueo de APIs de pago
+	}
+	gitsafe.SetTrusted(false)
+	if trusted {
+		// Primero la lista y luego la aprobación: lo que cambie entre medias no cuela.
+		if gitsafe.TrustCurrent(wd) != nil || !trust.IsTrusted(stateDir, wd) {
+			gitsafe.SetTrusted(false)
+		}
+	}
+	if !trusted {
+		ps, err := trust.Programs(wd)
+		if err != nil {
+			untrusted = append(untrusted, err.Error())
+		}
+		for _, p := range ps {
+			untrusted = append(untrusted, p.Name)
+		}
+	}
+	for i, f := range untrusted { // nombres de un repo ajeno: se enseñan en la terminal
+		untrusted[i] = trust.SanitizeDisplay(f)
 	}
 	return &App{
 		Providers: ps, Cfg: cfg, Store: store, WorkDir: wd, Cache: cc,
@@ -193,13 +213,17 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 	if t.WorkDir != "" {
 		wd = t.WorkDir
 	}
+	r.Allow = func(c config.Target, req *provider.Request) (err error) {
+		req.Untrusted, err = a.checkPrograms(wd, c)
+		return err
+	}
 	req := provider.Request{
 		Prompt: t.FullPrompt, WorkDir: wd, AddDirs: t.Dirs, ReadOnly: t.ReadOnly,
 		AllowEdits: t.AllowEdits, JSONSchema: t.JSONSchema, Timeout: opts.Timeout,
 		Light:     t.Light && a.Cfg.LightModeOn(),
 		Cacheable: t.Cacheable, Files: t.Files,
 		Minimal:   a.Cfg.ClaudeMinimal(),
-		Untrusted: !a.ProjectTrusted,
+		Untrusted: true, // lo decide Allow antes de cada intento
 	}
 	// Adjuntos de fuera del proyecto: la IA recibe una copia en una carpeta
 	// temporal, no acceso a toda su carpeta (--add-dir).
@@ -211,12 +235,47 @@ func (a *App) Run(ctx context.Context, t Task, d router.Decision, opts RunOption
 	if prompt != req.Prompt {
 		req.CachePrompt = req.Prompt // las rutas temporales cambian cada vez: la caché usa las originales
 	}
-	req.AddDirs, req.Prompt = dirs, prompt
+	// Lo de dentro del proyecto ya lo puede leer: como carpeta aparte, agy cargaría
+	// además los hooks que hubiera en ella.
+	req.AddDirs, req.Prompt = slices.DeleteFunc(slices.Clone(dirs), func(d string) bool { return inside(wd, d) }), prompt
 	// Mapa del proyecto para agy al editar (solo si agy está en la cadena).
 	if a.Cfg.RepoMapOn() && t.AllowEdits && !t.ReadOnly && slices.ContainsFunc(d.Chain, func(c config.Target) bool { return c.Provider == "agy" }) {
 		req.RepoMap = repomap.Build(wd)
 	}
 	return r.Run(ctx, d, req)
+}
+
+// checkPrograms mira, justo antes de cada intento, si en la carpeta de trabajo
+// hay hooks, servidores o filtros sin aprobar (del repo, o que haya escrito una
+// IA en esta misma sesión). Claude sabe ignorarlos (Request.Untrusted); agy no,
+// así que no se le llama. Los de git los ejecutaría cualquiera de las dos.
+func (a *App) checkPrograms(wd string, t config.Target) (untrusted bool, err error) {
+	ps, err := trust.Programs(wd)
+	if err != nil {
+		return true, fmt.Errorf("no pude comprobar si el proyecto es seguro: %w", err)
+	}
+	if len(ps) == 0 {
+		return !a.ProjectTrusted, nil
+	}
+	if a.ProjectTrusted && wd == a.WorkDir && trust.IsTrusted(usage.DefaultDir(), wd) {
+		return false, nil
+	}
+	for _, tool := range []string{"git", t.Provider} {
+		if tool == "claude" {
+			continue
+		}
+		var names []string
+		for _, p := range ps {
+			if p.Tool == tool {
+				names = append(names, trust.SanitizeDisplay(p.Name))
+			}
+		}
+		if len(names) > 0 {
+			return true, fmt.Errorf("este proyecto haría que %s ejecutara programas (%s) y no los has aprobado: revísalos con `batuta confiar`",
+				tool, strings.Join(names, ", "))
+		}
+	}
+	return true, nil
 }
 
 // RunOptions son ajustes de una ejecución.

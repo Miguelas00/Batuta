@@ -31,6 +31,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/charmbracelet/x/term"
+
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/config"
 	"github.com/Miguelas00/Batuta/internal/modelwatch"
@@ -44,7 +46,7 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	var code int
@@ -130,14 +132,13 @@ Opciones:
 }
 
 func cmdTUI(opts tui.Options) int {
-	st, err := os.Stdin.Stat()
-	if err != nil || st.Mode()&os.ModeCharDevice == 0 {
+	if !stdinTTY() {
 		fmt.Fprintln(os.Stderr, "La interfaz necesita una terminal. Para usar Batuta en scripts: batuta \"prompt\"")
 		return 2
 	}
 	a, err := app.New(context.Background())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	if err := tui.Run(a, opts); err != nil {
@@ -149,7 +150,7 @@ func cmdTUI(opts tui.Options) int {
 			}
 			return 0
 		}
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	return 0
@@ -181,7 +182,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			usageText(os.Stderr)
 			return 2
 		}
@@ -196,7 +197,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 
 	if !*secrets {
 		if err := app.CheckSecrets(files); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 2
 		}
 	}
@@ -216,19 +217,19 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 
 	task, err := app.Prepare(prompt, files, forced)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 2
 	}
 	task.ReadOnly = *readonly
 
 	a, err := app.New(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	d, err := a.Decide(task)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 
@@ -252,7 +253,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 	if t0 := d.Chain[0]; usage.IsClaude(t0) && a.Cfg.WarnAt() > 0 {
 		if est := a.Store.EstimateTask(t0, task.Light, d.InputTokens); est >= a.Cfg.WarnAt() {
 			fmt.Fprintln(os.Stderr, yellow(fmt.Sprintf("⚠ Tarea cara: %s gastará unos %s tokens de tu cuota de Claude.", t0, usage.Thousands(est))))
-			if st, _ := os.Stdin.Stat(); st != nil && st.Mode()&os.ModeCharDevice != 0 {
+			if stdinTTY() {
 				fmt.Fprint(os.Stderr, "¿Seguir? [s/N] ")
 				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 				if l := strings.ToLower(strings.TrimSpace(line)); l != "s" && l != "si" && l != "sí" && l != "y" {
@@ -279,7 +280,7 @@ func cmdRun(ctx context.Context, args []string, dryRun bool) int {
 		},
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	if *asJSON {
@@ -378,7 +379,7 @@ func configuredTargets() []config.Target {
 func cmdQuota(args []string) int {
 	store, err := usage.Open(usage.DefaultDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	if len(args) > 0 && args[0] == "mark" {
@@ -389,7 +390,7 @@ func cmdQuota(args []string) int {
 		}
 		t, err := config.ParseTarget(args[1])
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 2
 		}
 		dur := 5 * time.Hour
@@ -400,7 +401,7 @@ func cmdQuota(args []string) int {
 			}
 		}
 		if err := store.MarkExhausted(t, dur); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 1
 		}
 		fmt.Printf("Marcado %s sin cuota durante %s.\n", usage.QuotaKey(t), dur)
@@ -415,7 +416,7 @@ func cmdQuota(args []string) int {
 			}
 		}
 		if err := store.ResetQuota(key); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 1
 		}
 		fmt.Println("Cuota reiniciada.")
@@ -436,7 +437,7 @@ func cmdQuota(args []string) int {
 	}
 	st, err := store.Exhausted()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	if len(st) == 0 {
@@ -444,7 +445,7 @@ func cmdQuota(args []string) int {
 		return 0
 	}
 	for _, s := range st {
-		fmt.Printf("✗ %-30s sin cuota hasta las %s\n", s.Key, s.Until.Local().Format("15:04"))
+		fmt.Printf("✗ %-30s sin cuota (vuelve %s)\n", s.Key, usage.ResetLabel(s.Until, time.Now()))
 	}
 	fmt.Println("\n(batuta quota reset [clave] para quitar la marca · batuta quota mark <destino> [5h] para añadir una)")
 	return 0
@@ -459,11 +460,11 @@ func cmdConfig(args []string) int {
 			return 0
 		}
 		if err := os.MkdirAll(filepath.Dir(global), 0o755); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 1
 		}
 		if err := os.WriteFile(global, config.DefaultsYAML(), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 1
 		}
 		fmt.Println("Creado:", global, "— edítalo a tu gusto.")
@@ -472,7 +473,7 @@ func cmdConfig(args []string) int {
 	trusted := trust.IsTrusted(usage.DefaultDir(), wd)
 	cfg, err := config.LoadTrusted(wd, trusted)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	if err := cfg.Validate(app.ProviderOrder); err != nil {
@@ -517,6 +518,9 @@ func targets(ts []config.Target) string {
 
 // --- utilidades ---
 
+// stdinTTY: hay alguien delante para contestar (/dev/null no cuenta).
+func stdinTTY() bool { return term.IsTerminal(os.Stdin.Fd()) }
+
 func printJSON(v any) {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -559,7 +563,7 @@ func cmdFlows() int {
 	trusted := trust.IsTrusted(usage.DefaultDir(), wd)
 	flows, err := orchestrator.LoadFlowsTrusted(wd, trusted)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	for _, f := range flows {
@@ -594,7 +598,7 @@ func cmdTrust(args []string) int {
 	stateDir := usage.DefaultDir()
 	if len(args) > 0 && (args[0] == "quitar" || args[0] == "rm" || args[0] == "revoke") {
 		if err := trust.Untrust(stateDir, wd); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 1
 		}
 		fmt.Println("Confianza revocada para:", wd)
@@ -603,7 +607,7 @@ func cmdTrust(args []string) int {
 	yes := len(args) > 0 && (args[0] == "-y" || args[0] == "--yes")
 	contents, err := trust.Read(wd)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	files := contents.Files
@@ -615,22 +619,21 @@ func cmdTrust(args []string) int {
 		fmt.Println()
 	}
 	if len(files) == 0 {
-		fmt.Println("Este proyecto no tiene .batuta/ (ni config.yaml ni flujos).")
-		fmt.Println("Si más adelante aparece .batuta/, tendrás que volver a aprobarlo.")
+		fmt.Println("Este proyecto no tiene .batuta/ ni archivos con los que otras herramientas ejecuten programas.")
+		fmt.Println("Si más adelante aparecen, tendrás que volver a aprobarlo.")
 	} else {
-		fmt.Println("Archivos de este proyecto que Batuta cargará si confías en él:")
+		fmt.Println("Archivos que Batuta, agy, Claude o git usarán si confías en este proyecto (pueden ejecutar comandos):")
 	}
 	for i, rel := range files {
 		fmt.Println("\n--- " + trust.SanitizeDisplay(rel) + " ---")
 		fmt.Println(trust.SanitizeDisplay(strings.TrimRight(string(contents.Data[i]), "\n")))
 	}
 	if !yes {
-		st, _ := os.Stdin.Stat()
-		if st == nil || st.Mode()&os.ModeCharDevice == 0 {
+		if !stdinTTY() {
 			fmt.Fprintln(os.Stderr, "\nPara aprobar sin preguntar usa: batuta confiar -y")
 			return 2
 		}
-		q := "\n¿Confiar en estos archivos de .batuta/? (pueden ejecutar comandos en `verificar:`) [s/N] "
+		q := "\n¿Confiar en estos archivos y en el código del proyecto? [s/N] "
 		if len(files) == 0 {
 			q = "\n¿Confiar en este proyecto? [s/N] "
 		}
@@ -642,10 +645,10 @@ func cmdTrust(args []string) int {
 		}
 	}
 	if _, err := trust.TrustExact(stateDir, wd, contents.Hash); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
-	fmt.Println("✓ Proyecto aprobado. Si .batuta/ cambia más adelante, tendrás que volver a aprobarlo.")
+	fmt.Println("✓ Proyecto aprobado. Si esos archivos cambian más adelante, tendrás que volver a aprobarlo.")
 	return 0
 }
 
@@ -661,7 +664,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 2
 		}
 		rest := fs.Args()
@@ -673,13 +676,13 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 	}
 	if !*secrets {
 		if err := app.CheckSecrets(files); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 			return 2
 		}
 	}
 	a, err := app.New(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 
@@ -699,7 +702,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		}
 		flows, lerr := orchestrator.LoadFlowsTrusted(a.WorkDir, a.ProjectTrusted)
 		if lerr != nil {
-			fmt.Fprintln(os.Stderr, "error:", lerr)
+			fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(lerr.Error()))
 			return 1
 		}
 		f, ok := orchestrator.FindFlow(flows, positional[0])
@@ -713,7 +716,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		err = p.Assign(a.Router)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 
@@ -723,8 +726,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		return 0
 	}
 	if !*yes {
-		st, _ := os.Stdin.Stat()
-		if st == nil || st.Mode()&os.ModeCharDevice == 0 {
+		if !stdinTTY() {
 			fmt.Fprintln(os.Stderr, "Para ejecutar sin preguntar usa -y.")
 			return 2
 		}
@@ -748,7 +750,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		},
 		OnStepDone: func(i int, r orchestrator.StepResult) {
 			if r.Err != nil {
-				say(fmt.Sprintf("✗ %d/%d %s: %v", i+1, n, r.Step.Title, r.Err))
+				say(fmt.Sprintf("✗ %d/%d %s: %s", i+1, n, r.Step.Title, trust.SanitizeDisplay(r.Err.Error())))
 				return
 			}
 			info := fmt.Sprintf("%d tokens · %s", r.Res.Usage.Total(), r.Res.Duration.Round(time.Second))
@@ -776,7 +778,7 @@ func cmdFlow(ctx context.Context, args []string, auto bool) int {
 		fmt.Fprintln(os.Stderr, dim("\nResultados en "+relTo(a.WorkDir, run.Dir)))
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	return 0
@@ -829,7 +831,7 @@ func cmdUsage(args []string) int {
 	}
 	store, err := usage.Open(usage.DefaultDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	now := time.Now()
@@ -837,7 +839,7 @@ func cmdUsage(args []string) int {
 	since := today.AddDate(0, 0, -(*days - 1))
 	es, err := store.Entries(since)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(os.Stderr, "error:", trust.SanitizeDisplay(err.Error()))
 		return 1
 	}
 	var todays []usage.Entry

@@ -5,13 +5,17 @@ package claude
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Miguelas00/Batuta/internal/provider"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 const bin = "claude"
@@ -135,6 +139,9 @@ func (c *Claude) RunStream(ctx context.Context, req provider.Request, onEvent fu
 			onEvent(*ev)
 		}
 	}, bin, append(args(req, "stream-json"), "--verbose", "--include-partial-messages")...)
+	if parseErr != nil && errors.Is(parseErr, provider.ErrQuota) {
+		return nil, parseErr // sale con código 1, pero el motivo exacto viene en el JSON
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +202,7 @@ func args(req provider.Request, format string) []string {
 	// Nunca terminal, en ningún modo (también en `batuta "…"` sin -readonly):
 	// unos permisos «allow» globales del usuario no deben dársela.
 	if !req.Light { // en modo ligero ya va sin ninguna herramienta (--tools "")
-		a = append(a, "--disallowedTools", "Bash")
+		a = append(a, "--disallowedTools", "Bash,PowerShell,Monitor")
 	}
 	if req.JSONSchema != "" {
 		a = append(a, "--json-schema", req.JSONSchema)
@@ -211,15 +218,75 @@ func args(req provider.Request, format string) []string {
 	} else if req.Untrusted {
 		a = append(a, "--strict-mcp-config") // sin el .mcp.json del repo
 	}
-	if req.Untrusted {
+	if req.Untrusted || paidProjectSettings(req.WorkDir) {
 		// Un repo ajeno puede traer .claude/settings.json con hooks (comandos),
 		// apiKeyHelper o variables como ANTHROPIC_BASE_URL: solo tus ajustes.
 		a = append(a, "--setting-sources", "user")
+	} else {
+		// Sin settings.local.json: lo reescribe Claude Code cada vez que le das un
+		// permiso, así que `batuta confiar` no puede vigilarlo.
+		a = append(a, "--setting-sources", "user,project")
 	}
 	for _, d := range req.AddDirs {
 		a = append(a, "--add-dir", d)
 	}
 	return a
+}
+
+// paidProjectSettings (REGLA Nº 1): los ajustes de Claude Code del proyecto (o de
+// una carpeta de encima) traen una clave de API o un proveedor de pago
+// (apiKeyHelper, ANTHROPIC_API_KEY en «env»…). checkSubscription no lo ve, porque
+// mira fuera del proyecto. En ese caso Claude va solo con los ajustes del usuario.
+// Un archivo que no se puede leer cuenta como de pago: ante la duda, no se carga.
+func paidProjectSettings(dir string) bool {
+	if dir == "" {
+		dir = "."
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return true
+	}
+	home, _ := os.UserHomeDir()
+	for {
+		if dir != home { // ~/.claude son los ajustes del usuario, ya comprobados
+			for _, name := range []string{"settings.json", "settings.local.json"} {
+				b, err := os.ReadFile(filepath.Join(dir, ".claude", name))
+				if errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				if err != nil || paidSettings(b) {
+					return true
+				}
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+func paidSettings(b []byte) bool {
+	var st map[string]json.RawMessage
+	if json.Unmarshal(b, &st) != nil {
+		return true
+	}
+	for _, k := range []string{"apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh"} {
+		if v, ok := st[k]; ok && string(v) != "null" && string(v) != `""` {
+			return true
+		}
+	}
+	var env map[string]json.RawMessage
+	if raw, ok := st["env"]; ok && json.Unmarshal(raw, &env) != nil {
+		return true
+	}
+	for k := range env {
+		if provider.IsPaidEnv(k) {
+			return true
+		}
+	}
+	return false
 }
 
 func withTimeout(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
@@ -313,16 +380,23 @@ func Parse(out []byte) (*provider.Response, error) {
 		return nil, fmt.Errorf("claude: JSON inesperado: %w", err)
 	}
 	if r.IsError || (r.Subtype != "" && r.Subtype != "success") {
-		msg := r.Result
+		msg := safetext.Clean(r.Result)
 		if isQuotaMessage(msg) {
 			return nil, fmt.Errorf("claude: %w: %s", provider.ErrQuota, msg)
 		}
 		return nil, fmt.Errorf("claude: error (%s): %s", r.Subtype, msg)
 	}
-	model := ""
-	for m := range r.ModelUsage { // el modelo principal suele ser el único
-		model = m
-		break
+	// Puede haber varios (Claude Code usa Haiku para cosas pequeñas): el
+	// principal es el que más escribió.
+	model, most := "", -1
+	for m, raw := range r.ModelUsage {
+		var u struct {
+			OutputTokens int `json:"outputTokens"`
+		}
+		_ = json.Unmarshal(raw, &u)
+		if u.OutputTokens > most || (u.OutputTokens == most && m < model) {
+			model, most = m, u.OutputTokens
+		}
 	}
 	text := r.Result
 	if len(r.StructuredOutput) > 0 && string(r.StructuredOutput) != "null" {
@@ -342,9 +416,12 @@ func Parse(out []byte) (*provider.Response, error) {
 	}, nil
 }
 
+// hitLimit: «You've hit your limit», «You've hit your session limit · resets 3pm».
+var hitLimit = regexp.MustCompile(`hit your (?:[\w-]+ ){0,3}limit`)
+
 func isQuotaMessage(s string) bool {
 	s = strings.ToLower(s)
-	return strings.Contains(s, "usage limit") || strings.Contains(s, "rate limit") || strings.Contains(s, "limit reached")
+	return strings.Contains(s, "usage limit") || strings.Contains(s, "rate limit") || strings.Contains(s, "limit reached") || hitLimit.MatchString(s)
 }
 
 // ArgsForTest expone los argumentos para los tests.

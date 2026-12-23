@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // maxOutput limita lo que leemos de una CLI para no agotar memoria
@@ -31,7 +33,7 @@ func Exec(ctx context.Context, dir string, stdin string, name string, args ...st
 	out.limit, errb.limit = maxOutput, 1<<20
 	cmd.Stdout, cmd.Stderr = &out, &errb
 
-	runErr := cmd.Run()
+	runErr := finished(cmd, cmd.Run())
 	if err := runError(ctx, name, runErr, errb.String(), out.String()); err != nil {
 		return out.Bytes(), err
 	}
@@ -71,14 +73,28 @@ func ExecLines(ctx context.Context, dir string, stdin string, onLine func([]byte
 	}
 	scanErr := sc.Err()
 	if scanErr != nil {
-		_ = cmd.Process.Kill()
+		_ = KillGroup(cmd)
 	}
-	runErr := cmd.Wait()
+	runErr := finished(cmd, cmd.Wait())
 	if scanErr != nil && ctx.Err() == nil { // una línea de más de 32 MiB: este es el motivo, no el «killed»
 		return fmt.Errorf("%s: no pude leer la respuesta entera: %w", name, scanErr)
 	}
 	return runError(ctx, name, runErr, errb.String(), string(last))
 }
+
+// finished: el proceso acabó bien pero dejó un hijo en segundo plano con la
+// salida abierta (exec.ErrWaitDelay). No es un fallo: se mata al hijo y se sigue.
+func finished(cmd *exec.Cmd, err error) error {
+	if errors.Is(err, exec.ErrWaitDelay) {
+		_ = KillGroup(cmd)
+		return nil
+	}
+	return err
+}
+
+// RunTree ejecuta cmd y, si acaba bien dejando hijos en segundo plano, los mata.
+// Hay que haber llamado antes a KillGroupOnCancel.
+func RunTree(cmd *exec.Cmd) error { return finished(cmd, cmd.Run()) }
 
 // runError traduce el resultado de un proceso a los errores de Batuta.
 func runError(ctx context.Context, name string, runErr error, stderr, stdout string) error {
@@ -92,12 +108,15 @@ func runError(ctx context.Context, name string, runErr error, stderr, stdout str
 	if errors.As(runErr, &execErr) {
 		return fmt.Errorf("%s: %w", name, ErrNotInstalled)
 	}
-	msg := strings.TrimSpace(stderr)
+	msg := strings.TrimSpace(safetext.Clean(stderr))
 	if msg == "" {
-		msg = strings.TrimSpace(stdout)
+		msg = strings.TrimSpace(safetext.Clean(stdout))
 	}
 	if IsModelMessage(msg) {
 		return fmt.Errorf("%s: %w: %s", name, ErrModel, truncate(firstLine(msg), 300))
+	}
+	if IsSessionMessage(msg) {
+		return fmt.Errorf("%s: %w", name, ErrSession)
 	}
 	if IsAuthMessage(msg) {
 		return fmt.Errorf("%s: %w (abre `%s` en una terminal e inicia sesión)", name, ErrAuth, name)
@@ -157,6 +176,12 @@ func IsModelMessage(s string) bool {
 	}
 	return false
 }
+
+var noSession = regexp.MustCompile(`No conversation found with session ID|conversation \\?"[^"]*" not found`)
+
+// IsSessionMessage detecta que la sesión que se quería reanudar ya no existe
+// (textos reales de claude y agy, 2026-12-22).
+func IsSessionMessage(s string) bool { return noSession.MatchString(s) }
 
 // IsQuotaMessage reconoce los mensajes de cuota agotada. Texto real de agy
 // (2026-12-19, sale con código 3): "Individual quota reached. Please upgrade

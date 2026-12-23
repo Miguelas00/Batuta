@@ -11,6 +11,7 @@ import (
 	"github.com/Miguelas00/Batuta/internal/app"
 	"github.com/Miguelas00/Batuta/internal/gitsafe"
 	"github.com/Miguelas00/Batuta/internal/router"
+	"github.com/Miguelas00/Batuta/internal/safetext"
 )
 
 // maxReviewDiff: tope del diff que se manda a revisar. agy recibe el prompt en
@@ -90,12 +91,12 @@ func (m model) startReview(echo, focus string, auto bool) (tea.Model, tea.Cmd) {
 func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 	m = m.idle()
 	if r.err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + r.err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ no pude calcular el diff: " + errText(r.err))))
 	}
 	if strings.TrimSpace(r.diff) == "" { // nada que mandar: no se gasta una llamada
 		switch {
 		case len(r.hidden) > 0:
-			return m, tea.Println(m.wrap(stWarn.Render("  ⚠ Solo cambiaron archivos con pinta de claves (" + strings.Join(r.hidden, ", ") + "): no se los enseño a la IA.")))
+			return m, tea.Println(m.wrap(stWarn.Render("  ⚠ Solo cambiaron archivos con pinta de claves (" + safetext.Clean(strings.Join(r.hidden, ", ")) + "): no se los enseño a la IA.")))
 		case r.auto:
 			return m, nil
 		}
@@ -111,7 +112,7 @@ func (m model) handleReviewDiff(r reviewDiffMsg) (tea.Model, tea.Cmd) {
 		d, err = m.app.Decide(task)
 	}
 	if err != nil {
-		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + err.Error())))
+		return m, tea.Println(m.wrap(stErr.Render("  ✗ " + errText(err))))
 	}
 	header := renderDecision(d)
 	if r.auto {

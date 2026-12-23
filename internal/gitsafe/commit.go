@@ -11,6 +11,9 @@ import (
 // ErrHeadMoved: el último commit ya no es el de Batuta (hiciste otro después).
 var ErrHeadMoved = errors.New("el último commit ya no es el de Batuta")
 
+// ErrUntrusted: en un proyecto sin aprobar no se hacen commits automáticos.
+var ErrUntrusted = errors.New("el proyecto no está aprobado (`batuta confiar`) y un commit ejecutaría sus hooks de git")
+
 func paths(cs []Change) []string {
 	ps := make([]string, 0, len(cs))
 	for _, c := range cs {
@@ -65,6 +68,20 @@ func namesBetween(root, a, b string, cs []Change) ([]string, error) {
 func CommitChanges(root string, cs []Change, msg string) (string, error) {
 	if len(cs) == 0 {
 		return "", errors.New("no hay cambios")
+	}
+	// Un commit ejecuta los hooks y la firma que diga el repo.
+	if !current().ok {
+		return "", ErrUntrusted
+	}
+	if err := checkPrograms(root); err != nil {
+		return "", err
+	}
+	hs, err := CommitHooks(root)
+	if err != nil {
+		return "", err
+	}
+	if err := checkApproved(hs); err != nil {
+		return "", err
 	}
 	var added []string
 	for _, c := range cs {

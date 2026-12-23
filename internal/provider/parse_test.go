@@ -302,8 +302,8 @@ func TestClaudeUntrusted(t *testing.T) {
 	if !strings.Contains(a, "--setting-sources user") || !strings.Contains(a, "--strict-mcp-config") {
 		t.Fatalf("sin aprobar: solo tus ajustes y sin .mcp.json del repo: %s", a)
 	}
-	if a := strings.Join(claude.ArgsForTest(provider.Request{}, "json"), " "); strings.Contains(a, "--setting-sources") {
-		t.Fatalf("aprobado: ajustes normales: %s", a)
+	if a := strings.Join(claude.ArgsForTest(provider.Request{}, "json"), " "); !strings.Contains(a, "--setting-sources user,project") {
+		t.Fatalf("aprobado: también los del proyecto, pero nunca settings.local.json: %s", a)
 	}
 }
 
