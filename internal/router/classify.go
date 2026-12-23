@@ -57,6 +57,35 @@ var exactWords = map[Kind][]string{
 var academicContext = []string{"universidad", "uni", "facultad", "asignatura",
 	"profesor", "profesora", "laboratorio", "asignaturas", "profe"}
 
+// Palabras que, pegadas a "memoria", indican que es la del ordenador.
+var (
+	ramBefore = []string{"uso", "usa", "usan", "usar", "consum", "fuga", "leak", "gast", "ocup", "liber"}
+	ramAfter  = []string{"ram", "cache", "compartida", "dinamica", "virtual", "heap", "swap", "usada", "libre"}
+	ramSkip   = []string{"de", "la", "mas", "menos", "mucha", "demasiada", "tanta", "poca"}
+)
+
+// isRAM: ¿words[i] es "memoria" en sentido informático ("uso de memoria",
+// "gasta mucha memoria", "memoria caché")? Mira solo las palabras de al lado:
+// "memoria sobre el uso de drones" sigue siendo un trabajo de universidad.
+func isRAM(words []string, i int) bool {
+	if words[i] != "memoria" {
+		return false
+	}
+	if i+1 < len(words) && slices.Contains(ramAfter, words[i+1]) {
+		return true
+	}
+	j := i - 1
+	for j >= 0 && slices.Contains(ramSkip, words[j]) {
+		j--
+	}
+	return j >= 0 && slices.ContainsFunc(ramBefore, func(st string) bool {
+		if strings.HasPrefix(st, "us") { // "uso" entero: "usos", "usuario"… no cuentan
+			return words[j] == st
+		}
+		return strings.HasPrefix(words[j], st)
+	})
+}
+
 // shortPrompt: por debajo de estas palabras y sin tipo claro → simple.
 const shortPrompt = 12
 
@@ -82,6 +111,10 @@ func Classify(prompt string) (Kind, []string) {
 	}
 	strongAcademic := false
 	for i, w := range words {
+		if isRAM(words, i) { // "reduce el uso de memoria": la del ordenador, no la de una práctica
+			hit(KindCode, i, w)
+			continue
+		}
 		if slices.Contains(exactWords[KindAcademic], w) {
 			strongAcademic = true
 		}
