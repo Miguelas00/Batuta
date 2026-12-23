@@ -273,8 +273,8 @@ Ollama (el PC no soporta modelos locales) y Gemini CLI (no funciona).
   cuota agotada de agy por grupo (`agy:gemini-4`, `agy:gemini-helium`) con su hora de renovación.
 - **Plan 2** (PR #22-#26): Claude sin skills ni MCP (`claude_extras`), mapa del proyecto para Gemini (`mapa_repo`),
   `/guardar`, `/volver`, `/guardados`, `/deshacer` persistente y commit automático opcional (`autocommit`).
-- **Release actual: v0.4.2** (2026-12-22, 6 plataformas + `checksums.txt`; puntuaciones de modelos con clave propia). Es la
-  única publicada: las anteriores se borraron, v0.3.2 a v0.4.1 por llevar cifras de Artificial Analysis en el binario (sus
+- **Release actual: v0.4.3** (2026-12-23, 6 plataformas + `checksums.txt`; cuarta auditoría). También sigue publicada la
+  v0.4.2 (sin esos arreglos de seguridad); las anteriores se borraron, v0.3.2 a v0.4.1 por llevar cifras de Artificial Analysis en el binario (sus
   etiquetas de git siguen). Repo
   `Miguelas00/Batuta` (la carpeta local sigue siendo `~/Work/FusionIA`). `install.sh` con `curl`
   probado. `main` protegida en GitHub (regla «Proteger main»: sin borrar la rama ni `force push`). **No crear etiquetas
@@ -348,6 +348,10 @@ con `@agy:gemini-helium-low` en las pruebas reales. Ojo con las frases de prueba
 
 ## 9. Bitácora
 
+- **2026-12-23** — **Release v0.4.3** con la cuarta auditoría (PR #47). **Snyk** no analiza `go.mod` («Failed to process
+  go.mod») desde la PR #31, que subió Go a 1.27.5: falla el control de las PR que tocan `go.mod`, y en Projects se queda el
+  último resultado bueno (0 avisos) sin avisar. Causa probable, sin confirmar: no admite esa versión de Go. No volver a
+  1.27.4 (GO-2026-7038); mientras tanto vale `govulncheck`, que se ejecuta en la CI. Repetir «Retest now» más adelante.
 - **2026-12-22** — **Cuarta auditoría** (`fix/auditoria-4`, ocho rondas). Seguridad: hooks, MCP y
   plugins de un repo sin aprobar (ver §2, «Programas de un repo»); `apiKeyHelper` o claves en `.claude/settings.json` del
   proyecto (regla nº 1) → Claude solo con los ajustes del usuario; secuencias de escape en respuestas, errores, rutas y
